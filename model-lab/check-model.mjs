@@ -13,7 +13,7 @@ const folder = 'community-models'
 export const maxBytes = 32 * 1024
 // The same code that opens a saved sketch in the editor.
 const {readDesign, sketchShelves, buildProduct, T} = Function(
-  ['assets/geometry.js', 'assets/garments.js', 'src/products.js'].map(file => readFileSync(join(root, file), 'utf8')).join('\n') +
+  ['assets/geometry.js', 'assets/garments.js', 'src/products.js', 'src/liquid.js'].map(file => readFileSync(join(root, file), 'utf8')).join('\n') +
   '\nreturn {readDesign, sketchShelves, buildProduct, T}')()
 
 const vessel = '"profile" needs 2 to 48 [radius, height] points that go up from height 0. "print", "wall", "base", "handle" and "cap" must fit inside it.'
@@ -60,7 +60,7 @@ function textProblem(full) {
   if (links.some(linkProblem)) return 'has a link to a picture or another file. A link may only lead to an https page.'
   const text = links.reduce((rest, link) => rest.replace(link, 'link'), full)
   if (/\p{C}/u.test(text)) return 'has invisible characters or line breaks. Type it again as plain text.'
-  if (/[a-z][a-z\d+.-]*:\/\/|\bwww\.|\bdata:[a-z]+\/|\b(?:javascript|file):/i.test(text)) return 'has a link that is not an https page. Remove it.'
+  if (/[a-z][a-z\d+.-]*:\/\/|\bwww\.|\bdata:[a-z]+\/|\b(?:javascript|file):\S/i.test(text)) return 'has a link that is not an https page. Remove it.'
   if (/(?:^|[\s"'(=])(?:~|\.{1,2})?\/[^\s/]+\/|(?:^|[\s"'(=])\.{1,2}\/|\b[a-z]:\\/i.test(text)) return 'has a path to a file. Remove it.'
   if (picture.test(text)) return 'names a file. Remove it: a model has no pictures or other files.'
   if (/[<>{}`\\]|=>/.test(text)) return 'has characters of code: < > { } ` \\. Write it in plain words.'
@@ -71,20 +71,37 @@ function sourceProblem(source) {
   const problem = linkProblem(source)
   if (problem) return (problem === 'file' ? '"source" leads to a picture or another file. ' : '') + wanted
 }
+const tooDeep = 'The fields are nested too deep for a model. Save it from Mogup again.'
 function textProblems(value, path = '', depth = 0) {
-  if (depth > 8) return ['The fields are nested too deep for a model. Save it from Mogup again.']
+  if (depth > 8) return [tooDeep]
   if (typeof value === 'string') {
     const problem = path === 'source' ? sourceProblem(value) : textProblem(value)
     return problem ? [path === 'source' ? problem : `${show(path)} ${problem}`] : []
   }
-  return isObject(value) ? Object.entries(value).flatMap(([key, v]) => textProblems(v, path ? path + '.' + key : key, depth + 1)) : []
+  if (!isObject(value)) return []
+  // The reader takes ["#ffffff"] for "#ffffff". Only the names of the parts are a list of texts.
+  if (Array.isArray(value) && path !== 'parts' && value.some(v => typeof v === 'string')) return [`${show(path)} must not be a list of texts.`]
+  return Object.entries(value).flatMap(([key, v]) => textProblems(v, path ? path + '.' + key : key, depth + 1))
 }
+// JSON.parse keeps only the last of two fields with one name, so the first would stay in the file unseen.
+function countFields(value) {
+  let count = 0
+  for (const queue = [value]; queue.length;) {
+    const next = queue.pop()
+    if (!isObject(next)) continue
+    if (!Array.isArray(next)) count += Object.keys(next).length
+    for (const v of Object.values(next)) queue.push(v)
+  }
+  return count
+}
+const fieldsInText = text => [...text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?/g)].filter(m => m[1]).length
 
 function parse(bytes) {
   if (bytes.length > maxBytes) return {problems: [`The file is ${Math.ceil(bytes.length / 1024)} KB. A model takes up to ${maxBytes / 1024} KB.`]}
-  let raw
-  try { raw = JSON.parse(new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes)) }
+  let raw, text
+  try { raw = JSON.parse(text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes)) }
   catch (error) { return {problems: ['The file is not JSON in UTF-8: ' + error.message]} }
+  if (fieldsInText(text) !== countFields(raw)) return {problems: ['A field is written twice. Leave one of each.']}
   return isObject(raw) && !Array.isArray(raw) ? {raw, problems: []} : {problems: ['The file must have one model: a JSON object in { }.']}
 }
 const savedId = raw => typeof raw.id === 'string' && /^draft[0-9a-f]{32}$/.test(raw.id) ? raw.id : undefined
@@ -92,7 +109,8 @@ function open(raw, id) {
   if (typeof raw.shape !== 'string' || !Object.hasOwn(sketchShelves, raw.shape))
     return {problem: `"shape" must be one of: ${Object.keys(sketchShelves).join(', ')}.`}
   let read
-  try { read = readDesign(raw, id) } catch {}
+  // A missing part of the editor is our mistake, not a bad model.
+  try { read = readDesign(raw, id) } catch (error) { if (error instanceof ReferenceError) throw error }
   return read ? {read: JSON.parse(JSON.stringify(read))} : {problem: 'Mogup cannot open this model: its numbers are outside the limits. ' + hints[raw.shape]}
 }
 function meshProblem(model) {
@@ -118,7 +136,7 @@ export function checkModel(bytes, name, others = new Map()) {
   if (!id) problems.push('"id" must be the one Mogup gave the model: "draft" and 32 characters from 0-9 and a-f. For a model written by hand, --print adds it.')
   else if (others.has(raw.id) && others.get(raw.id) !== name) problems.push(`The model ${others.get(raw.id)} already has this "id". A new model needs its own.`)
   if (typeof raw.measured !== 'string' || !/\d/.test(raw.measured)) problems.push('"measured" must give the real dimensions in mm, for example "Height 124 mm, top 94 mm".')
-  if (texts.length) return problems
+  if (texts.includes(tooDeep)) return problems
   const {read, problem} = open(raw, id)
   if (problem) return [...problems, problem]
   problems.push(...differences({...raw, id: read.id}, read))
@@ -181,6 +199,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let problems
   try { problems = main(process.argv.slice(2)) } catch (error) { problems = [error.message] }
   // One line each and never at the start of a line: GitHub reads commands from the log.
-  for (const problem of problems) console.error('- ' + problem.replace(/\p{C}+/gu, ' '))
+  for (const problem of problems) console.error('- ' + problem.replace(/\p{C}+/gu, ' ').replaceAll('##[', '# # ['))
   if (problems.length) process.exitCode = 1
 }
