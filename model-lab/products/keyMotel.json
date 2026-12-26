@@ -1,0 +1,19 @@
+{
+  "id": "keyMotel",
+  "name": "Hotel keyring",
+  "category": "merch",
+  "aliases": ["motel keyring", "diamond keyring", "hotel key tag", "room key tag"],
+  "source": "https://www.nathosp.com/3-5-blank-key-tags-aabktx_c/",
+  "ref": "LodgMate 3.5 inch Blank Key Tags AABKTX",
+  "measured": "Diamond ABS tag, 1¾ × 3½ in (44.45 × 88.9 mm), 4 mm thick. Rings are supplied separately.",
+  "estimated": "The rounding, the outline border, the position of the Ø4.6 mm hole and the hardware with a Ø25 mm ring are estimated. The print follows the outline of the front side, with a safe area of about 25 × 36 mm in the center.",
+  "material": "plastic",
+  "color": "#1e634e",
+  "trimColor": "#ccae78",
+  "detailColor": "#f8dfa6",
+  "shape": "keyring",
+  "style": "motel",
+  "size": [44.45, 88.9, 4],
+  "opening": [44.45, 88.9],
+  "hole": [82, 4.6]
+}

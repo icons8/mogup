@@ -1,0 +1,18 @@
+{
+  "id": "cityLight",
+  "name": "City light 1.2 × 1.8 m",
+  "category": "outdoor",
+  "aliases": ["city light", "citylight", "street lightbox", "lightbox on a plinth"],
+  "source": "https://www.outdoor.ru/upload/iblock/103/irslfe3x1krn3gz6um8psuzifcqpm4lb.pdf#page=2",
+  "ref": "\"Rynok naruzhnoy reklamy Rossii\" (Outdoor advertising market in Russia), p. 2, 1.2 × 1.8 m city light",
+  "measured": "Advertising area 1200 × 1800 mm.",
+  "estimated": "A dark gray metal housing of 1320 × 1920 × 160 mm with a 60 mm frame around the perimeter and a 20 mm corner radius is chosen. On its plinth the lower edge of the housing is 500 mm above the ground.",
+  "material": "metal",
+  "color": "#394047",
+  "shape": "sign",
+  "size": [1320, 1920, 160],
+  "radius": 20,
+  "opening": [1200, 1800],
+  "stand": "plinth",
+  "lift": 500
+}

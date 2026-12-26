@@ -1,0 +1,56 @@
+.noRT #rtModes, .noRT [data-do=final], .noRT label:has(#exportRT) { display:none }
+#rtModes {
+  position:absolute;
+  right:12px;
+  top:calc(20px + var(--ball));
+}
+#rtSetup:empty { display:none }
+#rtSetup {
+  position:absolute; right:0; top:calc(100% + 6px); width:236px; max-width:calc(100cqw - 24px);
+  display:grid; gap:7px; padding:9px 11px; border:1px solid var(--line); border-radius:var(--radius);
+  color:var(--text); background:var(--panel); box-shadow:var(--float);
+  font-size:12px; line-height:1.35; font-variant-numeric:tabular-nums; white-space:normal; pointer-events:none;
+}
+#rtSetup .rtLine { display:flex; align-items:baseline; justify-content:space-between; gap:10px }
+#rtSetup strong { font-weight:600 }
+#rtSetup small { font-size:12px }
+#rtSetup .rtBar { height:4px; border-radius:2px; overflow:hidden; background:var(--soft) }
+#rtSetup .rtBar i { display:block; height:100%; min-width:4px; border-radius:2px; background:var(--accent) }
+#rtSetup button { justify-self:start; min-height:30px; pointer-events:auto }
+#rtSetup a { justify-self:start; color:var(--text); text-decoration:underline; pointer-events:auto }
+/* The last pass reports nothing for many seconds: a light runs along the bar while Cycles works. */
+#rtSetup .rtBar { position:relative }
+#rtSetup .rtBar::after { content:''; position:absolute; inset:0 auto 0 0; width:30%; border-radius:2px; opacity:0;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent) }
+@keyframes rtWorking { from { transform:translateX(-100%) } to { transform:translateX(334%) } }
+@media (prefers-reduced-motion:no-preference) {
+  #rtSetup .rtBar i { transition:width .25s ease-out }
+  #rtSetup .rtBar::after { opacity:.7; animation:rtWorking 1.4s linear infinite }
+}
+/* As wide as the camera ball above it, edge to edge. */
+#rtModes { display:flex; gap:2px; width:var(--ball) }
+#rtModes > button { flex:1; min-width:0; height:30px; padding:0; justify-content:center; position:relative }
+/* The name of the mode, shown at once under the pointer and on keyboard focus. */
+#rtModes > button:is(:hover,:focus-visible)::after {
+  content:attr(aria-label); position:absolute; z-index:1; right:0; top:calc(100% + 8px);
+  padding:4px 8px; border-radius:6px; background:#2b1420dd; color:white; font-size:12px; line-height:16px; white-space:nowrap; pointer-events:none;
+}
+#rtModes > #rtSetup:not(:empty) ~ button::after { top:auto; bottom:calc(100% + 8px) }
+#rtModes [aria-pressed=true] { background:var(--selected); color:var(--accent-ink) }
+dialog:has(#pt) { width:min(830px,94vw); max-width:94vw }
+#pt img { width:100%; height:min(54vh,610px); object-fit:contain; border-radius:9px;
+  background:repeating-conic-gradient(#8882 0 25%,#8881 0 50%) 0 0/20px 20px }
+#pt select { color:var(--text); background:var(--hover); border:1px solid var(--line); border-radius:7px; padding:7px }
+#pt .seg .on {background:var(--text);color:var(--bg)}
+#pt small { font-variant-numeric:tabular-nums }
+#pt [role=status] { overflow-wrap:anywhere }
+.lightBall.gallery { background:linear-gradient(100deg,#5b7480,#fff 23%,#7993a2 29%,#c7e1ee 75%,#3e525e) }
+.lightBall.beam { background:linear-gradient(135deg,#fff8cd 30%,#ffa260 59%,#59311f 61%) }
+.lightBall.cyclo { background:radial-gradient(circle at 22% 24%,white,#ffae85 34%,#b34839 71%,#d4a6d5) }
+#context .looks button { white-space:normal; line-height:1.1 }
+#context .looks .lightBall {flex-shrink:0}
+
+/* Lamp-layout thumbnails; distinct even on a monochrome display. */
+.lightBall.workbench{background:radial-gradient(circle at 32% 27%,#fff 2%,#d7d5ce 28%,#697172 66%,#d4d9d7 90%)}
+.lightBall.rakecloth{background:radial-gradient(ellipse at 15% 45%,#fffdf4 5%,#b6b6a9 36%,#4b5052 68%,#879094 90%)}
+.lightBall.sculptedge{background:radial-gradient(ellipse at 80% 23%,#f8ffff 5%,#a6b9c0 21%,#4b5458 52%,#a2a6a0 88%)}

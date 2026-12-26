@@ -1,0 +1,20 @@
+{
+  "id": "packPouch",
+  "name": "Stand-up zip pouch",
+  "category": "package",
+  "aliases": ["doypack", "stand up pouch", "coffee pouch", "zip bag", "snack bag"],
+  "source": "https://rootree.ca/wp-content/uploads/dielines/stand-up-pouches/250g_OPTI_SUP_DOY_PLOW_XE.pdf",
+  "ref": "Rootree · 250 g stand-up pouch, Doyen bottom, 156 × 239 mm",
+  "measured": "Factory dieline: film 156 × 239 mm, side seals 8 mm, tear notch 15 mm below the top, zip 10 mm below the notch and 11 mm wide, bottom seal arc from 45 mm at the sides to 10 mm in the middle.",
+  "estimated": "The filled shape: belly 67 mm deep, and the width follows from the film length. Corner radii are taken from photos. Film 0.8 mm at the seals.",
+  "shape": "box",
+  "style": "pouch",
+  "size": [156.8, 235.7, 67.4],
+  "opening": [156, 239],
+  "board": 0.8,
+  "film": [156, 239, 8],
+  "zip": [203, 224, 11],
+  "arc": [10, 45],
+  "material": "paper",
+  "color": "#f1f2ee"
+}

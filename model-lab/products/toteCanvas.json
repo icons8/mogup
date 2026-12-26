@@ -1,0 +1,20 @@
+{
+  "id": "toteCanvas",
+  "name": "Canvas tote",
+  "category": "merch",
+  "aliases": ["canvas bag", "beach tote", "large tote bag", "tote bag with a wide base"],
+  "source": "https://www.pencarrie.com/catalogue/products/W858/specsheet#page=1",
+  "ref": "Westford Mill EarthAware Organic Contrast Shopper W858",
+  "measured": "407 g/m² cotton canvas. Size 520 × 385 × 160 mm, volume 32 L, handles 680 mm long. Upper panel print area 490 × 210 mm, lower 490 × 100 mm.",
+  "estimated": "The print on the upper panel is editable. The 122 mm height of the contrast panel, the position of the print areas and attachments, the 36 mm handle width, the folds and the taper of the base are estimated. The bag is shown slightly open and empty.",
+  "material": "fabric",
+  "color": "#f2e7d1",
+  "trimColor": "#24493f",
+  "detailColor": "#ab997c",
+  "shape": "tote",
+  "size": [520, 385, 160],
+  "opening": [490, 210],
+  "printY": 241,
+  "strap": [680, 36, 214],
+  "band": 122
+}

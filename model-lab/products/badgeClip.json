@@ -1,0 +1,27 @@
+{
+  "id": "badgeClip",
+  "name": "Clip badge · 90 × 60",
+  "category": "print",
+  "aliases": ["name badge", "clip badge", "horizontal badge"],
+  "source": "https://assets.durable.eu/dam/media/13/13214/800219_PDS_DURABLE_en_GB.pdf",
+  "ref": "DURABLE 800219",
+  "measured": "Insert size 90 × 60 mm.",
+  "estimated": "The size of the border, the attachment and the color are reconstructed. Matte frame without a protective film.",
+  "material": "plastic",
+  "color": "#faf9f6",
+  "shape": "badge",
+  "size": [
+    94,
+    64,
+    1.6
+  ],
+  "radius": 1.5,
+  "count": 1,
+  "opening": [
+    90,
+    60
+  ],
+  "lift": 16,
+  "trimColor": "#aaaeb7",
+  "detailColor": "#202633"
+}

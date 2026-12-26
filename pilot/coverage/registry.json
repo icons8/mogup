@@ -1,0 +1,233 @@
+[
+  {
+    "label": "Soft-touch plastic",
+    "finish": "soft stock",
+    "action": "catalogFinish:soft",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Soft vinyl",
+    "finish": "soft vinyl coat",
+    "action": "shellFinish:shell.vinyl",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Enamel",
+    "finish": "enamel clearcoat",
+    "action": "shellFinish:shell.enamel",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Satin steel",
+    "finish": "satin steel",
+    "action": "catalogFinish:steel",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Turned metal rings",
+    "finish": "turned rings",
+    "action": "catalogFinish:turned",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Lime metal flake",
+    "finish": "lime flake",
+    "action": "catalogFinish:leaf",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Cobalt metal flake",
+    "finish": "cobalt flake",
+    "action": "catalogFinish:ocean",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Brushed aluminum",
+    "finish": "linear brushed",
+    "action": "catalogFinish:brushed",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Spangled zinc",
+    "finish": "spangled zinc",
+    "action": "catalogFinish:zinc",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Polished chrome",
+    "finish": "mirror chrome",
+    "action": "catalogFinish:chrome",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Pearl film",
+    "finish": "our angle-dependent pearl",
+    "action": "shellFinish:film.smooth",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Mica film",
+    "finish": "angle-dependent mica",
+    "action": "shellFinish:film.mica",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Frosted glass",
+    "finish": "acid glass",
+    "action": "opticFinish:acid",
+    "status": "surfaced",
+    "visible": true
+  },
+  {
+    "label": "Polished glass",
+    "finish": "clear glass",
+    "action": "opticFinish:clear",
+    "status": "surfaced",
+    "visible": true
+  },
+  {
+    "label": "Embossed glass",
+    "finish": "our signed relief, existing layer retained",
+    "action": "opticFinish:cells",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Translucent polymer",
+    "finish": "artist-controlled light scattering on resin keyrings; no emission / no claim of volume PT",
+    "action": "polymer:scatter",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Rib knit",
+    "finish": "rib knit",
+    "action": "textile:knit",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Cotton jersey",
+    "finish": "cotton jersey",
+    "action": "textile:jersey",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Micro mesh",
+    "finish": "fine apertures",
+    "action": "textile:microMesh",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Cotton piqué",
+    "finish": "cotton piqué",
+    "action": "textile:pique",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Short plush",
+    "finish": "short grouped cut pile",
+    "action": "textile:plush",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Sport mesh",
+    "finish": "open sport mesh",
+    "action": "textile:sportMesh",
+    "status": "enhanced",
+    "visible": true
+  },
+  {
+    "label": "Stretch interlock",
+    "finish": "fine interlock",
+    "action": "textile:stretch",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Brushed wool",
+    "finish": "brushed wool, procedural fibre shells",
+    "action": "textile:wool",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Brushed velour",
+    "finish": "directional pile",
+    "action": "textile:velour",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Satin coated paper",
+    "finish": "satin coated",
+    "action": "paperFinish:paperSatin",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Silk magazine paper",
+    "finish": "silk magazine coating",
+    "action": "paperFinish:paperSilk",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "High-gloss coated paper",
+    "finish": "high gloss coated paper",
+    "action": "paperFinish:paperCoated",
+    "status": "new",
+    "visible": true
+  },
+  {
+    "label": "Gloss",
+    "finish": "generic gloss",
+    "action": "finish:2",
+    "status": "existing",
+    "visible": false
+  },
+  {
+    "label": "Satin",
+    "finish": "generic satin",
+    "action": "finish:1",
+    "status": "existing",
+    "visible": false
+  },
+  {
+    "label": "Matte",
+    "finish": "generic matte",
+    "action": "finish:0",
+    "status": "existing",
+    "visible": false
+  },
+  {
+    "label": "Resin coat",
+    "finish": "resin varnish; not volumetric resin",
+    "action": "shellFinish:shell.resin",
+    "status": "new",
+    "visible": false
+  },
+  {
+    "label": "Twill",
+    "finish": "woven 2/1 diagonal repeat",
+    "action": "textile:twill",
+    "status": "new",
+    "visible": false
+  }
+]

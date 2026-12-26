@@ -1,0 +1,26 @@
+{
+  "id": "bordeaux",
+  "name": "Bordeaux wine bottle",
+  "category": "bottle",
+  "aliases": ["wine bottle", "bordeaux bottle", "green wine bottle", "cork bottle", "750 ml wine bottle"],
+  "source": "",
+  "ref": "Mogup · Bordeaux wine bottle",
+  "measured": "Mogup's own design. Height 300 mm, body Ø76 mm, neck Ø29 mm at the shoulder and Ø28 mm at the finish. The straight wall runs from 10 to 184 mm above the base.",
+  "estimated": "The outline is drawn from arcs: a rounded heel, a cylinder, a shoulder of R30 and R26 mm and a rounded finish. The wall is 2.5 mm, the base is flat and 9 mm thick. The glass tint and the print area from 35 to 165 mm above the base are chosen for the mockup.",
+  "material": "glass",
+  "color": "#425126",
+  "shape": "bottle",
+  "profile": [
+    [30,0], [31.56,0.19], [33.06,0.76], [34.44,1.69], [35.66,2.93], [36.65,4.44],
+    [37.39,6.17], [37.85,8.05], [38,10], [38,184], [37.91,186.38], [37.62,188.74],
+    [37.15,191.07], [36.5,193.36], [35.67,195.59], [34.67,197.74], [33.5,199.81], [32.16,201.78],
+    [30.68,203.64], [29.05,205.37], [27.29,206.97], [25.41,208.43], [23.47,209.96], [21.68,211.67],
+    [20.06,213.54], [18.62,215.55], [17.39,217.69], [16.36,219.94], [15.55,222.28], [14.97,224.69],
+    [14.62,227.13], [14.5,229.6], [14,280], [14.1,281], [15,282], [15.6,283],
+    [15.8,284.2], [15.8,291], [15.6,292.2], [15,293], [14.5,293.8], [14.4,295],
+    [14.4,297.4], [14.1,298.8], [13.3,299.7], [12.2,300]
+  ],
+  "wall": 2.5,
+  "base": 9,
+  "print": [35, 165]
+}

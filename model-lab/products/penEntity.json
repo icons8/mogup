@@ -1,0 +1,21 @@
+{
+  "id": "penEntity",
+  "name": "Aluminum ballpoint pen",
+  "category": "office",
+  "aliases": ["aluminum pen", "mint pen", "slim ballpoint pen", "slim click pen"],
+  "source": "https://trends.nz/product/entity-pen",
+  "ref": "TRENDS Entity Pen 125979",
+  "measured": "TRENDS states a pen length of 138 mm, a body diameter of 9 mm and a width of 11 mm with the clip. The body is recycled aluminum. Print area 55 × 6 mm.",
+  "estimated": "The 2 mm projection of the clip is calculated from the difference in overall size. The clip is taken as 1.33 mm thick with a 0.67 mm gap. The mint body, the stepped tip, the dark Ø6 × 4 mm button and the clip, 34 mm long and 3.2 mm wide, are chosen for the mockup. The print area is 40–95 mm from the writing end.",
+  "material": "metal",
+  "color": "#9ddac7",
+  "shape": "pen",
+  "profile": [
+    [0.35, 0], [0.65, 0.35], [0.7, 0.65], [0.7, 2.1],
+    [1.35, 2.25], [1.5, 2.5], [3.7, 13.5], [3.7, 15],
+    [4.25, 15.1], [4.5, 15.45], [4.5, 133.3], [4.35, 133.75], [4, 134]
+  ],
+  "print": [40, 95],
+  "clip": {"from": 98, "to": 132, "width": 3.2, "depth": 1.33333},
+  "cap": {"radius": 3, "height": 4, "color": "#28343a", "ribs": 0}
+}

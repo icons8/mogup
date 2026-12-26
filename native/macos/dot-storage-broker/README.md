@@ -1,0 +1,13 @@
+# Current-device Mac Dot storage
+
+**Purpose:** one narrowly authorized helper can store this device’s Dot connection across ordinary editor/runtime updates. It does not disable Keychain protection or make permissions permanent after a keychain reset. It has no API for arbitrary account lookup, file access, signing, secret export, or network.
+
+The native storage helper and migration launcher are separately sealed and installed at fixed private paths. Do not replace/re-sign them on ordinary editor updates. New runtimes must be authorized via two signed manifests (runtime/device and trusted launchers). The helper verifies the actual Unix peer and launcher ancestor; a self-asserted process path, local file alone, or enum is not authorization. An invalid, unavailable, revoked, unpaired or expired record closes access to the scene. Revoked, unpaired and expired records still let the helper start without a pairing, so that the owner can connect Dot with a new code; an interrupted revocation is finished first. The ordinary startup path never requests Keychain UI; a locked Keychain is a real blocker.
+
+A single explicit migration launcher may run *outside* the ordinary supervisor startup timer. It verifies signed provenance, two exclusive locks, bounded time, and a one-shot marker before starting the approved runtime without a tunnel or HTTP listener. Existing paired state is obtained using the normal Electron secure-storage API. The owner might need to approve the original item on this migration; never send the password to another process/chat. Existing ciphertext is neither rewritten nor used on ordinary cold starts. Changed lease, consent or subscription after migration invalidates an old-runtime fallback. Do not expose raw records or perform a silent re-pair.
+
+## Isolated tests
+
+- Vault protocol and native macOS Keychain create/read/CAS on a public Apple test fixture only.
+- Credential checks on inherited fd 3, exact signed publisher policy, real signed launcher, and exact app ASAR. Validate strict code requirement via inline `codesign -R=<requirement>`.
+- `python3 -B run-os-fixture.py /path/to/pristine-public-Security-test-keychain --electron`: creates signed test builds A and B, ephemeral fixture-only trust root and synthetic HOME. No owner profile, default Keychain data, native app window, tunnel, live service or real private signer. Authenticated A imports, unauthorized B denied, then independently signed B restores/cold reads only after policy rotation. Wrong launcher and no-longer-allowed A denied. Legacy decrypt in this Electron fixture is a stub; underlying broker uses real Security.framework on an isolated public Apple Keychain. Product migration is not proven until original app/device readback.

@@ -1,0 +1,20 @@
+{
+  "id": "packMilk",
+  "name": "Gable-top milk carton",
+  "category": "package",
+  "aliases": ["milk carton", "juice carton", "gable top carton", "tetra rex"],
+  "source": "https://packfino.com/dielines/milk-carton/",
+  "ref": "Dieline 70 × 70 × 190 mm",
+  "measured": "Dieline: walls 70 × 70 × 190 mm, roof panels 49.5 mm, top seal 15 mm.",
+  "estimated": "The end panels fold in to the middle of the ridge, as on a sealed carton. Board 1 mm. No screw cap.",
+  "shape": "box",
+  "style": "milk",
+  "size": [70, 241, 70],
+  "opening": [70, 190],
+  "board": 1,
+  "body": 190,
+  "slope": 49.5,
+  "fin": 15,
+  "material": "paper",
+  "color": "#f1f2ee"
+}

@@ -1,0 +1,342 @@
+// matc -p mobile -a opengl -V skinning,vsm,fog,stereo
+material {
+  name : PrintedGlass,
+  shadingModel : lit,
+  blending : transparent,
+  depthWrite : false,
+  requires : [uv0],
+  parameters : [
+    {type: sampler2d, name: rayTree, precision: high},
+    {type: sampler2d, name: rayPoses, precision: high},
+    {type: sampler2d, name: rayInk},
+    {type: float2, name: trace},
+    {type: sampler2d, name: label},
+    {type: sampler2d, name: detail},
+    {type: float4, name: finish},
+    {type: float4, name: bank},
+    {type: float4, name: surround},
+    {type: float3, name: cardColor},
+    {type: sampler2d, name: behind},
+    {type: sampler2d, name: plate},
+    {type: float2, name: sources},
+    {type: float4, name: crop},
+    {type: samplerCubemap, name: radiance},
+    {type: samplerCubemap, name: neighbours},
+    {type: float4, name: probe},
+    {type: float, name: polish},
+    {type: float4, name: shapeA},
+    {type: float4, name: paintA},
+    {type: float4, name: shapeB},
+    {type: float4, name: paintB},
+    {type: float, name: light},
+    {type: sampler2d, name: sceneDepth},
+    {type: float4, name: optics},
+    {type: float2, name: glassBlur},
+    {type: float3, name: tint},
+    {type: float, name: printed},
+    {type: float4, name: dielectric},
+    {type: float4, name: stain},
+    {type: float3, name: film},
+    {type: float4, name: shell, precision: high},
+    {type: float4, name: shellAxis, precision: high},
+    {type: float4, name: section, precision: high},
+    {type: float, name: haze},
+    {type: float, name: rough}
+  ]
+}
+fragment {
+  #include "neighbours.glsl"
+#ifdef MOGUP_TRACE
+  #include "trace.glsl"
+#endif
+  #include "shell.glsl"
+  void material(inout MaterialInputs m) {
+    vec4 detail = texture(materialParams_detail,getUV0());
+    if (materialParams.finish.w > 0.0) m.normal = surfaceDetail(getUV0(),detail.xy);
+    prepareMaterial(m);
+    float mask = mix(1.0, detail.a, materialParams.finish.z);
+    float rough = materialParams.rough;
+    vec2 blur = mask * mask * materialParams.glassBlur;
+    float ior = materialParams.dielectric.x;
+    float f0 = (ior-1.0)/(ior+1.0);
+    f0 *= f0;
+    vec4 ink = texture(materialParams_label, getUV0()) * materialParams.printed;
+    vec3 N = getWorldNormalVector(), V = getWorldViewVector();
+    float nv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    float edge = pow(1.0 - nv, 2.25);
+    vec3 R = getWorldReflectedVector();
+    vec3 radiance = textureLod(materialParams_radiance, R, rough * 5.0).rgb * materialParams.light;
+#ifdef MOGUP_TRACE
+    {
+        vec4 hit=traceScene(getUserWorldPosition(),mat3(getUserWorldFromWorldMatrix())*R,rough);
+        radiance=mix(radiance,hit.rgb,hit.a);
+    }
+#else
+    if (materialParams.probe.w > 0.0) {
+        vec3 direction = mat3(getUserWorldFromWorldMatrix()) * R + (getUserWorldPosition() - materialParams.probe.xyz) * 0.42;
+        vec4 local = textureLod(materialParams_neighbours, direction, min(7.0,rough * 7.0 + (materialParams.probe.w-1.0)));
+        radiance = radiance * (1.0 - local.a) + local.rgb;
+    } else if (materialParams.shapeA.w > 0.0) {
+        vec4 local = nearbyLight(R);
+        radiance = mix(radiance, radiance * (1.0 - local.a) + local.rgb, 0.55);
+    }
+#endif
+    radiance += studioCard(R,rough);
+    vec3 reflection = radiance * (2.1*f0 + (1.0-f0)*edge) * materialParams.dielectric.y;
+    vec3 absorption = materialParams.film;
+    vec3 trans = exp(-absorption * (0.24 + 0.52 * edge));
+    float a = clamp(1.0-materialParams.dielectric.w+0.075 + 1.1 * edge + 0.65 * (1.0 - min(trans.r, min(trans.g, trans.b))),0.0,1.0);
+    vec3 body = materialParams.tint * a * mix(1.0,0.14,materialParams.dielectric.w);
+    // A deep tint of flat glass keeps its hue where the scene shows through
+    // by alpha alone; pale glass stays as it was.
+    float lost = 1.0 - min(trans.r, min(trans.g, trans.b));
+    float hue = materialParams.stain.a*materialParams.dielectric.w*smoothstep(0.0,0.3,lost);
+    vec3 glow = max(vec3(0.0), trans-(1.0-a))*hue;
+    body *= 1.0-hue;
+    vec3 transmitted = vec3(0.0);
+    vec4 optics = materialParams.optics;
+    bool hollow = materialParams.shell.w>0.0 && materialParams.section.z>0. && materialParams.section.w!=0.;
+    highp float path=0., internal=0., cap=0.;
+    highp vec3 exitRay=vec3(0.),exitPoint=vec3(0.);
+    highp vec3 wallRay=vec3(0.);
+    highp vec2 foot=vec2(0.,3.);
+    highp float vertical=0.,lateral=0.;
+    highp float heel=0.,wallEdge=0.,insideEdge=0.,underLid=0.;
+    if (optics.w > 0.0 || blur.x > 0.0 || hollow) {
+        highp vec2 uv = getNormalizedViewportCoord().xy;
+        highp vec2 bent = uv;
+        if (hollow) {
+            highp mat3 world = mat3(getUserWorldFromWorldMatrix());
+            highp vec3 pos=getUserWorldPosition();
+            // glassStain in renderer.js: light lost inside the wall and how far
+            // the tint is measured by the local wall instead of the cylinder.
+            float deep=materialParams.stain.a;
+            absorption=materialParams.stain.rgb;
+#ifdef MOGUP_TRACE
+            absorption*=mix(1.,1.45,deep); // the traced view scales the path by 1.45, not 2.1
+#endif
+            exitPoint=shellRay(pos,world*(-V),world*N,ior,deep,exitRay,path,internal,cap,foot);
+            highp vec3 offset = exitPoint-pos + exitRay*materialParams.shell.w*2.4;
+            highp vec4 clip = getClipFromWorldMatrix()*vec4(getWorldPosition()+transpose(world)*offset,1.);
+            bent = mix(uv,clip.xy*(.5/clip.w)+.5,materialParams.section.z);
+            highp vec3 axis=materialParams.shellAxis.xyz;
+            highp float r=materialParams.shell.w;
+            highp float radius=r-materialParams.section.x;
+            highp vec3 eye=world*V;
+            highp vec3 side=normalize(cross(axis,eye));
+            highp vec3 rel=pos-materialParams.shell.xyz;
+            highp float distance=abs(dot(rel,side));
+            highp float y=dot(rel,axis);
+            vertical=y/materialParams.shellAxis.w;
+            lateral=dot(rel,side)/r;
+            highp float dr=abs(distance-radius);
+            highp float base=materialParams.section.y;
+            heel=1.-smoothstep(base*.8,base*1.42,y);
+            underLid=smoothstep(materialParams.shellAxis.w-r*.44,materialParams.shellAxis.w,y);
+            wallEdge=smoothstep(radius-r*.045,r,distance);
+            insideEdge=1.-smoothstep(.0,r*(.012+.13*rough),dr);
+            highp vec3 delta=exitPoint-materialParams.shell.xyz;
+            highp vec3 farN=normalize(delta-axis*dot(delta,axis));
+            wallRay=reflect(exitRay,farN);
+            trans=exp(-absorption * path * 2.1);
+        } else if (optics.w > 0.0) {
+            vec3 ray = refract(-V, N, 1.0 / ior);
+            highp vec4 clip = getClipFromWorldMatrix() * vec4(getWorldPosition() + ray * optics.w * mix(0.45,1.0,materialParams.printed), 1.0);
+            bent = clip.xy * (0.5 / clip.w) + 0.5;
+        }
+        float baseLod = max(0.0, rough * 6.0 - 0.3);
+        vec2 lod = log2(exp2(baseLod) + blur);
+        float fade = smoothstep(0.0, 2.0, blur.y);
+        vec4 crop = materialParams.crop;
+        highp vec2 coord = crop.xy + vec2(bent.x, 1.0 - bent.y) * crop.zw;
+        vec4 hit = vec4(0.0);
+        float coverage = 0.0;
+        if (materialParams.sources.x > 0.0) {
+            highp vec2 pos = uvToRenderTargetUV(vec2(coord.x, 1.0 - coord.y));
+            highp vec2 origin = crop.xy + vec2(uv.x, 1.0 - uv.y) * crop.zw;
+            origin = uvToRenderTargetUV(vec2(origin.x, 1.0 - origin.y));
+            // Filament uses reversed Z. Do not bend a nearer object into the glass.
+            if (textureLod(materialParams_sceneDepth, pos, 0.0).r > gl_FragCoord.z) pos = origin;
+            vec2 border = min(pos,1.0-pos);
+            pos = mix(origin,pos,smoothstep(0.0,0.035,min(border.x,border.y)));
+            hit = textureLod(materialParams_behind, pos, lod.x);
+            // Soften the mask too, or the original silhouette cuts through the blur.
+            coverage = max(hit.a, textureLod(materialParams_behind, origin, lod.x * fade).a);
+            coverage = mix(coverage, smoothstep(0.0, 0.32, coverage), fade);
+        }
+        vec3 bg = optics.rgb;
+        if (materialParams.sources.y > 0.0) {
+            bg = textureLod(materialParams_plate, coord, lod.y).rgb;
+            coverage = 1.0;
+        }
+        // With refraction off the unfiltered background is composited outside Filament.
+        if (optics.w == 0.0 && !hollow) coverage *= fade;
+        vec3 background = hit.rgb + (1.0 - hit.a) * bg;
+        if (hollow) {
+#ifdef MOGUP_TRACE
+            // Match the Cycles camera plate. Continue the refracted ray from
+            // the rear wall to find objects outside the screen-space capture.
+            float frost=mask*materialParams.haze;
+            // A cylinder's top plane is not an opaque lid. Only a real
+            // triangle (including opaque parts of this same product) can
+            // occlude transmitted background. Do not count the glass twice.
+            highp float opaqueDistance;
+            highp vec3 origin=exitPoint-exitRay*.008;
+            vec4 opaque=vec4(0.);
+            if(cap>0.) opaque=sceneHit(origin,exitRay,min(.4,rough),true,opaqueDistance);
+            if(opaque.a>.99) {
+                background=opaque.rgb;
+                // Preserve the lit capture rather than simple BVH shading
+                // when it actually corresponds to this hit (incl. parallax).
+                if(materialParams.sources.x>0.) {
+                    highp vec3 uoff=origin+exitRay*opaqueDistance-getUserWorldPosition();
+                    highp vec4 projected=getClipFromWorldMatrix()*vec4(getWorldPosition()+transpose(mat3(getUserWorldFromWorldMatrix()))*uoff,1.);
+                    highp vec2 coord2=crop.xy+vec2(projected.x,-projected.y)*(.5/projected.w)*crop.zw+crop.zw*.5;
+                    highp vec2 screen=uvToRenderTargetUV(vec2(coord2.x,1.-coord2.y));
+                    highp float expected=(projected.z/projected.w)*.5+.5;
+                    if(all(greaterThan(screen,vec2(0.))) && all(lessThan(screen,vec2(1.))) &&
+                       abs(textureLod(materialParams_sceneDepth,screen,0.).r-expected)<.0005) {
+                        vec4 lit=textureLod(materialParams_behind,screen,lod.x);
+                        if(lit.a>.99) background=lit.rgb;
+                    }
+                }
+            }
+            else if(materialParams.trace.x>1. && cap==0. && hit.a<1. && frost<.6) {
+                vec4 other=traceScene(exitPoint+exitRay*.002,exitRay,rough+frost*.55);
+                background=mix(background,other.rgb,(1.-hit.a)*other.a);
+            }
+            vec3 env=materialParams.surround.rgb;
+            float scatter=clamp(frost+rough*.32,0.,1.);
+            float facing=dot(mat3(getUserWorldFromWorldMatrix())*N,materialParams.bank.xyz);
+            vec3 diffuse=mix(env,vec3(1.),.12)*(.76+.4*smoothstep(-.6,.9,facing));
+            background=mix(background,diffuse,scatter);
+            // Invert the desaturation of the live view's highlight curve for
+            // the flat camera plate. Photos have their own colour transform.
+            if(materialParams.sources.y==0. && hit.a==0.) {
+                float lum=max(.002,dot(background,vec3(.21,.72,.07)));
+                background=pow(max(vec3(.001),background/lum),vec3(2.05))*lum*.88;
+            }
+            // The foot and shoulder have a longer optical path. Attenuate
+            // the transmitted light instead of drawing the Studio rim over it.
+            float trapped=smoothstep(0.,2.,internal);
+            float grazing=max(insideEdge,foot.x*smoothstep(.84,1.,foot.y));
+            float extinction=opaque.a>.99 ? 0. : max(grazing,trapped)*(1.-scatter)+underLid*.36;
+            background*=1.-.95*min(1.,extinction)*smoothstep(1.,1.4,ior);
+            trans=exp(-absorption*path*1.45*(1.-.44*scatter));
+#else
+            // A flat camera plate still has a lit floor and a dark upper flag
+            // outside the frame. Reflected rays can see both.
+            vec3 env=materialParams.surround.rgb;
+            float y=exitRay.y;
+            float low=smoothstep(.04,.85,-y);
+            float high=smoothstep(.05,.85,y);
+            vec3 walls=mix(bg,env,low*.7);
+            walls *= 1.0 + low*.43 - high*.84;
+            vec3 back = mix(walls,background,coverage);
+            float rim = smoothstep(.13,.85,abs(dot(exitRay,mat3(getUserWorldFromWorldMatrix())*N)));
+            vec3 reflected = textureLod(materialParams_radiance,transpose(mat3(getUserWorldFromWorldMatrix()))*exitRay,rough*5.).rgb;
+            reflected += studioCard(transpose(mat3(getUserWorldFromWorldMatrix()))*exitRay,rough);
+            vec3 side = mix(env*.065,env*1.8,smoothstep(-.45,.75,exitRay.x));
+            float trapped=smoothstep(0.,2.0,internal);
+            back=mix(back,side*.44+reflected*.44,trapped);
+            back=mix(back,env*(.11+.32*rim)+reflected*.55,cap);
+            float clarity = (1.0-smoothstep(.045,.44,rough));
+            float edgeWeight=smoothstep(1.,1.32,ior);
+            // The thick foot sees the lower flag through the side wall.
+            vec3 flag=mix(env*.013,env*1.37,smoothstep(-.55,.63,wallRay.x));
+            float density=clamp(internal*.4+wallEdge*.92+heel*.85+underLid*.56,0.,1.);
+            vec3 glassLight = mix(flag,vec3(.003,.006,.009),.52);
+            float lower=smoothstep(-.98,-.1,exitRay.y);
+            glassLight+=env*max(0.,lower-.4)*.32;
+            float rimLight=smoothstep(.32,.9,dot(wallRay,materialParams.bank.xyz));
+            glassLight+=env*pow(rimLight,3.)*.54;
+            back=mix(back,glassLight,density*edgeWeight*(.57+.4*clarity));
+            float footRim = smoothstep(.72,1.,foot.y)*foot.x;
+            float wallBand=smoothstep(.73,.98,abs(lateral));
+            vec3 transmittedFlag=env*(.055+.46*smoothstep(-.87,.45,lateral));
+            float gathering=pow(max(0.,1.-vertical),4.)*.63;
+            back=mix(back,transmittedFlag,wallBand*.57*edgeWeight);
+            back*=1.-insideEdge*.89*clarity*edgeWeight;
+            back*=1.-(.81*footRim+.13*foot.x)*edgeWeight;
+            back*=1.-.41*smoothstep(.72,1.,vertical)*edgeWeight;
+            vec3 floorHue=env/max(.03,max(env.r,max(env.g,env.b)));
+            back=mix(back,back*floorHue*.54,gathering);
+            back+=foot.x*env*(1.-footRim)*(.01+.8*pow(abs(lateral),1.8));
+            back+=foot.x*env*(1.-smoothstep(.0,.04,abs(.84-foot.y)))*.5;
+            back+=foot.x*env*(1.-smoothstep(.0,.018,abs(.95-foot.y)))*.85;
+            // Counter the shoulder of the display curve for the refracted plate.
+            float lum = max(.002,dot(back,vec3(.21,.72,.07)));
+            background=pow(max(vec3(.001),back/lum),vec3(1.65))*lum*.86;
+            // A satin layer scatters light even on an empty set.
+            float scatter=clamp(mask*materialParams.haze+rough*.55,0.,1.);
+            float lightSide=dot(mat3(getUserWorldFromWorldMatrix())*N,materialParams.bank.xyz);
+            vec3 milk=mix(env,vec3(1.),.16)*(.34+.92*smoothstep(-.5,.94,lightSide));
+            background=mix(background,milk,scatter*.84);
+#endif
+            coverage=1.;
+        }
+        a = mix(a, 1.0, coverage);
+        transmitted = background * trans * coverage * (0.91 - 0.88 * edge) * materialParams.dielectric.w;
+        body *= 1.0 - coverage * materialParams.dielectric.w;
+        glow *= 1.0 - coverage;
+    }
+    if(hollow) {
+#ifdef MOGUP_TRACE
+        float fresnel=f0+(1.-f0)*pow(1.-nv,5.);
+        vec3 wrap=mix(vec3(1.),materialParams.surround.rgb,clamp(materialParams.surround.a*3.8,0.,1.));
+        reflection=(radiance+studioCard(R,rough))*wrap*fresnel*materialParams.dielectric.y;
+#else
+        vec3 worldR = mat3(getUserWorldFromWorldMatrix())*R;
+        vec3 surround=materialParams.surround.rgb;
+        float side=smoothstep(-.64,.78,worldR.x);
+        float fresnel=f0+(1.-f0)*pow(1.-nv,4.);
+        vec3 wall=surround*(.06+side*.74+max(0.,-worldR.y)*.85);
+        reflection=(radiance*.92+wall)*fresnel*materialParams.dielectric.y;
+        float axial=dot(materialParams.shellAxis.xyz,mat3(getUserWorldFromWorldMatrix())*N);
+        vec3 secondary=studioCard(transpose(mat3(getUserWorldFromWorldMatrix()))*wallRay,rough+.035);
+        float leg = 1.-smoothstep(.005,.15,abs(dot(wallRay,materialParams.bank.xyz)-.85));
+        reflection += materialParams.dielectric.y*(
+            (studioCard(R,rough)*2.7+secondary*1.7)*fresnel+
+            surround*(.85*insideEdge+.2*wallEdge)*leg+
+            (wallEdge*.33+heel*.5+abs(axial)*.14)*radiance);
+        float sharp=(1.-smoothstep(.065,.34,rough)) * (1.-smoothstep(.0,.85,materialParams.haze*mask));
+        float optical=smoothstep(.999,1.4,ior)*materialParams.dielectric.y;
+        float glint=pow(max(0.,dot(normalize(vec2(lateral,1.)),normalize(vec2(.49,1.)))),48.);
+        float reflectedEdge=1.-smoothstep(.0,.013+.017*rough,abs(abs(lateral)-.963));
+        float innerHighlight=1.-smoothstep(.0,.008+.021*rough,abs(abs(lateral)-.902));
+        float annulus=1.-smoothstep(.0,.042,abs(foot.y-.73));
+        vec3 caustic=(vec3(.15)+surround*.82)*(.48+glint*2.4);
+        reflection += optical*sharp*(
+            caustic*(annulus*.62+innerHighlight*.31+reflectedEdge*.87)
+            +surround*pow(max(0.,1.-vertical),7.)*.54*glint);
+#endif
+        body=materialParams.tint * (1.-materialParams.dielectric.w);
+        // A transparent PNG keeps premultiplied reflections and extinction.
+        // A future backdrop is unknown and cannot be refracted in an RGBA file.
+        if(materialParams.section.w<0.) {
+            float loss=1.-min(trans.r,min(trans.g,trans.b));
+            float coat=max(reflection.r,max(reflection.g,reflection.b));
+            float haze=materialParams.haze*mask*.59;
+            a=clamp(1.-materialParams.dielectric.w+.055+.48*loss+.8*edge+coat+haze+
+                    .32*wallEdge+.44*heel+.55*foot.x+.26*insideEdge,0.,1.);
+            transmitted=transmitted*(.45*loss+.31*heel+.48*foot.x+.55*wallEdge+haze);
+        }
+    }
+    // Flat glass also scatters the studio light when there is no photo to blur.
+    if (!hollow) {
+        float scatter = materialParams.haze * mask * .40 * materialParams.dielectric.w;
+        float facing = dot(mat3(getUserWorldFromWorldMatrix())*N,materialParams.bank.xyz);
+        vec3 frost = mix(materialParams.surround.rgb, vec3(1.), .26)
+            * (.39 + .64 * smoothstep(-.5, .94, facing));
+        transmitted += glow * materialParams.surround.rgb;
+        transmitted = mix(transmitted, frost * trans, scatter);
+        body *= 1. - scatter;
+        a = mix(a, 1., scatter);
+    }
+    m.emissive = vec4((transmitted + reflection) * (1.0 - ink.a), 0.0);
+    m.baseColor = vec4(mix(body, ink.rgb, ink.a), mix(a, 1.0, ink.a));
+    m.roughness = mix(rough, 0.4, ink.a);
+    m.reflectance = hollow ? .51*ink.a : .51;
+    m.metallic = 0.0;
+  }
+}

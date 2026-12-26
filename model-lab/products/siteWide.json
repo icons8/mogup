@@ -1,0 +1,17 @@
+{
+  "id": "siteWide",
+  "name": "Website 1440 × 900",
+  "category": "screen",
+  "aliases": ["website mockup", "web page", "desktop website", "landing page 1440"],
+  "source": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length",
+  "ref": "MDN Web Docs, CSS <length>, absolute length units",
+  "measured": "In CSS 1in = 96px = 25.4mm.",
+  "estimated": "The mockup is 1440 × 900 CSS pixels. At the nominal scale of the scene it covers the whole 381 × 238.125 mm surface. The 1.2 mm thickness, the 3.2 mm corner radius, the plastic and the white color are nominal.",
+  "material": "plastic",
+  "color": "#ffffff",
+  "shape": "device",
+  "device": "web",
+  "size": [381, 238.125, 1.2],
+  "radius": 3.2,
+  "opening": [381, 238.125]
+}

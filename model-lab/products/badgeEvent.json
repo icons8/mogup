@@ -1,0 +1,27 @@
+{
+  "id": "badgeEvent",
+  "name": "Event badge · 90 × 120",
+  "category": "print",
+  "aliases": ["vertical badge", "event badge", "conference badge"],
+  "source": "https://www.sogedex-accessories.com/en/card-holder-for-90-x-120-mm-badges-portrait-ids-313-pack-of-100.html",
+  "ref": "Sogedex IDS 31.3",
+  "measured": "Insert size 90 × 120 mm.",
+  "estimated": "The size of the border, the attachment and the color are reconstructed. Matte frame without a protective film.",
+  "material": "plastic",
+  "color": "#faf9f6",
+  "shape": "badge",
+  "size": [
+    94,
+    124,
+    1.6
+  ],
+  "radius": 1.5,
+  "count": 1,
+  "opening": [
+    90,
+    120
+  ],
+  "lift": 25,
+  "trimColor": "#aaaeb7",
+  "detailColor": "#202633"
+}

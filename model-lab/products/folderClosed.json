@@ -1,0 +1,18 @@
+{
+  "id": "folderClosed",
+  "name": "Closed two-pocket folder",
+  "category": "office",
+  "aliases": ["closed folder", "document folder", "presentation folder", "terracotta folder"],
+  "source": "https://progressiveprint.com/wp-content/uploads/2022/12/9-x-12-Pocket-Folder_2-Pocket-4in.pdf",
+  "ref": "Progressive Printing, 9″ × 12″ Pocket Folder, 2 standard pockets, p. 1",
+  "measured": "One panel measures 9″ × 12″ (228.6 × 304.8 mm). Two standard pockets 4″ (101.6 mm) high.",
+  "estimated": "The sketch uses terracotta card stock, 0.4 mm per sheet, a 2 mm spine and square corners. The inner pockets and glue flaps of the closed folder are not shown separately.",
+  "material": "paper",
+  "color": "#bd563c",
+  "shape": "folder",
+  "open": false,
+  "size": [228.6, 304.8, 0.4],
+  "radius": 0,
+  "spine": 2,
+  "pocket": 101.6
+}

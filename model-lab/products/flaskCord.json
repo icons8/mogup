@@ -1,0 +1,89 @@
+{
+  "id": "flaskCord",
+  "name": "Steel bottle with a cord 750 ml",
+  "category": "bottle",
+  "aliases": ["steel bottle", "metal bottle", "water bottle with cord", "stainless steel bottle", "thermo bottle"],
+  "source": "https://gen.ru/product/93068-sportivnaya-butilka-cycleway-belaya",
+  "ref": "Single steel bottles of 750 ml with a screw lid and a cord loop: Cycleway 93068",
+  "measured": "No listing with dimensions was found for the bottle in the reference photo. Steel bottles of 750 ml are stated at 72 by 275 mm (https://reklamaspreces.lv/), 73 by 280 mm (Cycleway) and 70 by 275 mm (https://zez.by/tovary-dlya-turizma/tourism/). The body takes the 72 mm diameter.",
+  "estimated": "The overall height of 268 mm follows the proportions of the front photo at the 72 mm diameter. The shoulder, the neck, the lid, the two black rings, the lug, the cord and its slider are measured on the same photo. The cord thickness, its depth and the back of the loop, the 1 mm wall and the 2 mm base are chosen for the mockup. The thread and the factory graphics are not reproduced.",
+  "material": "metal",
+  "color": "#e0e1e0",
+  "detailColor": "#1f2224",
+  "shape": "bottle",
+  "profile": [
+    [29.0, 0.0], [30.81, 0.24], [32.5, 0.94], [33.95, 2.05], [35.06, 3.5], [35.76, 5.19], [36.0, 7.0],
+    [36.0, 154.0], [35.98, 157.43], [35.93, 160.86], [35.82, 164.29], [35.66, 167.71], [35.43, 171.13],
+    [35.11, 174.55], [34.68, 177.95], [34.16, 181.34], [33.55, 184.71], [32.88, 188.08], [32.13, 191.42],
+    [31.31, 194.75], [30.42, 198.06], [29.48, 201.36], [28.51, 204.65], [27.52, 207.94], [26.47, 211.2],
+    [25.34, 214.44], [24.14, 217.65], [22.96, 220.87], [22.06, 224.18], [21.6, 227.57], [21.5, 231.0],
+    [21.6, 234.5], [22.1, 235.4], [22.4, 236.6], [22.4, 239.4], [22.1, 240.6], [21.6, 241.4], [21.2, 243]
+  ],
+  "wall": 1,
+  "base": 2,
+  "print": [8, 150],
+  "cap": {
+    "radius": 24.4,
+    "height": 25,
+    "color": "#b2b5b4",
+    "slot": "body",
+    "profile": [
+      [0, 3], [23, 3], [23, 13.4], [23.3, 13.7], [23.7, 14.2], [23.7, 15.2], [23.3, 15.6], [23.3, 18.6],
+      [23.8, 18.9], [24.2, 19.8], [24.3, 21], [24.1, 22.6], [23.4, 23.9], [22.3, 24.7], [21, 25], [20.6, 25],
+      [0, 25]
+    ],
+    "plastic": true
+  },
+  "turned": [
+    {
+      "slot": "detail",
+      "profile": [
+        [21.5, 243], [23.1, 243], [23.5, 243.3], [23.6, 243.8], [23.6, 245.6], [23.5, 246.1], [23.1, 246.4],
+        [22.5, 246.4]
+      ]
+    },
+    {
+      "slot": "detail",
+      "profile": [
+        [23, 258.2], [23.9, 258.3], [24.4, 258.8], [24.6, 259.6], [24.6, 260.4], [24.4, 261.2], [23.9, 261.7],
+        [23, 261.8]
+      ]
+    }
+  ],
+  "sweeps": [
+    {
+      "slot": "detail",
+      "closed": true,
+      "section": [0.8, 1.3],
+      "path": [
+        [-23, 244.7, 2.9], [-26.4, 244.7, 2.9], [-28.6, 244.7, 1.8], [-29.3, 244.7, 0], [-28.6, 244.7, -1.8],
+        [-26.4, 244.7, -2.9], [-23, 244.7, -2.9], [-22.4, 244.7, 0]
+      ]
+    },
+    {
+      "slot": "trim",
+      "closed": true,
+      "section": [1.2],
+      "sides": 10,
+      "path": [
+        [-37.6, 209, 1.2], [-35.6, 221, 1.2], [-34, 232, 1.2], [-32.8, 240, 1], [-31.3, 245.6, 0.6],
+        [-28.8, 247.6, 0], [-26.6, 246.2, 0], [-26.4, 243.4, 0], [-28.4, 241.9, -0.5], [-31, 240, -1.2],
+        [-33.4, 231, -1.3], [-35.6, 220, -1.2], [-37.9, 209, -1.2], [-41.2, 197, -1.2], [-41.2, 186, -1.2],
+        [-39.9, 173, -1.6], [-38.7, 150, -2], [-38.6, 122, -2], [-42, 105, -1.6], [-50, 95, -1],
+        [-60.5, 92, 0], [-67.4, 96, 0.6], [-71.3, 108.6, 1.2], [-70.8, 122, 1.6], [-65, 137, 1.8],
+        [-57, 155, 1.8], [-49, 175, 1.6], [-43.6, 190, 1.3], [-41.4, 197, 1.2]
+      ]
+    },
+    {
+      "slot": "trim",
+      "section": [4.3, 3.4],
+      "square": 3.2,
+      "sides": 20,
+      "steps": 2,
+      "path": [
+        [-36.6, 212.2, 0], [-39, 204, 0], [-41.4, 196, 0]
+      ]
+    }
+  ],
+  "parts": ["Body", "Cord", "Rings"]
+}

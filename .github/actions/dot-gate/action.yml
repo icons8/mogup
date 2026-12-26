@@ -1,0 +1,46 @@
+name: Dot compatibility check
+description: Runs assertOrdinaryPromotion from native/desktop/dot-promotion-gate.mjs, unchanged. Call it after checkout, in a job without secrets.
+inputs:
+  version:
+    description: Version of the package in the artifact "package"
+    required: true
+  sums:
+    description: The SHA-256 list from the request
+    required: true
+  installers:
+    description: '"true" to check the Mac image and the Windows installer too, before publishing'
+    default: 'false'
+outputs:
+  passed:
+    description: What was checked and when. The jobs that sign and publish compare it with their files.
+    value: ${{ steps.check.outputs.passed }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24.22.1
+        package-manager-cache: false
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: package
+        path: native/desktop/dist
+    # The check reads the package with @electron/asar and compares it with the source through esbuild.
+    - shell: bash
+      working-directory: native/desktop
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    # The check also needs the signed results of the installed-app tests in dist/installed-upgrade-results/<SHA-256 of the
+    # package>/, see release/compatibility/DOT-PROMOTION-GATE.md. How they get here is decided by the owner of the check.
+    # Until the test machines are enrolled and there is an earlier release to compare with, it stops the release here.
+    - id: check
+      shell: bash
+      working-directory: native/desktop
+      env:
+        VERSION: ${{ inputs.version }}
+        SUMS: ${{ inputs.sums }}
+        INSTALLERS: ${{ inputs.installers }}
+        GH_TOKEN: ${{ github.token }}
+        MOGUP_PUBLISHER_CONFIG: ${{ runner.temp }}/publisher.json
+      run: |
+        printf '{"repository":"%s"}' "$GITHUB_REPOSITORY" > "$MOGUP_PUBLISHER_CONFIG"
+        node release-actions.mjs gate

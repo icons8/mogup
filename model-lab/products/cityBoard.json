@@ -1,0 +1,18 @@
+{
+  "id": "cityBoard",
+  "name": "City board 3.7 × 2.7 m",
+  "category": "outdoor",
+  "aliases": ["city board", "cityboard", "two-pole billboard"],
+  "source": "https://www.outdoor.ru/upload/iblock/103/irslfe3x1krn3gz6um8psuzifcqpm4lb.pdf#page=2",
+  "ref": "\"Rynok naruzhnoy reklamy Rossii\" (Outdoor advertising market in Russia), p. 2, 3.7 × 2.7 m city board",
+  "measured": "Advertising area 3700 × 2700 mm.",
+  "estimated": "A dark gray metal housing of 3860 × 2860 × 220 mm with square corners and an 80 mm frame around the perimeter is chosen. Two poles hold the lower edge of the housing 2200 mm above the ground.",
+  "material": "metal",
+  "color": "#424a52",
+  "shape": "sign",
+  "size": [3860, 2860, 220],
+  "radius": 0,
+  "opening": [3700, 2700],
+  "stand": "twin",
+  "lift": 2200
+}

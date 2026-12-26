@@ -1,0 +1,17 @@
+/* Connection status belongs to expanded chat footer, never the composer input. */
+#dotChatStatusBar[hidden],#dotInlineStatus[hidden],#dotCancelInline[hidden]{display:none!important}
+#dotChatStatusBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:5px 0 0;border-top:1px solid var(--line)}
+#dotInlineStatus{display:inline-flex;align-items:center;gap:7px;min-height:23px;padding:0 4px;border:0;border-radius:8px;background:transparent;font-size:11px;color:var(--muted,#65736d);white-space:nowrap;cursor:pointer}
+#dotInlineStatus::before{content:"";display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:#9ca6a3}
+#dotInlineStatus[data-ready="true"]::before{background:#00a67e;box-shadow:0 0 0 3px #00a67e20}
+#dotInlineStatus[data-ready="true"]{color:var(--accent-ink,#006d53)}
+#dotInlineStatus:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#dotCancelInline{width:auto;font-size:11px;color:var(--muted,#64716b);background:transparent;border:0;padding:2px 5px;cursor:pointer}
+#dotSettingsActions{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+#dotSettingsActions small{color:var(--muted,#64716b);line-height:1.45}
+#dotSettingsActions .dotGuide{width:100%;min-height:85px;resize:vertical;font:inherit;border:1px solid var(--edge,#aaa);border-radius:8px;padding:8px;background:transparent;color:inherit}
+.dotPolicyRow{display:flex;align-items:center;gap:8px;font-weight:600}
+#dotSettingsActions .dotDelegation{align-self:stretch;display:grid;gap:9px;margin:3px 0 8px;padding:12px 14px;border:1px solid var(--edge,#d7dfdc);border-radius:10px}
+.dotDelegation legend{padding:0 5px;font-weight:600}.dotDelegation .dotPolicyRow{align-items:center}.dotDelegation label[for]{display:flex;align-items:center;justify-content:space-between;gap:12px}.dotDelegation select{max-width:65%;font:inherit;padding:5px 8px;border:1px solid var(--edge,#d7dfdc);border-radius:6px;background:var(--panel,#fff);color:inherit}
+#dotSettingsActions .dotFirstSetup{align-self:stretch;padding:10px 14px;border:1px solid var(--edge,#d7dfdc);border-radius:10px;font-size:13px;line-height:1.5}
+.dotFirstSetup summary{cursor:pointer;font-weight:600}.dotFirstSetup ol{margin:8px 0 0;padding-left:20px}.dotFirstSetup li+li{margin-top:8px}

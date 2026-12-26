@@ -1,0 +1,31 @@
+# Local dependencies and build output
+node_modules/
+target/
+dist/
+__pycache__/
+.venv/
+*.py[cod]
+*.app/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Credentials, local provider settings and signing material
+.env
+.env.*
+!.env.example
+.mogup.env
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.keychain*
+*.mobileprovision
+*.minisign
+*.keystore
+*.jks
+*.p8
+*.token

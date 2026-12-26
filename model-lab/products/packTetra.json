@@ -1,0 +1,17 @@
+{
+  "id": "packTetra",
+  "name": "Tetrahedron box",
+  "category": "package",
+  "aliases": ["pyramid box", "tetrahedron box", "triangle gift box"],
+  "source": "https://packfino.com/dielines/tetrahedron-box/",
+  "ref": "Dieline, base side 101.6 mm, height 101.6 mm",
+  "measured": "Dieline: triangular base with a side of 101.6 mm, front face 105.75 mm from the base to the tip, height 101.6 mm.",
+  "estimated": "Board 1 mm and the rounded folds. The glue flap shows as a narrow seam on one rear edge.",
+  "shape": "box",
+  "style": "tetra",
+  "size": [101.6, 101.6, 87.99],
+  "opening": [101.6, 105.75],
+  "board": 1,
+  "material": "paper",
+  "color": "#f1f2ee"
+}

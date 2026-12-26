@@ -1,0 +1,21 @@
+{
+  "id": "hoodie",
+  "name": "Hoodie",
+  "category": "merch",
+  "aliases": ["hoodie", "hooded sweatshirt", "hoody", "pullover hoodie", "kangaroo pocket hoodie", "stanley stella hoodie"],
+  "source": "https://www.shirtworks.co.uk/products/stanley-stella-cruiser-stsu177",
+  "ref": "Stanley/Stella Cruiser 2.0 STSU177, size M",
+  "measured": "Half chest 590 mm, body length 735 mm, sleeve length 655 mm, 350 g/m² brushed fleece, 1×1 rib cuffs and hem, kangaroo pocket, round cords with metal tips and eyelets.",
+  "estimated": "The hood, the 392 × 218 mm pocket, the 205 and 232 mm cords, the 65 mm cuffs and hem, the shoulder slope and the folds are estimated from the manufacturer's photos. The hoodie is shown with the hood down and as if worn, without the person. The 300 × 280 mm print area is on the chest above the pocket, the back is plain.",
+  "material": "fabric",
+  "color": "#d9d5cc",
+  "trimColor": "#d9d5cc",
+  "detailColor": "#a9aaac",
+  "shape": "garment",
+  "textile": "jersey",
+  "parts": ["Fabric", "Cords", "Metal"],
+  "size": [777, 871, 378],
+  "opening": [300, 280],
+  "printY": 570.4,
+  "logo": {"x": 400, "y": 470, "scale": 0.5}
+}

@@ -1,0 +1,21 @@
+{
+  "id": "penMetal",
+  "name": "Metal ballpoint pen",
+  "category": "office",
+  "aliases": ["ballpoint pen", "metal pen", "click pen", "dark blue pen"],
+  "source": "https://trends.nz/product/kovu-pen",
+  "ref": "TRENDS Kovu Pen 117072",
+  "measured": "TRENDS states a pen length of 145 mm, a body diameter of 11 mm and a width of 14.5 mm with the clip. Metal body with a matte finish. Print area 35 × 6 mm.",
+  "estimated": "The 3.5 mm projection of the clip is calculated from the difference between the width with the clip and the body diameter. In the model the clip takes 2.33 mm and the gap 1.17 mm. The profile of the tip, the length and width of the clip, the metal Ø7 × 7 mm button and the shade of blue are chosen for the mockup. The print area is 60–95 mm from the writing end.",
+  "material": "metal",
+  "color": "#19365a",
+  "shape": "pen",
+  "profile": [
+    [0.45, 0], [0.8, 0.35], [0.9, 1], [1.05, 2], [1.8, 5],
+    [3.3, 11], [4.5, 16], [5.05, 19], [5.38, 22], [5.5, 25],
+    [5.5, 136.5], [5.4, 137.2], [5.1, 137.7], [4.6, 138]
+  ],
+  "print": [60, 95],
+  "clip": {"from": 96, "to": 136, "width": 4, "depth": 2.33333},
+  "cap": {"radius": 3.5, "height": 7, "color": "#c2c7ce", "ribs": 0}
+}

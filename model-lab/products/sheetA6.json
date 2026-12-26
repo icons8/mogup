@@ -1,0 +1,20 @@
+{
+  "id": "sheetA6",
+  "name": "A6 sheet · 105 × 148",
+  "category": "print",
+  "aliases": ["A6 sheet", "sheet of paper A6", "A6 leaflet"],
+  "source": "https://www.adobe.com/uk/creativecloud/design/discover/a6-format.html",
+  "ref": "Adobe · A series",
+  "measured": "ISO 216 A6 trimmed size, 105 × 148 mm.",
+  "estimated": "Paper thickness 0.15 mm. The color and the bend radius are set in the editor.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [
+    105,
+    148,
+    0.15
+  ],
+  "radius": 0,
+  "count": 1
+}

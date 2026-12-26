@@ -1,0 +1,19 @@
+{
+  "id": "keyRound",
+  "name": "Wooden keyring",
+  "category": "merch",
+  "aliases": ["round keyring", "wooden keychain", "wooden tag"],
+  "source": "https://www.ukprinting.com/round-wooden-keyring",
+  "ref": "UK Printing, Round Wooden Keyring",
+  "measured": "Wooden blank Ø40 mm, 7 mm thick. Laser engraving area Ø30 mm.",
+  "estimated": "A flat print is shown in a Ø30 mm circle. The Ø3.2 mm hole, the wide chamfer, the border, the plain wood and the hardware with a Ø25 mm ring are chosen for the mockup.",
+  "material": "wood",
+  "color": "#e2b67d",
+  "trimColor": "#ad8554",
+  "detailColor": "#976039",
+  "shape": "keyring",
+  "style": "round",
+  "size": [40, 40, 7],
+  "opening": [30, 30],
+  "hole": [36.95, 3.2]
+}

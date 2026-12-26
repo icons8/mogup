@@ -1,0 +1,19 @@
+{
+  "id": "packPillow",
+  "name": "Pillow box",
+  "category": "package",
+  "aliases": ["pillow box", "pillow pack", "gift pouch box"],
+  "source": "https://packsdo.com/dielines/pillow-box/",
+  "ref": "Dieline 120.65 × 82.55 × 31.75 mm, plain arc closure",
+  "measured": "Dieline: panel 82.55 mm wide, 152.4 mm from corner to corner and 120.65 mm between the crease arcs, arc bulge 15.88 mm, depth 31.75 mm, thumb notch 11.9 × 3.2–6 mm.",
+  "estimated": "Folded width 73.1 mm follows from the panel bent into an arc of its own length. Board 0.8 mm and the rounded folds.",
+  "shape": "box",
+  "style": "pillow",
+  "size": [73.1, 152.4, 31.75],
+  "opening": [82.55, 152.4],
+  "board": 0.8,
+  "sag": 15.875,
+  "notch": [11.9, 3.2, 6],
+  "material": "paper",
+  "color": "#f1f2ee"
+}

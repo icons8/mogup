@@ -1,0 +1,20 @@
+# Who GitHub asks to review a change. The last line that matches a file decides; one of the people in it is enough.
+* @Eugenius-S
+
+# Rules of the repository, signing and releases.
+/.github/ @Eugenius-S @flagman
+/SECURITY.md @Eugenius-S @flagman
+/native/desktop/*publish* @Eugenius-S @flagman
+/native/desktop/*release* @Eugenius-S @flagman
+/native/desktop/*feed* @Eugenius-S @flagman
+/native/desktop/*installer* @Eugenius-S @flagman
+/native/desktop/build-macos-storage-broker* @Eugenius-S @flagman
+/native/desktop/build.mjs @Eugenius-S @flagman
+/native/desktop/compare-packages* @Eugenius-S @flagman
+/native/desktop/dot-promotion-gate* @Eugenius-S @flagman
+/native/desktop/launch.mjs @Eugenius-S @flagman
+/native/desktop/linux-deb.mjs @Eugenius-S @flagman
+/native/desktop/mac-sign* @Eugenius-S @flagman
+/native/desktop/package*.json @Eugenius-S @flagman
+/native/desktop/relay/ @Eugenius-S @flagman
+/native/desktop/setup.nsi @Eugenius-S @flagman

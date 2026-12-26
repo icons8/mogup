@@ -1,0 +1,14 @@
+material {
+    name: FloorCasterCoverage,
+    shadingModel: unlit,
+    culling: none,
+    colorWrite: true,
+    depthWrite: false,
+    depthCulling: false
+}
+fragment {
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        m.baseColor = vec4(1.0);
+    }
+}

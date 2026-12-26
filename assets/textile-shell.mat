@@ -1,0 +1,23 @@
+material {
+ name: MogupFibreShell, shadingModel: cloth, blending: transparent, depthWrite: false,
+ requires:[uv0,uv1], flipUV:false, culling:back, specularAntiAliasing:true,
+ parameters:[
+ {type:sampler2d,name:weave},{type:sampler2d,name:mark},{type:float3,name:tint},
+ {type:float4,name:shell},{type:float2,name:span},{type:float2,name:axis},{type:float,name:printed}
+ ]
+}
+vertex {void materialVertex(inout MaterialVertexInputs m){
+ m.worldPosition.xyz += normalize(m.worldNormal)*materialParams.shell.x;
+}}
+fragment {void material(inout MaterialInputs m){
+ highp vec2 uv=getUV1()*materialParams.span;vec2 axis=materialParams.axis;
+ highp vec2 tc=vec2(dot(uv,axis),dot(uv,vec2(-axis.y,axis.x)))/8.0;
+ vec4 y=texture(materialParams_weave,tc+axis*materialParams.shell.w);
+ vec2 slope=(y.rg*2.-1.)*.16;m.normal=normalize(vec3(slope,1.));prepareMaterial(m);
+ vec2 markUV=vec2(getUV0().x,1.-getUV0().y);
+ vec3 col=mix(materialParams.tint,texture(materialParams_mark,markUV).rgb,materialParams.printed);
+ float alpha=smoothstep(materialParams.shell.y-.10,materialParams.shell.y+.10,y.a)*materialParams.shell.z;
+ float edge=1.-abs(dot(getWorldNormalVector(),getWorldViewVector()));alpha*=mix(.12,1.,smoothstep(.45,.95,edge));
+ m.baseColor=vec4(col*alpha,alpha);m.roughness=.90;
+ m.sheenColor=sqrt(col)*.35*alpha;
+}}

@@ -1,0 +1,75 @@
+// matc -p mobile -a opengl -V skinning,vsm,fog,stereo
+material {
+    name: StudioFloor,
+    shadingModel: unlit,
+    blending: transparent,
+    culling: back,
+    flipUV: false,
+    requires: [uv0],
+    parameters: [
+        { type: sampler2d, name: visibility },
+        { type: sampler2d, name: support },
+        { type: sampler2d, name: solid },
+        { type: float, name: mixed },
+        { type: float4, name: settings },
+        { type: float4, name: contactUV },
+        { type: float2, name: shadowMix }
+    ]
+}
+fragment {
+    // Convolve six adjacent texels per axis on the mip that resolves this
+    // shadow radius. Pair neighbouring weights into bilinear samples: a 6x6
+    // kernel then costs nine fetches from a single mip.
+    void shadowPairs(highp vec2 delta, highp float k, highp vec2 i, highp vec2 stepUV,
+                     out highp vec2 p0, out highp vec2 p1, out highp vec2 p2,
+                     out highp vec2 w0, out highp vec2 w1, out highp vec2 w2) {
+        highp vec2 a=exp2(k*(delta+2.0)*(delta+2.0)), b=exp2(k*(delta+1.0)*(delta+1.0));
+        highp vec2 c=exp2(k*delta*delta), e=exp2(k*(delta-1.0)*(delta-1.0));
+        highp vec2 f=exp2(k*(delta-2.0)*(delta-2.0)), g=exp2(k*(delta-3.0)*(delta-3.0));
+        w0=a+b;w1=c+e;w2=f+g;
+        p0=(i-1.5+b/w0)*stepUV;p1=(i+0.5+e/w1)*stepUV;p2=(i+2.5+g/w2)*stepUV;
+        highp vec2 norm=1.0/(w0+w1+w2);w0*=norm;w1*=norm;w2*=norm;
+    }
+    float penumbra(sampler2D map,highp vec2 p,highp vec2 d,highp float lod) {
+        highp vec2 tex=vec2(textureSize(map,0)), fp=fwidth(p)*tex;
+        highp float R=length(d*tex)*0.88;
+        highp float screen=max(fp.x,fp.y);
+        if(R<0.6) return 4.0*textureLod(map,p,log2(max(1.0,screen))).a;
+        highp float sigma=sqrt(R*R+screen*screen/12.0);
+        highp float level=clamp(floor(log2(sigma/0.75)),0.0,log2(tex.x)-1.0);
+        highp float texel=exp2(level);
+        highp float s2=max(.15,sigma*sigma/(texel*texel)-1.0/12.0);
+        highp vec2 stepUV=texel/tex, xy=p/stepUV-0.5;
+        highp vec2 p0,p1,p2,w0,w1,w2;shadowPairs(fract(xy),-.72134752/s2,floor(xy),stepUV,p0,p1,p2,w0,w1,w2);
+        return 4.0*(w0.y*(w0.x*textureLod(map,p0,level).a+
+            w1.x*textureLod(map,vec2(p1.x,p0.y),level).a+w2.x*textureLod(map,vec2(p2.x,p0.y),level).a)+
+            w1.y*(w0.x*textureLod(map,vec2(p0.x,p1.y),level).a+
+            w1.x*textureLod(map,p1,level).a+w2.x*textureLod(map,vec2(p2.x,p1.y),level).a)+
+            w2.y*(w0.x*textureLod(map,vec2(p0.x,p2.y),level).a+
+            w1.x*textureLod(map,vec2(p1.x,p2.y),level).a+w2.x*textureLod(map,p2,level).a));
+    }
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        highp vec2 p = getUV0();
+        vec4 s = materialParams.settings;
+        // The contact print controls the penumbra. Only the receiver supplies the cast shadow.
+        highp vec4 uv = materialParams.contactUV;
+        highp vec2 contactP = p*uv.x + uv.yz;
+        float vicinity = textureLod(materialParams_support, contactP, 0.0).g;
+        float foot = textureLod(materialParams_support, contactP, max(0.0, log2(uv.w * 0.07))).r;
+        float contact = textureLod(materialParams_support, contactP, max(0.0, log2(uv.w * 0.017))).r;
+        float distanceWeight = 1.0 - smoothstep(0.0, 0.235, vicinity + 0.28 * foot);
+        float radius = s.y * mix(0.055, 0.7, distanceWeight);
+        float lod = max(0.0, log2(max(1.0, radius * s.x)));
+        // Convert the authored world radius to UV independently of the allocated resolution.
+        vec2 d = vec2(0.81, 0.39) * (radius * s.x / float(textureSize(materialParams_visibility, 0).x));
+        float shade = penumbra(materialParams_visibility, p, d, lod);
+        // Keep an opaque caster dark even where a glass shadow overlaps it.
+        if (materialParams.mixed > 0.5) {
+            shade = mix(penumbra(materialParams_solid, p, d, lod), shade, 0.26);
+        }
+        shade *= (1.0 - 0.92 * distanceWeight * s.z) * 0.25;
+        float ao = clamp(0.46 * foot + 0.80 * contact, 0.0, 1.0);
+        m.baseColor = vec4(0.062745, 0.082353, 0.129412, 1.0) * mix(shade * s.w * materialParams.shadowMix.x, 0.94, ao * materialParams.shadowMix.y);
+    }
+}

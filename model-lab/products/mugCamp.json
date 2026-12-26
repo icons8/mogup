@@ -1,0 +1,33 @@
+{
+  "id": "mugCamp",
+  "name": "Enamel mug",
+  "category": "drink",
+  "aliases": ["camping mug", "metal mug with a handle", "travel enamel mug", "enamel mug 500 ml"],
+  "source": "https://trends.com.au/product/bendigo-enamel-mug-full-colour",
+  "ref": "TRENDS Bendigo Enamel Mug – Full Colour, 124813",
+  "measured": "Ø98 mm, height 89 mm, width with the handle 127 mm. Nominal volume 500 ml. White enamel on 201 stainless steel. Sublimation area 235 × 70 mm.",
+  "estimated": "Ø98 mm is taken at the rim. The 29 mm reach of the handle beyond the edge is calculated from the overall size. In the TRENDS 124813 template (Branding Template, p. 1) the outline is 91.4 mm high, so the overall size comes from the product page. The Ø89 mm body, the Ø80 mm foot, the rounding of the base, the 4 mm rolled rim, the bend of the handle and the lower print edge 9 mm above the table are estimated from the drawing. The 1 mm wall, the 1.5 mm base, the round Ø6 mm handle section and the enamel shade are chosen by hand.",
+  "material": "metal",
+  "color": "#fafaf7",
+  "shape": "cup",
+  "profile": [
+    [40, 0], [41.16, 0.15], [42.25, 0.6], [43.18, 1.32],
+    [43.9, 2.25], [44.35, 3.34], [44.5, 4.5], [44.5, 81.5],
+    [44.62, 82.4], [45, 83.2], [45.63, 84], [46.45, 84.65],
+    [47.25, 85], [47.97, 85.23], [48.54, 85.67], [48.89, 86.27],
+    [49, 87], [48.89, 87.73], [48.54, 88.33], [47.97, 88.77], [47.25, 89]
+  ],
+  "wall": 1,
+  "base": 1.5,
+  "print": [9, 79],
+  "handle": {
+    "path": [
+      [44, 64.5], [49, 64.5], [57, 64.25], [62, 64],
+      [66.5, 62.9], [70.1, 60.4], [72.7, 56.5], [74.4, 51.3],
+      [75, 45.5], [74.4, 39.7], [73.1, 33.5], [71, 27.8],
+      [68.2, 22.8], [64.5, 18.6], [60.1, 15.5], [55, 13.7],
+      [49, 13], [44, 13]
+    ],
+    "radius": 3
+  }
+}

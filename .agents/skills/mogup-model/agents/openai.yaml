@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mogup · Models"
+  short_description: "3D mockups from photos, drawings and dielines"
+  default_prompt: "Use $mogup-model to create a 3D model for Mogup from a description or a source file."

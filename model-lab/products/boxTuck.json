@@ -1,0 +1,17 @@
+{
+  "id": "boxTuck",
+  "name": "Tuck-end box",
+  "category": "package",
+  "aliases": ["tuck box", "reverse tuck box", "folding carton", "carton with a square base"],
+  "source": "https://cdn.editor-assets.packhelp.com/assets/92d0490c-09d7-4b8c-bf05-0f5b0a3eebe2/5311588-reverse-tuck-end-product-box-100-x-100-x-150-outside-v-2-guideline.pdf?download=#page=1",
+  "ref": "Packhelp, Reverse Tuck End Product Box, 5311588, Outside V2, p. 1",
+  "measured": "Base 100 × 100 mm, height 150 mm. The top and bottom flaps close from opposite sides.",
+  "estimated": "The closed box uses warm white board, a 0.8 mm corner radius and a nominal seam 2 mm from the top edge. The inner flaps are not shown.",
+  "material": "paper",
+  "color": "#f6f3eb",
+  "shape": "box",
+  "size": [100, 150, 100],
+  "radius": 0.8,
+  "style": "tuck",
+  "seam": 2
+}

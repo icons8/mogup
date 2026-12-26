@@ -1,0 +1,261 @@
+@font-face {
+  font-family: Inter;
+  src: url(../assets/inter-latin-wght-normal.woff2);
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../assets/inter-cyrillic-wght-normal.woff2);
+  font-weight: 100 900;
+  unicode-range: U+0400-052F;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #101113;
+  color: #f6f6f7;
+  font:
+    14px Inter,
+    Arial,
+    sans-serif;
+  margin: 0;
+}
+header,
+footer,
+#finish label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  height: 56px;
+  gap: 16px;
+  padding: 0 22px;
+  border-bottom: 1px solid #323335;
+  color: #bdbec1;
+  font-size: 13px;
+}
+header strong {
+  font-size: 18px;
+  letter-spacing: -1px;
+  color: white;
+  font-weight: 900;
+}
+header span {
+  color: #68686b;
+}
+header a {
+  margin-left: auto;
+}
+a {
+  color: #ced0d2;
+  text-underline-offset: 4px;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  height: calc(100dvh - 56px);
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  background: #e6e4dc;
+  color: #242524;
+}
+canvas,
+#plot {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+canvas {
+  cursor: grab;
+  touch-action: none;
+}
+canvas:active {
+  cursor: grabbing;
+}
+nav,
+#hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+nav {
+  display: flex;
+  top: 16px;
+  padding: 4px;
+  background: #18191bee;
+  border-radius: 11px;
+}
+button,
+.pair a,
+input {
+  border: 1px solid #ffffff16;
+  background: #28292c;
+  color: inherit;
+  font: inherit;
+  border-radius: 7px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+button,
+.pair a {
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  font-weight: 550;
+  font-size: 13px;
+}
+nav button {
+  background: none;
+  color: #c6c6c8;
+  border: none;
+}
+[aria-pressed='true'],
+.pair a.active {
+  background: #424448;
+  color: white;
+}
+button:hover,
+.pair a:hover {
+  background: #55565a;
+}
+small {
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 0.06em;
+  color: #adaeb1;
+}
+#hint {
+  bottom: 13px;
+  color: #242524;
+  background: #f4f2ebdc;
+  border-radius: 6px;
+  padding: 6px 10px;
+  letter-spacing: 0;
+}
+aside {
+  overflow: auto;
+  padding: 24px;
+}
+h1 {
+  font-size: 32px;
+  letter-spacing: -1px;
+  margin: 4px 0 16px;
+}
+h2 {
+  font-size: 15px;
+  margin: 20px 0 10px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+p {
+  color: #b5b6bb;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+label,
+footer {
+  font-size: 12px;
+  color: #c4c5c9;
+}
+form input {
+  width: 100%;
+  color: white;
+  margin: 6px 0 9px;
+}
+#finish {
+  margin: 18px 0 0;
+  border-block: 1px solid #303236;
+  padding: 8px 0;
+}
+#finish label {
+  min-height: 38px;
+}
+#finish input {
+  width: 55%;
+  padding: 5px 8px;
+  accent-color: #d0fa79;
+}
+#finish input[type='color'] {
+  cursor: pointer;
+  padding: 0 3px;
+  height: 27px;
+}
+table {
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: right;
+  padding: 5px 0;
+}
+th {
+  font-size: 11px;
+  color: #afb0b5;
+  font-weight: 500;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+#save {
+  background: #d0fa79;
+  color: #1b2411;
+  width: 100%;
+  padding: 12px;
+  margin: 4px 0 16px;
+}
+#save:hover {
+  background: #e2ffad;
+}
+#save:disabled {
+  opacity: 0.45;
+}
+#plot {
+  padding: 72px 12px 46px;
+}
+#plot svg {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 780px) {
+  main {
+    display: block;
+    height: auto;
+  }
+  aside {
+    overflow: visible;
+  }
+  #stage {
+    height: 68dvh;
+    min-height: 440px;
+  }
+  header {
+    gap: 8px;
+    font-size: 11px;
+    padding: 0 12px;
+  }
+  nav button {
+    font-size: 11px;
+    padding: 8px 6px;
+  }
+  #hint {
+    font-size: 10px;
+    white-space: normal;
+    width: max-content;
+    max-width: 96%;
+  }
+}

@@ -1,0 +1,270 @@
+# Signs and publishes a release of Mogup. Nothing is built here: the update package and the three installers are built on
+# the publisher's computers, see UPDATES.md.
+#
+# A release takes two people. Only a person starts this workflow, from their own account, never a bot or an app.
+# GitHub refuses an approval by the account that started the run, so the owner of a bot could approve its run alone.
+#
+# 1. The first builds the files. The installer script must print "Update channel of the three apps: public": this workflow
+#    cannot check it. They put the files into a draft release that points to the commit they were built from:
+#      gh release create vX.Y.Z --draft --target FULL_COMMIT --title "Mogup X.Y.Z" --notes "…" \
+#        editor-X.Y.Z.asar Mogup-arm64.dmg Mogup-Setup-x64.exe Mogup-amd64.deb
+#    and sends the output of `shasum -a 256` for the four files to the second, outside GitHub.
+# 2. The second builds the update package again from the same commit on another computer and compares the two:
+#      node compare-packages.mjs editor-X.Y.Z.asar SECOND.asar
+#    Then starts this workflow from main with the version, the hash this comparison printed for the package and the hashes
+#    of the installers from step 1, never with hashes taken from the draft.
+# 3. The workflow compares every file with the hashes, runs the Dot compatibility check, signs the description of the
+#    package, publishes the release and puts v1/latest on GitHub Pages. Installed apps see the version from that moment.
+#    The first person approves twice, after comparing the hashes in the summary of the run with their own files: the
+#    signature (environment "release") and the publication (environment "publish").
+#
+# Both environments are open to main only, have required reviewers, prevent self-review and give administrators no bypass.
+# GitHub then refuses an approval by the person who started the run, so the second person also starts a failed run again.
+# These settings are checked at the start, before the key is used and right before the release is published, because
+# GitHub creates a missing environment without any rules. release-approval-test.yml tests the refusal itself.
+# The environment "github-pages" is open to main only and needs no reviewers. The signing key is the secret
+# UPDATE_SIGNING_KEY of "release". No job that installs npm packages can read it.
+name: Release
+run-name: Release ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, the same as in native/desktop/package.json. Public versions end in .0
+        required: true
+        type: string
+      sums:
+        description: SHA-256 and name of each of the four files, as shasum prints them, from the person who built them
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  SUMS: ${{ inputs.sums }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: native/desktop
+
+jobs:
+  check:
+    name: Compare the draft with the hashes
+    # Every other job depends on this one, so nothing runs in the development repository or in a fork.
+    if: github.repository == 'icons8/mogup' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # GitHub shows drafts only to a token that can write.
+    permissions:
+      actions: read # the settings of the environments
+      contents: write
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - run: node release-actions.mjs environments
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: check
+        run: node release-actions.mjs check
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: native/desktop/dist/editor-${{ inputs.version }}.asar
+          if-no-files-found: error
+          retention-days: 30
+
+  gate:
+    name: Dot compatibility check of the package
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/dot-gate
+        with:
+          version: ${{ inputs.version }}
+          sums: ${{ inputs.sums }}
+
+  sign:
+    name: Sign the description of the package
+    needs: [check, gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: native/desktop/dist
+      - run: node release-actions.mjs environments
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The key is given to this step only, the GitHub token to the steps before and after it, never to this one.
+      - run: node release-actions.mjs sign
+        env:
+          GATE: ${{ needs.gate.outputs.passed }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      - run: node release-actions.mjs attach
+        env:
+          RELEASE: ${{ needs.check.outputs.release }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            native/desktop/dist/editor-${{ inputs.version }}.asar
+            native/desktop/dist/editor-${{ inputs.version }}.asar.json
+          if-no-files-found: error
+          retention-days: 30
+
+  gate-release:
+    name: Approve publishing, then check the installers
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The approval comes before the check, not after it, so that the release is published right after a fresh answer.
+    environment: publish
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/dot-gate
+        with:
+          version: ${{ inputs.version }}
+          sums: ${{ inputs.sums }}
+          installers: 'true'
+
+  publish:
+    name: Publish the release
+    needs: [check, gate-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - run: node release-actions.mjs publish
+        env:
+          GATE: ${{ needs.gate-release.outputs.passed }}
+          RELEASE: ${{ needs.check.outputs.release }}
+          GH_TOKEN: ${{ github.token }}
+
+  gate-channel:
+    name: Dot compatibility check before the update channel
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        uses: ./.github/actions/dot-gate
+        with:
+          version: ${{ inputs.version }}
+          sums: ${{ inputs.sums }}
+          installers: 'true'
+
+  pages:
+    name: Put v1/latest on GitHub Pages
+    needs: gate-channel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: https://icons8.github.io/mogup/v1/latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: native/desktop/dist
+      # v1/latest must never name a package that apps cannot download yet, or go back to an older version.
+      - run: node release-actions.mjs check-package
+        env:
+          GATE: ${{ needs.gate-channel.outputs.passed }}
+          GH_TOKEN: ${{ github.token }}
+      - run: node release-folder.mjs "$VERSION"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: native/desktop/dist/channel/gh-pages
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  live:
+    name: Check the live channel
+    needs: pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: native/desktop/dist
+      - run: node release-actions.mjs check-channel

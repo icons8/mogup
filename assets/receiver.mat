@@ -1,0 +1,14 @@
+// matc -p mobile -a opengl -V skinning,vsm,fog,stereo
+material {
+    name: StudioReceiver,
+    shadingModel: unlit,
+    shadowMultiplier: true,
+    culling: none,
+    doubleSided: true
+}
+fragment {
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        m.baseColor = vec4(1.0);
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "mugClassic",
+  "name": "Classic mug",
+  "category": "drink",
+  "aliases": ["ceramic mug", "white mug with a handle", "sublimation mug", "mug 330 ml"],
+  "source": "https://4branding.com.au/madrid-coffee-mug/",
+  "ref": "4Branding Madrid Coffee Mug, 3-104744-WHITE",
+  "measured": "Ø82 mm, height 95 mm, width with the handle 118 mm. Nominal volume 330 ml. Sublimation area 220 × 92 mm.",
+  "estimated": "The 36 mm reach of the handle is calculated from the overall size. The white glaze shade, the cylindrical profile, the Ø70 mm foot, the rounding, the 4.8 mm wall, the 8 mm base, the bend and the round Ø11 mm section of the handle are approximate. The mockup uses the straight zone from 6 to 89 mm above the table.",
+  "material": "ceramic",
+  "color": "#faf9f6",
+  "shape": "cup",
+  "profile": [
+    [35, 0], [36, 0.2], [36.8, 0.8], [38.5, 1.3], [39.7, 2],
+    [40.5, 3], [40.9, 4.2], [41, 5.5], [41, 93.7],
+    [40.9, 94.2], [40.6, 94.6], [40.2, 94.9], [39.7, 95]
+  ],
+  "wall": 4.8,
+  "base": 8,
+  "print": [6, 89],
+  "handle": {
+    "path": [
+      [39, 77], [45, 77], [52, 78], [59, 77.5], [65, 75],
+      [69, 70], [71, 64], [71.5, 57], [71, 50], [69, 42],
+      [65.5, 35], [60.5, 29], [54, 24.5], [46, 22], [39, 22]
+    ],
+    "radius": 5.5
+  }
+}

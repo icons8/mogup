@@ -1,0 +1,20 @@
+{
+  "id": "cardUS",
+  "name": "Business card 88.9 × 50.8 mm",
+  "category": "print",
+  "aliases": ["US business card", "American business card"],
+  "source": "https://support.moo.com/hc/en-us/articles/48419147478548-Original-Business-Cards",
+  "ref": "MOO · Original Business Cards",
+  "measured": "3.5 × 2 in, 16 pt card stock.",
+  "estimated": "A single card with square corners and a matte surface.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [
+    88.9,
+    50.8,
+    0.4064
+  ],
+  "radius": 0,
+  "count": 1
+}

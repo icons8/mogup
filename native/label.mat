@@ -1,0 +1,12 @@
+material {
+    name : CylinderLabel,
+    shadingModel : unlit,
+    requires : [uv0],
+    parameters : [{ type : sampler2d, name : ink }]
+}
+fragment {
+    void material(inout MaterialInputs m) {
+        prepareMaterial(m);
+        m.baseColor = texture(materialParams_ink, getUV0());
+    }
+}

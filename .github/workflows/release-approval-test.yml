@@ -1,0 +1,57 @@
+# A rehearsal of the two approvals of release.yml. It reads no key and no release, and changes nothing.
+# Run it after the environments "release" and "publish" are set up and before the key is added, and again after every
+# change of their settings:
+#
+# 1. Start it from main with an account that is one of the reviewers.
+# 2. Try to approve "release" with the same account, then "publish". GitHub must refuse each.
+# 3. Another reviewer approves both, and the run ends.
+#
+# A green run proves nothing by itself: what counts is the refusal in step 2 and who approved, which the page of the run
+# shows.
+name: Test the release approvals
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  # A job that names a missing environment makes GitHub create it without any rules. This job stops the run before that.
+  environments:
+    name: Check the environments
+    if: github.repository == 'icons8/mogup' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.1
+          package-manager-cache: false
+      - run: node release-actions.mjs environments
+        working-directory: native/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release:
+    name: Approval of the signature
+    needs: environments
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    steps:
+      - run: echo "Approved. If the person who started this run did it, the rules do not work - do not add the signing key."
+
+  publish:
+    name: Approval of the publication
+    needs: environments
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: publish
+    permissions: {}
+    steps:
+      - run: echo "Approved. If the person who started this run did it, the rules do not work - do not add the signing key."

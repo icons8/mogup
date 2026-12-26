@@ -1,0 +1,17 @@
+{
+  "id": "boxDrawer",
+  "name": "Slide-out box",
+  "category": "package",
+  "aliases": ["drawer box", "slide-out box", "sliding box", "matchbox style box"],
+  "source": "https://cdn.editor-assets.packhelp.com/assets/71c8d209-c54a-4f26-bdc9-878c4ab0fee5/6054980-cartonboard-drawer-box-premium-white-gloss-7-x-13-x-5.pdf?download=#page=1",
+  "ref": "Packhelp, Cartonboard Drawer Box Premium White Gloss, 6054980, p. 1",
+  "measured": "The sheet states 7 × 12 × 5 cm. The file name gives a length of 13 cm. The model uses the size on the sheet. White glossy cartonboard.",
+  "estimated": "The drawer is closed. The wide 120 × 70 mm side of the sleeve faces the viewer for printing. The shade of white, the 0.8 mm corner radius and the 2 mm distance of the seam from the edge are approximate.",
+  "material": "paper",
+  "color": "#fafafa",
+  "shape": "box",
+  "size": [120, 70, 50],
+  "radius": 0.8,
+  "style": "drawer",
+  "seam": 2
+}

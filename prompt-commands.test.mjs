@@ -1,0 +1,117 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+// The editor files are plain browser scripts: take the request parser out of them and run it on the real catalog.
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+const slice = (source, from, to) => {
+  const start = source.indexOf(from), end = source.indexOf(to, start)
+  assert(start >= 0 && end > start, from)
+  return source.slice(start, end)
+}
+const flow = read('flow.js'), agent = read('agent.js'), app = read('app.js')
+const load = (state = {}) => Function('state', `
+  const {item} = state, tr = key => key, bound = (v,a,b) => Math.max(a, Math.min(b, v)), current = () => item
+  const chatLaptop = o => o?.kind === 'laptopAir', flexibleSheet = kind => kind === 'sheetA4', sheetBends = o => flexibleSheet(o?.kind), flatSheet = {bendX:0,bendY:0,waveX:0,waveY:0}
+  ${read('romanize.js')}
+  ${read('russian-requests.js')}
+  ${read('assets/products.js')}
+  ${slice(app, 'const kinds = {', 'const parts')}
+  for (const p of Object.values(products)) kinds[p.id] = p.name
+  ${slice(flow, 'const renamedModels', '\n')}
+  ${slice(flow, 'const retiredModels', '\n')}
+  ${slice(flow, 'const patterns = {', 'function createFromPrompt(')}
+  ${slice(agent, 'function isModelRequest(', 'async function connectAgent')}
+  ${slice(agent, 'function localIdea(', '\n}\n')}
+  }
+  return {promptKinds, promptText, clearCreation, parseColor, localIdea, isModelRequest, retiredModels, products, kinds}
+`)(state)
+const chat = load()
+const kindsOf = text => chat.promptKinds(text).join()
+
+test('every catalog name and search word finds its own object', () => {
+  const owners = {}
+  for (const p of Object.values(chat.products)) for (const name of [p.name, ...p.aliases]) (owners[name.toLowerCase()] ??= new Set()).add(p.id)
+  // A word shared by several models, such as "macbook", opens one of them.
+  for (const [name, ids] of Object.entries(owners)) {
+    const found = chat.promptKinds('make a mockup of ' + name)
+    assert(found.length === 1 && ids.has(found[0]), name + ' -> ' + found)
+  }
+})
+test('ids of kinds and retired models keep working', () => {
+  for (const id of ['can','bottle','box','cup','book']) assert.equal(kindsOf(id), id)
+  for (const [id, now] of Object.entries(chat.retiredModels)) assert.equal(kindsOf(id), now)
+})
+test('requests name objects in plain words', () => {
+  for (const [text, expected] of [
+    ['Make a keyring mockup','keyRound'], ['make me a mug','cup'], ['Create a frame with a mug','cup'], ['a red can','can'], ['three cans','can'],
+    ['Create a mockup for a bottle','bottle'], ['Can you make a mug mockup?','cup'], ['website mockup','siteWide'], ['phone','phone18Pro'],
+    ['iPhone 18 Pro','phone18Pro'], ['iPhone 17 Pro','phone18Pro'], ['iPhone 17','phone17'], ['make an iphone mockup','phone18Pro'], ['Pixel 11','phonePixel11'], ['iPad','tabletAir'], ['iPad Pro','tabletPro13'], ['macbook','laptopAir'], ['notebooks','noteWire'],
+    ['business card 90×50','card90'], ['business card 85x55','cardEuro'], ['square business card','cardSquare'], ['American business card','cardUS'],
+    ['A4','sheetA4'], ['poster A2','posterA2'], ['vertical badge','badgeEvent'], ['flyer','flyerDL'], ['closed folder','folderClosed'],
+    ['make a folder 90×50','folderPFI'], ['a slim pen','penEntity'], ['a pen','penMetal'], ['latte cup','cupLatte'], ['paper cup','cupLatte'],
+    ['a glass','cupGlass'], ['two glasses','cupGlass'], ['glass mug','mugGlass'], ['a mug made of clear glass','mugGlass'], ['a metal camping mug','mugCamp'],
+    ['mug and notebook','cup,noteWire'], ['a mug, a pen and a folder','cup,penMetal,folderPFI'], ['notebook with a pen','noteWire,penMetal'],
+    ['box with a sleeve','boxSleeve'], ['a frosted glass bottle','bottle'], ['a tote','toteCotton'], ['a white t-shirt','teeClassic'], ['two tees','teeClassic'], ['polo shirt','polo'], ['a sweatshirt','sweatshirt'],
+    ['black hoodies','hoodie'], ['hooded sweatshirt','hoodie'], ['a hoodie and a mug','hoodie,cup'], ['brochure','bookletA5'], ['iPhone SE','phone17'], ['a black iphone','phone18Pro'], ['coffee cup','cupLatte'], ['mug with a logo','cup'],
+  ]) assert.equal(kindsOf(text), expected, text)
+})
+test('an object named only as a purpose or a verb is not created', () => {
+  for (const [text, expected] of [
+    ['a box for business cards','box'], ['business card box','box'], ['mug box','box'], ['t-shirt box','box'], ['a phone case',''], ['a case for a smartphone',''], ['iphone 17 pro case',''],
+    ['tempered glass',''], ['a white background',''], ['a mug I can print on','cup'], ['a boxer',''], ['canopy',''],
+  ]) assert.equal(kindsOf(text), expected, text)
+})
+test('an unambiguous request opens the object, anything else is confirmed', () => {
+  const clear = text => chat.clearCreation(text, chat.promptKinds(text))
+  for (const text of ['Make a mug mockup','create a frame with a mug','a tall red bottle','three cans','can you make a glossy black bottle?','add a mug to this case',
+    'a matte mug without the floor','a light blue mug','#ff8800 box','A4','iPhone 18 Pro','iPhone 17','Pixel 11','business card 90×50']) assert(clear(text), text)
+  for (const text of ['a folder 228.6×304.8','a folder 90×50','a cup','a flask','a mug on a beach','packaging','a mug and a unicorn']) assert(!clear(text), text)
+})
+test('colors', () => {
+  for (const [text, color] of [['red','#dc413a'],['a light blue mug','#95ceeb'],['blue','#365bc7'],['Mint green','#a9daca'],['GREY','#aaaab0'],['gray','#aaaab0'],
+    ['make it #12ab34','#12ab34'],['a tiered blueprint',undefined]]) assert.equal(chat.parseColor(text), color, text)
+})
+test('quick edits of the open frame', () => {
+  const patch = (text, item, point) => load({item}).localIdea(text, point).patch
+  const sheet = {kind:'sheetA4'}, laptop = {kind:'laptopAir'}
+  for (const [text, expected, item] of [
+    ['Make it blue',{color:'#365bc7'}], ['a white background',{ground:'#ffffff'}], ['White background without a floor',{ground:'#ffffff',floating:true}],
+    ['make it red, no floor',{color:'#dc413a',floating:true}], ['put it on the floor',{floating:false}], ['view from above',{angle:0,elev:89.9}],
+    ['front view',{angle:0,elev:0}], ['matte',{gloss:6}], ['glossy',{gloss:85}],
+    ['turn on Plus Darker',{tintShadows:true}], ['turn off plus darker',{tintShadows:false}], ['match the shadows to the background',{tintShadows:true}],
+    ['close the laptop',{lidAngle:0},laptop], ['open the lid',{lidAngle:90},laptop], ['open the lid to 45°',{lidAngle:45},laptop], ['open the lid to 45 degrees',{lidAngle:45},laptop],
+    ['open the lid',{}], ['bend the sheet',{bendX:-110},sheet], ['bend it 60 degrees lengthwise',{bendY:60},sheet], ['roll it into a spiral',{bendX:-225,bendY:210},sheet],
+    ['straighten it',{bendX:0,bendY:0,waveX:0,waveY:0},sheet], ['unroll the sheet',{bendX:0,bendY:0,waveX:0,waveY:0},sheet],
+    ['add a wave of 30%',{waveX:30},sheet], ['remove the waves',{waveX:0,waveY:0},sheet], ['bend it the other way',{bendReverse:true},{...sheet,bendX:-110}],
+    ['how are you',{}],
+  ]) assert.deepEqual(patch(text, item), expected, text)
+  assert.deepEqual(patch('red', null, {target:laptop,material:1}), {cap:'#dc413a'})
+  assert.deepEqual(patch('red', null, {target:null}), {ground:'#dc413a'})
+})
+test('requests that need a new model', () => {
+  for (const text of ['Build a folder from this dieline','Make a glass 124 mm high','I need a box with a window','add a new object']) assert(chat.isModelRequest(text), text)
+  for (const text of ['Make the background white','make the logo larger','thank you']) assert(!chat.isModelRequest(text), text)
+})
+test('image generation needs an explicit request', () => {
+  const context = read('agent-context.js')
+  const explicit = Function(slice(context, 'function explicitImageRequest(', '\n}\n') + '\n}\nreturn explicitImageRequest')()
+  // The same requests as in case_agent_test.py, which needs a browser.
+  for (const text of [
+    "generate mockups", "render 3D", "without generation generate a background",
+    "do not generate a background", "don't generate a photo", "no photo, without generating",
+    "Generate 3D mockups, change the background to green", "don’t generate a background", "do not generate an image",
+    "no image generation", "without image generation", "Generate a frame in 3D",
+    "Generate a frame in 3D without GPT Image", "generate a background without AI", "generate a photo without a neural network",
+    "generate a frame, only 3D", "generate a background, do not use GPT Image", "generate a photo without spending the limit",
+    "Generate a background without using GPT Image", "generate a background without any neural network", "generate a photo without using up my limit",
+    "generate a background with no use of AI", "generate a frame without GPT Image", "generate an image without AI",
+    "generate a background without neural networks", "generate a frame only 3D", "generate an image, do not use GPT Image",
+    "generate a frame without using credits", "generate a background without the use of GPT Image", "generate a photo without spending any credits",
+    "generate a photo, don't use any AI",
+  ]) assert.equal(explicit(text), false, text)
+  for (const text of [
+    "generate a background", "please generate the background", "Generate a frame without a palm tree",
+    "generate an image", "For me generate a background", "in this scene generate a photo",
+    "No palms, generate a background", "Without palms generate a background", "Without palms generate a background with AI",
+  ]) assert.equal(explicit(text), true, text)
+})

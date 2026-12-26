@@ -1,0 +1,22 @@
+// matc -p mobile -a opengl -o display.filamat assets/display.mat
+// Append the base64 result as displayData in assets/glass.js.
+material {
+  name : DisplayGlass,
+  shadingModel : unlit,
+  blending : transparent,
+  depthWrite : false
+}
+fragment {
+  void material(inout MaterialInputs m) {
+    prepareMaterial(m);
+    vec3 p = getWorldPosition();
+    vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+    vec3 v = normalize(getWorldCameraPosition() - p);
+    vec3 r = reflect(-v, n);
+    // Reflected softboxes stay faint even on a black screen.
+    float strip = 1.0 - smoothstep(0.0, 0.16, abs(r.x + 0.42 * r.y + 0.58));
+    float rim = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0);
+    float alpha = 0.0004 + 0.006 * strip + 0.05 * rim;
+    m.baseColor = vec4(vec3(0.88, 0.95, 1.0) * alpha, alpha);
+  }
+}

@@ -1,0 +1,13 @@
+material { name: MogupPolymerStarLab, shadingModel: subsurface, requires:[uv0], parameters:[{type:float3,name:pigment},{type:float,name:scatter},{type:float,name:reach},{type:float,name:wall}] }
+fragment{
+ void material(inout MaterialInputs m){
+   prepareMaterial(m);
+   // Exact front/back chord from the QA mesh, not camera-facing rim emission.
+   float chord=materialParams.wall*getUV0().x;
+   float t=1.-exp(-chord/max(.1,materialParams.reach));
+   vec3 pigment=materialParams.pigment;
+   m.baseColor=vec4(pigment,1.);m.roughness=.3;m.reflectance=.48;
+   m.subsurfaceColor=pow(pigment,vec3(.72))*materialParams.scatter;
+   m.subsurfacePower=5.5;m.thickness=clamp(t,0.,1.);
+ }
+}

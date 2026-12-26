@@ -1,0 +1,19 @@
+{
+  "id": "packGable",
+  "name": "Gable box with handle",
+  "category": "package",
+  "aliases": ["gable box", "lunch box", "takeaway box", "handle box"],
+  "source": "https://packsdo.com/dielines/gable-box-curved-handle/",
+  "ref": "Dieline 127 × 76.2 × 76.2 mm with a curved handle",
+  "measured": "Dieline: walls 127 × 76.2 × 76.2 mm, handle outline 77.58 mm high with side ears, half-oval hand slot 67.9 × 14.4 mm, end flap 50.3 mm high with a 23.9 mm slit.",
+  "estimated": "The roof folds 41 mm above the body, where the two handle panels meet, so the box is 130 mm tall. Its side edges are straight and end inside the end flaps. Board 1 mm.",
+  "shape": "box",
+  "style": "gable",
+  "size": [127, 130.2, 76.2],
+  "opening": [127, 76.2],
+  "board": 1,
+  "body": 76.2,
+  "grip": {"fold": 41, "neck": 56.6, "lean": [6, 21], "slot": [67.9, 44.57, 14.41], "slit": [18.84, 42.76], "outline": [[57.03, 41], [56.26, 44.41], [57.9, 48.11], [59.8, 51.82], [60.78, 55.93], [60.62, 60.05], [59.55, 63.75], [57.66, 66.63], [55.43, 68.44], [52.96, 68.36], [50.5, 66.88], [48.93, 64.58], [48.27, 62.52], [46.79, 64.16], [44.32, 66.63], [41.03, 69.1], [36.91, 71.41], [31.98, 73.46], [26.21, 75.11], [20.45, 76.35], [12.22, 77.25], [3.99, 77.58]], "gusset": [[37.6, 0], [35.96, 6.43], [32.96, 14.56], [29.54, 22.69], [25.26, 31.26], [20.98, 38.53], [15.84, 44.41], [10.7, 47.95], [5.57, 49.6], [1.8, 50.25]]},
+  "material": "paper",
+  "color": "#f1f2ee"
+}

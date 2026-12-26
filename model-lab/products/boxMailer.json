@@ -1,0 +1,17 @@
+{
+  "id": "boxMailer",
+  "name": "Kraft mailer box",
+  "category": "package",
+  "aliases": ["mailer box", "shipping box", "self-locking box", "kraft box with a hinged lid"],
+  "source": "https://packhelp.com/blog/perfect-mailer-box/",
+  "ref": "Packhelp, Mailer Box F52",
+  "measured": "Packhelp states 265 × 195 × 60 mm for size F52.",
+  "estimated": "The box stands on its long edge and the 265 × 195 mm lid is used for printing. The kraft shade, the 1.5 mm corner radius and the seam 3 mm from the top edge are approximate. The inner folds and flaps are not shown.",
+  "material": "paper",
+  "color": "#bf925f",
+  "shape": "box",
+  "size": [265, 195, 60],
+  "radius": 1.5,
+  "style": "mailer",
+  "seam": 3
+}

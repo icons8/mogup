@@ -1,0 +1,15 @@
+[package]
+name = "mogup-metal"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[build-dependencies]
+tauri-build = "2"
+cc = "1"
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

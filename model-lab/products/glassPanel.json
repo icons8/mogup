@@ -1,0 +1,15 @@
+{
+  "id": "glassPanel",
+  "name": "Glass panel",
+  "category": "package",
+  "aliases": ["frosted glass", "glass plate", "clear panel"],
+  "source": "",
+  "ref": "Mogup · Glass panel",
+  "measured": "Mogup's own model. Size 142.5 × 178 mm, thickness 14 mm.",
+  "estimated": "Sketch of a solid panel without fixings. Corner radius 2.75 mm. The print is on the front face.",
+  "shape": "block",
+  "size": [142.5,178,14],
+  "radius": 2.75,
+  "material": "glass",
+  "color": "#f9f9ff"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "superSite",
+  "name": "Super billboard 15 × 5 m",
+  "category": "outdoor",
+  "aliases": ["super billboard", "large billboard", "supersite", "billboard 15x5"],
+  "source": "https://www.outdoor.ru/upload/iblock/103/irslfe3x1krn3gz6um8psuzifcqpm4lb.pdf#page=2",
+  "ref": "\"Rynok naruzhnoy reklamy Rossii\" (Outdoor advertising market in Russia), p. 2, 15 × 5 m supersite",
+  "measured": "Advertising area 15000 × 5000 mm.",
+  "estimated": "A gray metal housing of 15300 × 5300 × 600 mm with square corners and a 150 mm frame around the perimeter is chosen. One central pole holds the lower edge of the housing 10000 mm above the ground.",
+  "material": "metal",
+  "color": "#58616a",
+  "shape": "sign",
+  "size": [15300, 5300, 600],
+  "radius": 0,
+  "opening": [15000, 5000],
+  "stand": "pole",
+  "lift": 10000
+}

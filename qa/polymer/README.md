@@ -1,0 +1,14 @@
+# Opt-in scattering material · Studio
+Base: Mogup 0.2.40, exact tree 6e1ec7c9209c6484ef08bdc26fbd4b35b1e86ba3. Main, installer and version unchanged.
+
+The starting scatter, translucency and roughness of the card are set by `choosePolymer` in `packaging-finishes.js`. Optical mapping: use the known physical substrate thickness in millimetres and convert the normalized penetration slider into an effective attenuation length. This is Filament's real-time approximate subsurface transmission lighting, not an offline volume, not emission, not frosted refraction. It does not solve multiple scattering or obstacle-aware volumetric shadows. See [Filament's shader for the actual SDK version](https://github.com/google/filament/blob/v1.53.4/shaders/src/shading_model_subsurface.fs) and [the documented material model](https://google.github.io/filament/main/materials.html).
+
+**Scope**: two regular product assets with known solid gauge: keyHeart (2 mm) and keyMotel (4 mm). Body, face print and back print only; hardware untouched. Uniform-gauge tags will give a fairly subtle change under broad, uniform side lighting. No inferred thickness on arbitrary user meshes or hollow vessels. Default opening appearance and all old shader slots remain untouched. New instance opts into compiled shaders only on selection. No replacing selected RT. Cycles fallback is explicit.
+
+**Where**: select either eligible keyring, Material → Coatings → Translucent polymer. Three independent controls. Source HEX and decal alpha/UV stay under the brand/print editor. Saved local finish and scene, clear, reset and undo supported.
+
+Build two compatible variants of the self-contained material with `python qa/polymer/bake.py /path/to/filament-1.53.4/bin/matc`. Variant is coupled to the pinned substrate shader, must be rebased if that shader changes. Uses the original label atlas, detail map and secondary reflection inputs; the subcutaneous contribution is not implemented in the emissive term.
+
+**Tests**: `python qa/polymer/product.py /tmp/mogup-polymer-proof /path/to/chromium`. Real server/app/Filament, Chromium SwiftShader in the test container. Only the optional diagnostic point source in the light sweep is injected, not an alternate product shader. No nonlocal requests. Product gate covers known color/art, inspector, slider values, reset, undo, live RT, fresh process storage. Studio renderer is not native GPU throughput.
+
+**Independent star fixture**: own smooth, closed 6-lobed mould, with analytically known axial chord. No imported artwork. `matc -p mobile -a opengl -V skinning,vsm,fog,stereo -o qa/polymer/star/star.filamat qa/polymer/star/star.mat`; then `python qa/polymer/star/run.py /tmp/star /path/to/chromium`. Twelve live frames: ordinary opaque, scattering, dense, three light arrangements plus all lights off. Frame values are diagnostics, not calibrated physical lumens. No local lamp is added to the real editor scene by this candidate.

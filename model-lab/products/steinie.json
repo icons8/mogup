@@ -1,0 +1,30 @@
+{
+  "id": "steinie",
+  "name": "Steinie beer bottle 330 ml",
+  "category": "bottle",
+  "aliases": ["beer bottle", "beer bottle 0.33 l", "brown beer bottle", "amber glass bottle", "beer bottle without a cap"],
+  "source": "https://sbi4beer.com/wp-content/uploads/2025/02/TDS-steinie-ll-33-cl_rev6.pdf",
+  "ref": "O-I Germany Steinie 016103, drawing 220014, rev. 6, sheet 1",
+  "measured": "Nominal volume 330 ml, brimful 345 ± 7 ml. Height 174 ± 1.3 mm, body diameter 70 ± 1.4 mm, foot diameter 59.66 mm. Heel radii 3 and 18 mm, shoulder radii 24.6, 14.7, 36 and 25 mm. The cylindrical part runs from 15 to 87.5 mm. Finish 26 H 180 Crown.",
+  "estimated": "The foot and body radii are calculated from the diameters. The lower band, the transitions between the shoulder arcs, the ring and the edge of the open finish are reconstructed approximately from the front view. The amber tint, the 2.5 mm wall, the flat 6.5 mm base and the print area from 18 to 84 mm above the foot are chosen for the mockup.",
+  "material": "glass",
+  "color": "#854314",
+  "shape": "bottle",
+  "profile": [
+    [29.83, 0], [30.9, 0.2], [31.79, 0.73], [32.4, 1.45],
+    [33.47, 3.5], [34.35, 6], [34.86, 8.5], [35, 11],
+    [34.85, 11.5], [34.75, 12], [34.75, 14], [34.85, 14.5], [35, 15],
+    [35, 87.5], [34.75, 91], [33.98, 94.5], [32.65, 98],
+    [30.93, 101], [29.06, 103.5], [27.2, 105.6],
+    [25.41, 107.6], [23.97, 110], [22.9, 113], [22.5, 116.4],
+    [22.32, 120], [21.69, 124], [20.58, 128], [19, 132],
+    [17.6, 134.5], [15.5, 137], [14.21, 139.5], [13.37, 142.5],
+    [12.73, 146], [12.5, 150], [12.5, 156],
+    [12.72, 156.5], [14.05, 157.3], [14.3, 158], [14.23, 158.7],
+    [12.2, 166.4], [12, 167.5], [12.14, 168.1], [13.08, 169.2],
+    [13.3, 170], [13.17, 171.5], [12.73, 172.8], [11.9, 173.65], [10.7, 174]
+  ],
+  "wall": 2.5,
+  "base": 6.5,
+  "print": [18, 84]
+}

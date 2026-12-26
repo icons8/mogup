@@ -1,0 +1,18 @@
+{
+  "id": "packHex",
+  "name": "Hexagon petal box",
+  "category": "package",
+  "aliases": ["hexagon box", "petal box", "hexagonal gift box", "six sided box"],
+  "source": "https://packfino.com/dielines/petal-closure-box/",
+  "ref": "Dieline, side 45 mm, height 90 mm, petal closure",
+  "measured": "Dieline: six walls 45 × 90 mm, outline of the petal flaps, 11.25 mm glue flap, hexagonal base. Folding order from photos of a finished petal box.",
+  "estimated": "Board 1 mm, the petal tips cut at the centre, the lift of the overlapping petals and the shallow dip in the middle of the top.",
+  "shape": "box",
+  "style": "hex",
+  "size": [90, 90, 77.94],
+  "opening": [135, 90],
+  "board": 1,
+  "petal": [[0, 0, 45], [5.79, 2.58, 47.58], [11.58, 5.29, 48.42], [17.37, 8.17, 48.83], [23.16, 11.23, 48.16], [28.95, 14.55, 46.05], [31.85, 16.35, 44.19], [34.74, 18.31, 41.48], [37.64, 20.53, 37.23], [38.6, 21.4, 31]],
+  "material": "paper",
+  "color": "#f1f2ee"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "pillar",
+  "name": "Pillar 1.4 × 3.1 m (front section)",
+  "category": "outdoor",
+  "aliases": ["pillar", "advertising pillar", "advertising column"],
+  "source": "https://www.outdoor.ru/upload/iblock/103/irslfe3x1krn3gz6um8psuzifcqpm4lb.pdf#page=2",
+  "ref": "\"Rynok naruzhnoy reklamy Rossii\" (Outdoor advertising market in Russia), p. 2, 1.4 × 3.1 m pillar",
+  "measured": "Advertising area 1400 × 3100 mm.",
+  "estimated": "One flat front section is modeled. A dark gray metal housing of 1560 × 3260 × 240 mm with an 80 mm frame around the perimeter and a 30 mm corner radius is chosen. The plinth holds the lower edge of the housing 350 mm above the ground.",
+  "material": "metal",
+  "color": "#394047",
+  "shape": "sign",
+  "size": [1560, 3260, 240],
+  "radius": 30,
+  "opening": [1400, 3100],
+  "stand": "plinth",
+  "lift": 350
+}

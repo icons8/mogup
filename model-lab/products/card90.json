@@ -1,0 +1,16 @@
+{
+  "id": "card90",
+  "name": "Business card stack 90 × 50",
+  "category": "print",
+  "aliases": ["business card", "business cards", "stack of business cards", "business card 90x50"],
+  "source": "https://ksey.ru/vizitki/",
+  "ref": "Ksey, business cards 90 × 50 mm",
+  "measured": "Business card size 90 × 50 mm.",
+  "estimated": "The mockup uses warm white paper, 0.3 mm per card, with square corners. The even stack holds 20 cards without gaps, 6 mm thick by calculation. The artwork covers the whole front of the top card.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [90, 50, 0.3],
+  "radius": 0,
+  "count": 20
+}

@@ -1,0 +1,20 @@
+{
+  "id": "dropperRound",
+  "name": "30 ml dropper bottle",
+  "category": "package",
+  "aliases": ["dropper bottle", "boston round", "serum bottle", "pipette bottle", "eye dropper"],
+  "source": "https://www.thecarycompany.com/media/pdf/specs/30WA01.pdf",
+  "ref": "The Cary Company · 30WA01, 1 oz Boston Round, 20-400, p. 2; dropper 30WDC2",
+  "measured": "Factory drawing: diameter 32.8 mm, height 78.6 mm, heel 5 mm, straight wall 46.2 mm, shoulder radii 10.3 and 4 mm, neck 17.5 mm. Dropper tube 7 mm in diameter, 75 mm long.",
+  "estimated": "Closure and bulb are scaled from the catalog photo by the tube diameter. Wall 2 mm. The thread is hidden under the cap and not modeled.",
+  "shape": "bottle",
+  "profile": [[13.7, 0], [14.7, 0.25], [15.6, 1], [16.15, 2.3], [16.4, 5], [16.4, 51.2], [16.27, 52.79], [15.9, 54.33], [15.29, 55.8], [14.45, 57.15], [13.41, 58.36], [12.2, 59.38], [10.89, 60.25], [10.07, 60.89], [9.43, 61.62], [8.99, 62.49], [8.75, 63.86], [8.75, 78.6]],
+  "print": [6, 50],
+  "wall": 2,
+  "base": 3.6,
+  "cap": {"radius": 12.5, "height": 18.8, "color": "#292a2c"},
+  "dropper": {"skirt": [65.4, 80.1], "collar": [13.4, 4.8], "ribs": 56, "bulb": [5.9, 5.7], "tube": [3.5, 5.2, 14]},
+  "detailColor": "#dbe5e6",
+  "material": "glass",
+  "color": "#eef7f5"
+}

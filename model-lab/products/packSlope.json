@@ -1,0 +1,17 @@
+{
+  "id": "packSlope",
+  "name": "Slanted-top box",
+  "category": "package",
+  "aliases": ["sloped box", "slant top carton", "angled box", "cosmetic carton"],
+  "source": "https://packsdo.com/dielines/sloped-top-tuck-end/",
+  "ref": "Dieline 101.6 × 50.8 × 152.4 mm, sloped top tuck end",
+  "measured": "Dieline: width 101.6 mm, depth 50.8 mm, high back 152.4 mm, front 28.55 mm lower, slanted lid with a tuck flap, glue flap 15.75 mm.",
+  "estimated": "Board 0.9 mm and the 0.6 mm gaps around the lid.",
+  "shape": "box",
+  "style": "slope",
+  "size": [101.6, 152.4, 50.8],
+  "opening": [101.6, 123.85],
+  "board": 0.9,
+  "material": "paper",
+  "color": "#f1f2ee"
+}

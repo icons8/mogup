@@ -1,0 +1,18 @@
+# Previews of the photo styles
+
+Three separate generations with the built-in image_gen. "Daylight" used "Clean background" as the reference for the can,
+"Direct light" used "Daylight". The first two share the general description below, the third has its own full prompt.
+
+> A single square high-end photorealistic still life product photograph, designed to remain beautiful even at tiny thumbnail size. Hero: a single standard 330ml aluminum soda can in matte warm ivory, bare brushed silver lid and thin silver bottom rim. Its only graphic is a very bold solid ultramarine cobalt-blue abstract 6-petal flower with large rounded petals and a tiny ivory circle in the middle, covering most of the front, no text. Capture the ENTIRE can centered, taking up 69 percent of the image height with plenty of headroom and footroom, front three-quarter, slight view of lid. Strong graphic silhouette, sophisticated real commercial product photography. No words, letters, numbers, fonts, watermarks, borders, people, fruit or other products. Single image, no grid, no mockup UI, no captions.
+
+## [Clean background](../assets/style-clean.jpg)
+
+> The can is floating in midair, leaning 14 degrees clockwise against a gorgeous perfectly seamless gradient fading from muted pale ice blue at top to deep navy petrol blue at bottom. Soft large lateral strip light with beautiful metallic edge highlights. Absolutely no floor, no shadows on the seamless background, no props. Quiet and minimal.
+
+## [Daylight](../assets/style-day.jpg)
+
+> Replicate the exact same can and graphic as the supplied can. Upright, on a pale natural limestone plinth in an airy sunlit white studio. Soft warm morning window light from the left, gentle broad diagonal bands of diffuse window shadows on the off-white wall in the background, cream tones, subtle material texture. Bright and serene. No view of windows or outside, no clutter.
+
+## [Direct light](../assets/style-direct.jpg)
+
+> A NEW square photorealistic premium studio product shot of the exact ivory aluminum drink can with the same large six-petal cobalt flower and silver pull tab from the reference. Keep only the identity and print of this product. Reshoot from a distinctly HIGH camera angle, looking DOWN at 50 degrees from horizontal, long 85 mm product lens, vertical image axis aligned exactly with the can. Lid clearly visible as a broad ellipse, about 75 percent as tall as wide, ring pull and rim in crisp detail. Can is standing perfectly upright, base sitting FLUSH on a single continuous flat matte saturated hot coral-pink tabletop that fills the entire image, no horizon. Upright top directly above its base, label facing camera. One strong hard sunlight source high on upper left of the photo casts one beautiful crisp deep raspberry shadow across the pink plane toward image right and a little down. Ground it realistically. Use the physically correct projected shadow of an upright cylinder: full width attached at the base, straight parallel sides, rounded elliptical end, accurate contact occlusion, no gap, no second shadow. Moderate shadow length approximately one can diameter beyond its base, fully in frame. Beautiful glossy metal highlight along left edge, tactile solid form, high-contrast sun. Position center of can at 40% of image width, can fills 65 percent of image height. Keep both lid and foot and shadow safely inside central 80% of square. Bold minimal contemporary product photography. No leaning, no tilt, no floating, no pedestal, no blocks, no seams, no stripe shadows, no decorations, no lettering, no text, no watermark. A single real photograph, no UI.

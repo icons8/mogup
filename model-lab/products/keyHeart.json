@@ -1,0 +1,19 @@
+{
+  "id": "keyHeart",
+  "name": "Heart keyring",
+  "category": "merch",
+  "aliases": ["heart keyring", "heart keychain", "acrylic keyring"],
+  "source": "https://acrylicblanks.com.au/product/50mm-heart-blank/",
+  "ref": "Acrylic Blanks Australia, 50mm Heart Blank, 50mm-heart-blank",
+  "measured": "Blank 50 × 50 mm, the version with a single Ø3 mm hole at the top.",
+  "estimated": "The 2 mm acrylic, the rounded edges, the heart outline, the position of the hole and the metal hardware with a Ø25 mm ring are assumed. The print follows the outline of the front side, with a safe area of about 26 × 16 mm in the center.",
+  "material": "plastic",
+  "color": "#f05662",
+  "trimColor": "#b3bcc5",
+  "detailColor": "#ad2739",
+  "shape": "keyring",
+  "style": "heart",
+  "size": [50, 50, 2],
+  "opening": [50, 50],
+  "hole": [36, 3]
+}

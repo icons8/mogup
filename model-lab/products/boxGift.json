@@ -1,0 +1,17 @@
+{
+  "id": "boxGift",
+  "name": "Magnetic gift box",
+  "category": "package",
+  "aliases": ["gift box", "magnetic box", "square gift box", "rigid magnetic box"],
+  "source": "https://cdn.editor-assets.packhelp.com/assets/7ece53ef-a259-457d-aa54-489fb02b8077/1727362-magnetic-rigid-box-lite-white-soft-touch-23-x-23-x-6.pdf?download=#page=1",
+  "ref": "Packhelp, Magnetic Rigid Box Lite White Soft Touch, 1727362, p. 1",
+  "measured": "Specified size 230 × 230 × 60 mm. White Soft Touch finish.",
+  "estimated": "The box stands on its edge with the square lid facing the viewer for printing. The shade of white, the 1 mm corner radius and the nominal seam 3 mm from the top edge are approximate. The magnets and the inner folds are not shown.",
+  "material": "paper",
+  "color": "#f7f6f2",
+  "shape": "box",
+  "size": [230, 230, 60],
+  "radius": 1,
+  "style": "lid",
+  "seam": 3
+}

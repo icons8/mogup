@@ -1,0 +1,20 @@
+{
+  "id": "sheetA4",
+  "name": "A4 sheet · 210 × 297",
+  "category": "print",
+  "aliases": ["A4 sheet", "sheet of paper A4", "A4 leaflet"],
+  "source": "https://www.adobe.com/uk/creativecloud/design/discover/a6-format.html",
+  "ref": "Adobe · A series",
+  "measured": "ISO 216 A4 trimmed size, 210 × 297 mm.",
+  "estimated": "Paper thickness 0.15 mm. The color and the bend radius are set in the editor.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [
+    210,
+    297,
+    0.15
+  ],
+  "radius": 0,
+  "count": 1
+}

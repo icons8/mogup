@@ -1,0 +1,16 @@
+{
+  "id": "cardEuro",
+  "name": "Rounded business card 85 × 55",
+  "category": "print",
+  "aliases": ["European business card", "rounded business card", "business card with rounded corners", "business card 85x55"],
+  "source": "https://mdmprint.ru/pechat-vizitok-so-skrugleniem",
+  "ref": "MDMprint, rounded business card 85 × 55 mm, R5",
+  "measured": "The 85 × 55 mm size and the 5 mm corner radius are chosen from the printer's options.",
+  "estimated": "The mockup is a single landscape card of warm white paper, 0.3 mm thick. The artwork covers the whole front side up to the cut line.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [85, 55, 0.3],
+  "radius": 5,
+  "count": 1
+}

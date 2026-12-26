@@ -1,0 +1,21 @@
+{
+  "id": "polo",
+  "name": "Polo shirt",
+  "category": "merch",
+  "aliases": ["polo", "polo shirt", "pique polo", "golf shirt", "collared shirt", "stanley stella polo"],
+  "source": "https://live.ink/images/pictures/artwork/stpu222-prepster-polo.pdf",
+  "ref": "Stanley/Stella Prepster 2.0 STPU222, size M",
+  "measured": "Half chest 535 mm, body length 720 mm, sleeve length 235 mm, 240 g/m² cotton piqué, flat knit rib collar and sleeve bands, placket with two buttons.",
+  "estimated": "The collar with a 70 mm fall, the 34 × 158 mm placket, the 24 mm sleeve bands, the 11.6 mm buttons, the shoulder slope and the folds are estimated from the manufacturer's photos. The side vents are closed. The polo is shown buttoned and as if worn, without the person. The 300 × 350 mm print area is on the chest and passes under the placket, the back is plain.",
+  "material": "fabric",
+  "color": "#24493f",
+  "trimColor": "#24493f",
+  "detailColor": "#16302a",
+  "shape": "garment",
+  "textile": "pique",
+  "parts": ["Fabric", "Buttons"],
+  "size": [582, 747, 298],
+  "opening": [300, 350],
+  "printY": 454.1,
+  "logo": {"x": 235, "y": 200, "scale": 0.42}
+}

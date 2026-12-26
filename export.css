@@ -1,0 +1,109 @@
+dialog:has(#export) {
+  width: min(610px, 95vw);
+  font-size: 13px;
+}
+dialog:has(#export) > .spread {
+  margin-bottom: 10px;
+}
+dialog:has(#export) h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#export fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  gap: 12px;
+}
+#export .spread,
+#export .group,
+#export .seg {
+  flex-wrap: wrap;
+}
+#export .group button {
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+.export-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 6px;
+  overflow: auto;
+  max-height: clamp(110px, 100dvh - 300px, 410px);
+}
+#export .frame {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin: 0;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+#export .frame img {
+  width: 62px;
+  height: 48px;
+  object-fit: contain;
+}
+#export .frame input {
+  flex: none;
+  margin: 0 2px;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+#export .frame strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#export .seg button {
+  flex: auto;
+  padding: 7px 12px;
+}
+#export .exportFormat {
+  margin: 6px 0;
+}
+#export .exportLong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 8px;
+  white-space: nowrap;
+}
+#export .exportLong input {
+  width: 84px;
+}
+#export > .spread .primary {
+  min-height: 38px;
+}
+#export [role=status] {
+  font-size: 12px;
+}
+@media (max-width:520px) {
+  #export .seg { width:100% }
+  #export .seg button { padding-inline:4px; white-space:normal }
+}
+#export > .spread {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#export .spread .stack {
+  flex: 1 1 120px;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+#export progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent);
+}
+#export fieldset:disabled .export-list {
+  opacity: 0.62;
+  pointer-events: none;
+}

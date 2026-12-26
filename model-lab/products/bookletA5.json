@@ -1,0 +1,16 @@
+{
+  "id": "bookletA5",
+  "name": "A5 brochure 148 × 210",
+  "category": "print",
+  "aliases": ["A5 brochure", "A5 booklet", "A5 catalog", "perfect-bound brochure"],
+  "source": "https://wolfpackprint.com.au/guides/artwork-guidelines/",
+  "ref": "Wolfpack Print, Artwork Guidelines, A5, Booklets",
+  "measured": "A5 trimmed size 148 × 210 mm. For booklets the bleed is 5 mm beyond the cut line and the safe margin is 10 mm inside it.",
+  "estimated": "The model is a closed portrait brochure with a soft cover, glued binding and square corners. The total thickness with the cover is about 5 mm. The paper is a warm white. The artwork covers the whole front cover up to the cut line.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "book",
+  "size": [148, 210, 5],
+  "radius": 0,
+  "binding": "perfect"
+}

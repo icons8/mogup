@@ -1,0 +1,62 @@
+name: Bug
+description: Something in Mogup does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. Do not attach API keys, client files or anything private: issues are public.
+        A vulnerability goes to [private reporting](https://github.com/icons8/mogup/security/advisories/new), not here.
+  - type: input
+    id: version
+    attributes:
+      label: Mogup version
+      description: "In the app: see Settings. From source: `git rev-parse HEAD`."
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version and graphics card
+      placeholder: macOS 15.2, Apple M3
+  - type: dropdown
+    id: run
+    attributes:
+      label: How do you run Mogup?
+      options:
+        - Desktop app
+        - From source, in Chrome
+        - index.html opened from disk
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Open the mug mockup
+        2. Add a logo
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: Screenshot
+      description: Drag a picture or a video here. Check that it shows no keys, client work or personal data.

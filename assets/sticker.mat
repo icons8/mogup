@@ -1,0 +1,31 @@
+// matc -p mobile -a opengl -V skinning,vsm,fog,stereo -o sticker.filamat assets/sticker.mat
+material {
+  name : BodySticker,
+  shadingModel : lit,
+  blending : fade,
+  depthWrite : false,
+  requires : [uv0],
+  parameters : [
+    {type: sampler2d, name: label},
+    {type: float, name: visible}
+  ]
+}
+fragment {
+  void material(inout MaterialInputs m) {
+    vec2 uv = getUV0();
+    vec4 ink = texture(materialParams_label, uv);
+    vec2 stepUV = max(fwidth(uv), 1.5 / vec2(textureSize(materialParams_label, 0)));
+    vec2 dx = vec2(stepUV.x, 0.0), dy = vec2(0.0, stepUV.y);
+    // The cut edge follows the artwork alpha, including interior holes.
+    vec2 slope = vec2(
+      texture(materialParams_label, uv - dx).a - texture(materialParams_label, uv + dx).a,
+      texture(materialParams_label, uv - dy).a - texture(materialParams_label, uv + dy).a);
+    m.normal = normalize(vec3(slope * 0.32, 1.0));
+    prepareMaterial(m);
+    float alpha = ink.a * materialParams.visible;
+    m.baseColor = vec4(ink.rgb * alpha, alpha);
+    m.roughness = 0.47;
+    m.clearCoat = 0.18;
+    m.metallic = 0.0;
+  }
+}

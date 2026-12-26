@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mogup</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="studio.css" />
+  <link rel="stylesheet" href="editing.css" />
+  <link rel="stylesheet" href="agent.css" />
+  <link rel="stylesheet" href="mcp-dot-chat.css" />
+  <link rel="stylesheet" href="export.css" />
+  <link rel="stylesheet" href="flow.css" />
+  <link rel="stylesheet" href="shoot.css" />
+  <link rel="stylesheet" href="settings.css" />
+  <link rel="stylesheet" href="brand-import.css" />
+  <link rel="stylesheet" href="library-presentation.css" />
+  <link rel="stylesheet" href="hdri.css" />
+  <link rel="stylesheet" href="back-label.css" />
+  <link rel="stylesheet" href="artwork.css" />
+  <link rel="stylesheet" href="color-picker.css" />
+  <link rel="stylesheet" href="fonts.css" />
+  <header><strong class="brand">Mogup</strong> · Loading the studio…</header>
+  <main hidden>
+    <aside id="series"></aside>
+    <section id="work">
+      <div id="context"></div>
+      <div id="viewport">
+        <canvas id="photo" aria-label="3D scene" data-i18n-label="index.scene"></canvas>
+        <div id="overlay"></div>
+        <div id="gizmos"></div>
+        <div class="dock" id="rtModes" role="group" aria-label="Ray tracing">
+          <output id="rtSetup" role="status"></output>
+          <button data-do="rt:off" aria-label="3D" aria-pressed="true"></button>
+          <button data-do="rt:simple" aria-label="Fast Render" aria-pressed="false"></button>
+          <button data-do="rt:cycles" aria-label="Render HQ" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div id="tools"></div>
+      <section id="chat" aria-label="Agent chat" data-i18n-label="index.chat"></section>
+    </section>
+    <aside id="panel"></aside>
+  </main>
+  <section id="overview" hidden></section>
+  <dialog id="action"></dialog>
+  <div id="toast" role="status"></div>
+  <input type="file" id="upload" accept="image/png,image/jpeg,image/webp" hidden />
+  <input type="file" id="referenceFiles" accept="image/png,image/jpeg,image/webp" multiple hidden />
+  <input type="file" id="pages" accept="image/png,image/jpeg,image/webp" multiple hidden />
+  <noscript>Turn on JavaScript to view the interactive mockup.</noscript>
+  <script src="romanize.js"></script>
+  <script src="russian-requests.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n/en.js"></script>
+  <script src="assets/geometry.js"></script>
+  <script src="assets/filament.js"></script>
+  <script src="assets/filament-data.js"></script>
+  <script src="assets/products.js"></script>
+  <script src="assets/garments.js"></script>
+  <script src="products.js"></script>
+  <script src="assets/polymer.js"></script>
+  <script src="assets/glass.js"></script>
+  <script src="assets/floor.js"></script>
+  <script src="assets/sticker.js"></script>
+  <script src="stickers.js"></script>
+  <script src="surface-decals.js"></script>
+  <script src="surface-wrap.js"></script>
+  <script src="surface-flow.js"></script>
+  <script src="surface-move.js"></script>
+  <script src="print-finish.js"></script>
+  <script src="studio-finish.js"></script>
+  <script src="assets/fine-paper-data.js"></script>
+  <script src="fine-paper.js"></script>
+  <script src="packaging-finishes.js"></script>
+  <script src="cloth-finishes.js"></script>
+  <script src="assets/textile-mesh-data.js"></script>
+  <script src="assets/textile-pile-data.js"></script>
+  <script src="assets/textile-data.js"></script>
+  <script src="catalog-finishes.js"></script>
+  <script src="renderer.js"></script>
+  <script src="assets/icons.js"></script>
+  <script src="assets/google-fonts.js"></script>
+  <script src="fonts.js"></script>
+  <script src="studio.js"></script>
+  <script src="color-picker.js"></script>
+  <script src="back-label.js"></script>
+  <script src="material-library.js"></script>
+  <script src="app.js"></script>
+  <script src="surfaces.js"></script>
+  <script src="haven.js"></script>
+  <script src="swiss.js"></script>
+  <script src="stationery-sets.js"></script>
+  <script src="pilot-scenes.js"></script>
+  <script src="library-presentation.js"></script>
+  <script src="flow.js"></script>
+  <script src="save-recovery.js"></script>
+  <script src="exit-dialog.js"></script>
+  <script src="export.js"></script>
+  <script src="assets/composer.js"></script>
+  <script src="agent-context.js"></script>
+  <script src="scene-actions.js"></script>
+  <script src="agent-scene.js"></script>
+  <script src="chat-toolbar.js"></script>
+  <script src="chat-voice.js"></script>
+  <script src="agent.js"></script>
+  <script src="mcp-contract.js"></script>
+  <script src="dot-image-transfer.js"></script>
+  <script src="dot-generation.js"></script>
+  <script src="mcp-scene-editor.js"></script>
+  <script src="mcp-dot-chat.js"></script>
+  <script src="assets/styles.js"></script>
+  <script src="shoot.js"></script>
+  <script src="settings.js"></script>
+  <script src="brand-import.js"></script>
+  <script src="brand-kits.js"></script>
+  <script src="kit-names.js"></script>
+  <script src="kit-colors.js"></script>
+  <script src="kit-apply.js"></script>
+  <script src="assets/hdri-index.js"></script>
+  <script src="assets/hdri.js"></script>
+  <script src="assets/world-rim-basis.js"></script>
+  <script src="world-rim.js"></script>
+  <script src="assets/atelier-ibl.js"></script>
+  <script src="assets/photo-studio-looks.js"></script>
+  <script src="assets/hdri-codecs.js"></script>
+  <script src="hdri-filter.js"></script>
+  <script src="hdri.js"></script>
+  <link rel="stylesheet" href="final.css">
+  <script src="final.js"></script>
+  <script src="editing.js"></script>
+  <script src="import-router.js"></script>
+  <script src="artwork.js"></script>
+</html>

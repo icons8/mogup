@@ -1,0 +1,16 @@
+{
+  "id": "flyerDL",
+  "name": "DL flyer 99 × 210",
+  "category": "print",
+  "aliases": ["DL flyer", "DL leaflet", "rack card", "flyer 99x210"],
+  "source": "https://wolfpackprint.com.au/guides/artwork-guidelines/",
+  "ref": "Wolfpack Print, Artwork Guidelines, DL",
+  "measured": "DL trimmed size 99 × 210 mm. The bleed is 2 mm beyond the cut line and the safe margin is 5 mm inside it.",
+  "estimated": "The mockup is a single portrait sheet of warm white paper, 0.15 mm thick, with square corners. The artwork covers the whole front side up to the cut line.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [99, 210, 0.15],
+  "radius": 0,
+  "count": 1
+}

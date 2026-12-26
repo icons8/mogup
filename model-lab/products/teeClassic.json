@@ -1,0 +1,20 @@
+{
+  "id": "teeClassic",
+  "name": "T-shirt",
+  "category": "merch",
+  "aliases": ["t-shirt", "tee", "tshirt", "short sleeve shirt", "crew neck tee", "stanley stella t-shirt"],
+  "source": "https://www.shirtworks.co.uk/products/creator-20-sttu169",
+  "ref": "Stanley/Stella Creator 2.0 STTU169, size M",
+  "measured": "Half chest 535 mm, body length 730 mm, sleeve length 240 mm, 180 g/m² cotton jersey, 1×1 rib at the neckline.",
+  "estimated": "The neckline 186 × 104 mm, the shoulder slope, the 20 mm collar rib and the folds are estimated from the manufacturer's photos. The T-shirt is shown as if worn, without the person. The 300 × 370 mm print area is on the chest, the back is plain.",
+  "material": "fabric",
+  "color": "#f4f3ef",
+  "trimColor": "#f4f3ef",
+  "detailColor": "#d9d7d0",
+  "shape": "garment",
+  "textile": "jersey",
+  "size": [592, 760, 312],
+  "opening": [300, 370],
+  "printY": 448.3,
+  "logo": {"y": 340}
+}

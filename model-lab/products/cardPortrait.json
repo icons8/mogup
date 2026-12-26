@@ -1,0 +1,20 @@
+{
+  "id": "cardPortrait",
+  "name": "Portrait business card · 50 × 90",
+  "category": "print",
+  "aliases": ["portrait business card", "vertical business card", "business card 50x90"],
+  "source": "https://ksey.ru/vizitki/",
+  "ref": "Ksey · Business cards",
+  "measured": "Trimmed size 90 × 50 mm.",
+  "estimated": "Portrait orientation. Thickness 0.3 mm.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [
+    50,
+    90,
+    0.3
+  ],
+  "radius": 0,
+  "count": 1
+}

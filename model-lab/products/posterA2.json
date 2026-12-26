@@ -1,0 +1,16 @@
+{
+  "id": "posterA2",
+  "name": "A2 poster 420 × 594",
+  "category": "print",
+  "aliases": ["A2 poster", "portrait poster", "poster 420x594"],
+  "source": "https://wolfpackprint.com.au/guides/artwork-guidelines/",
+  "ref": "Wolfpack Print, Artwork Guidelines, A2",
+  "measured": "A2 trimmed size 420 × 594 mm. The bleed is 2 mm beyond the cut line and the safe margin is 5 mm inside it.",
+  "estimated": "The poster is a single portrait sheet of warm white paper, 0.2 mm thick, with square corners. The artwork covers the whole front side up to the cut line.",
+  "material": "paper",
+  "color": "#faf9f6",
+  "shape": "card",
+  "size": [420, 594, 0.2],
+  "radius": 0,
+  "count": 1
+}

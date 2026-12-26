@@ -1,0 +1,413 @@
+/* The corner of the field goes around the round send button: half of the button, the padding and the border. A field in one row is a capsule. */
+#chat {
+  --chat-corner: 26px;
+  position: relative;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  align-self: center;
+  justify-self: center;
+  grid-area: 2 / 1;
+  width: min(610px, 96%);
+  min-width: 0;
+  z-index: 3;
+  container-type: inline-size;
+}
+body > #chat {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.chatError,
+#composer,
+#conversation {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  background: var(--panel);
+}
+.chatError { padding: 6px 8px 6px 16px }
+#composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border-radius: var(--chat-corner);
+  cursor: text;
+}
+/* The chat is one block held by a soft shadow, without an outline: the field alone, or the open conversation with the field. */
+#chat #composer, #chat .voiceInline { border-color: transparent; box-shadow: var(--chat-shadow); transition: box-shadow .16s ease-out }
+#chat :is(#composer, .voiceInline):focus-within { box-shadow: var(--chat-shadow-focus) }
+#chat #conversation, #chat:has(#conversation:not([hidden])) #draftInfo { border-color: transparent }
+#conversation:not([hidden]) { anchor-name: --conversation }
+@supports (anchor-name: --a) {
+  #chat:has(#conversation:not([hidden]))::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: anchor(--conversation top) 0 0;
+    border-radius: 18px 18px var(--chat-corner) var(--chat-corner);
+    box-shadow: var(--chat-shadow);
+    pointer-events: none;
+    transition: box-shadow .16s ease-out;
+  }
+  #chat:has(#conversation:not([hidden])):focus-within::after { box-shadow: var(--chat-shadow-focus) }
+}
+/* The bubble and the clip match the icons of the left menu. */
+#composer :is(#pinPoint, #attach) svg { width: 18px; height: 18px }
+#composer button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+  color: var(--muted);
+}
+#composer #pinPoint,
+#composer #attach {
+  color: var(--text);
+  background: var(--soft);
+}
+#composer button:enabled:hover,
+#composer #pinPoint[aria-pressed=true],
+#composer #attach.on {
+  background: var(--selected);
+  color: var(--accent-ink);
+}
+#composer #question {
+  flex: 1;
+  width: 0;
+  font: inherit;
+  white-space: pre;
+  overflow: hidden;
+  min-height: 20px;
+  max-height: 20px;
+  line-height: 20px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  outline: none;
+  border: 0;
+}
+#composer #models {
+  width: auto;
+  max-width: 45%;
+  border-radius: 12px;
+  padding: 0 4px;
+  font-size: 12px;
+  gap: 2px;
+}
+#composer #models .uiIcon { margin-inline: -1.5px }
+#modelName, #effort {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#modelName { color: var(--text) }
+#effort:empty { display: none }
+#modelMenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: min(60px, 8%);
+  width: min(300px, 92%);
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: 19px;
+  max-height: 64dvh;
+  overflow-y: auto;
+}
+#modelMenu small { display: block; padding: 6px 9px 4px }
+#modelChoices button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#modelMenu [aria-pressed=true]::after { content: '✓' }
+#effortOptions {
+  --effort-fill: color-mix(in srgb, var(--action) 80%, white);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 8px;
+}
+#effortValue { color: var(--accent-ink); font-size: 18px; font-weight: 650; text-align: center; padding-inline: 28px }
+#currentChatModel { color: var(--muted); justify-content: center; gap: 3px; max-width: 100%; border: 0; padding: 4px 8px }
+#currentChatModel span { overflow: hidden; text-overflow: ellipsis }
+#currentChatModel[aria-expanded=true] svg { transform: rotate(90deg) }
+#resetEffort { position: absolute; top: 4px; right: 4px; width: 31px; height: 31px; padding: 0; color: var(--muted); border: 0; border-radius: 50% }
+#effortTrack {
+  --thumb: 32px;
+  position: relative;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--soft);
+  overflow: visible;
+}
+#effortTrack::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--progress));
+  border-radius: inherit;
+  background: var(--effort-fill);
+}
+#effortDots {
+  position: absolute;
+  inset: 0 calc(var(--thumb) / 2 - 3px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#effortDots i { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 55%, var(--soft)) }
+#effortDots .filled { background: #ffffff7a }
+#effortRange {
+  appearance: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+#effortRange::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 1px solid #18202128;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0002;
+}
+#effortRange::-moz-range-thumb {
+  width: calc(var(--thumb) - 2px);
+  height: calc(var(--thumb) - 2px);
+  border: 1px solid #18202128;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0002;
+}
+#effortRange:disabled { cursor: default }
+#effortOptions:not([hidden]) + #modelChoices:not([hidden]) { border-top: 1px solid var(--line); padding-top: 4px }
+#composer #toggle { position: relative; color: var(--text); background: var(--soft) }
+#composer #toggle[aria-expanded=true] { background: var(--action); color: var(--on-accent) }
+#toggle.unread:after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+}
+#composer #send {
+  background: var(--text);
+  color: var(--panel);
+}
+#composer #send:enabled { background: var(--action); color: var(--on-accent) }
+#composer #send:enabled:hover { background: color-mix(in srgb, var(--action) 85%, white) }
+#draftInfo, #conversation {
+  background: var(--panel);
+  display: block;
+  padding: 10px 13px;
+  max-height: 48dvh;
+  overflow: auto;
+}
+#resetChat { color:var(--muted); font-size: 11px; min-height: 24px; padding: 0 4px; margin-left:auto }
+.contextBreak {
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+#messages {
+  max-height: 34dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#conversation:has(.chatMessage) #messages { height: 36dvh; max-height: 36dvh }
+#messages p {
+  white-space: pre-wrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  margin: 4px 0;
+}
+#messages .user {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  margin-left: auto;
+  width: fit-content;
+  max-width: 92%;
+}
+#messages .user small { display: block; margin-bottom: 2px; color: var(--muted) }
+.chatQueue { display: grid; gap: 6px; margin: 8px 0; }
+.chatQueue > small { color: var(--muted); }
+.chatQueue > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chatQueue span, .chatQueue textarea { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+#messages .assistant {
+  padding-left: 0;
+}
+#attachments:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#attachments button {
+  font-size: 12px;
+  background: var(--hover);
+}
+#attachments button:hover {
+  border-color: var(--edge);
+}
+#attachments button {
+  gap: 4px;
+  padding: 4px;
+  white-space: normal;
+}
+#attachments img {
+  width: 40px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+#draftInfo {
+  padding: 6px 12px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  max-height: 17dvh;
+}
+#draftInfo:has(#attachments:empty) { display: none }
+#chat > .chatStack {
+  position: absolute;
+  inset: auto 0 calc(100% + 7px);
+  display: grid;
+  gap: 5px;
+}
+#chatPoint {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--accent-ink);
+}
+#chatPointLabel {overflow-wrap:anywhere}
+#clearChatPoint { width: 24px; height: 24px; padding: 0; border: 0 }
+#chatPointMarker {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 15px;
+  height: 15px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 0 0 1px #142c2a, 0 2px 8px #0005;
+}
+#viewport[data-chat-marking] #photo { cursor: crosshair !important }
+#viewport[data-chat-marking] :is(#overlay, #gizmos),
+#viewport[data-chat-marking] :is(#overlay, #gizmos) * { pointer-events: none !important }
+#chat.dragging #composer {
+  outline: 2px dashed var(--text);
+  outline-offset: 3px;
+}
+@container (max-width: 390px) {
+  #composer { gap: 1px }
+  #composer #models { padding: 0 2px }
+}
+#modelMenu #addProvider { justify-content:flex-start; gap:6px; color: var(--accent-ink); background:var(--panel); position:sticky; top:0 }
+#modelOptions { max-height:31vh; overflow:auto }
+#providerSetup, #apiForm, #apiForm label { display:grid; gap:8px; min-width:0 }
+#providerSetup h3 { margin:8px 0 0 }
+#providerSetup small { white-space:normal; line-height:1.45 }
+#apiForm input { width:100%; min-width:0 }
+#providerSetup [role=alert]:empty { display:none }
+#providerSetup [role=alert] { color:var(--text) }
+
+@media (prefers-reduced-motion: no-preference) {
+  #modelMenu:not([hidden]), #conversation:not([hidden]) {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    @starting-style { opacity: 0; transform: translateY(4px) }
+  }
+}
+
+.chatMessage > button, .chatVersions button { color: var(--muted); font: inherit }
+.chatMessage > textarea { display: block; width: 100%; min-height: 72px; resize: vertical; font: inherit; }
+.chatMessage > button, .chatVersions { margin: 2px 6px 6px 0; }
+.chatMessage button:disabled { cursor: default; opacity: .45; }
+.chatMessage:has(.user) { text-align: right }
+.chatMessage:has(.user) p, .chatMessage:has(.user) textarea { text-align: left }
+.chatMessage > button, .chatVersions button, .chatQueue button { padding: 3px 7px; font-size: 11px }
+
+.chatPhotos { display: flex; flex-wrap: wrap; gap: 4px }
+.chatPhotos img { width: 54px; height: 42px; object-fit: contain; border-radius: 5px }
+#messages [data-chat-submit], #messages [data-queue-save] { background: var(--action); color: var(--on-accent) }
+#messages [data-chat-submit]:hover, #messages [data-queue-save]:hover { background: color-mix(in srgb,var(--action) 85%,white) }
+#composer #toggle[aria-expanded=false] svg { transform: rotate(180deg) }
+
+/* Expanded chat collapse control belongs to the chat toolbar, not the composer. */
+#composer #toggle[hidden]{display:none!important}
+.chatToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.chatToolbar #resetChat{margin-left:0}
+#collapseChat{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--action);color:var(--on-accent);cursor:pointer}
+#collapseChat:hover{background:color-mix(in srgb,var(--action) 85%,white)}
+#collapseChat:focus-visible,#composer #toggle:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#conversation[hidden] #collapseChat{display:none}
+
+/* An open conversation and its composer share one silhouette. The header and
+   connection footer stay put; only the actual messages can scroll. */
+#chat:has(#conversation:not([hidden]))>.chatStack,
+#work:has(.quickActions.parked) #chat:has(#conversation:not([hidden]))>.chatStack {bottom:calc(100% - 1px);gap:0}
+#chat #conversation:not([hidden]) {display:flex;flex-direction:column;max-height:min(46dvh,440px);min-height:0;overflow:hidden;border-radius:18px 18px 0 0;border-bottom:0;padding:0;box-shadow:none}
+#chat #conversation .chatToolbar {flex:none;margin:0;padding:8px 12px;border-bottom:1px solid var(--line)}
+#chat #conversation .chatToolbar:has(+ #messages:empty) {border-bottom:0}
+#chat #collapseChat {background:transparent;color:var(--text);border:1px solid var(--edge,var(--line))}
+#chat #collapseChat:hover {background:var(--soft)}
+#chat #conversation #messages {min-height:0;height:auto;max-height:36dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:4px 12px;scrollbar-width:thin}
+#chat #conversation #dotChatStatusBar {flex:none;margin:0;padding:4px 10px 0}
+#chat:has(#conversation:not([hidden])) #composerHost :is(#composer,.voiceInline) {border-radius:0 0 var(--chat-corner) var(--chat-corner);box-shadow:none}
+#chat:has(#conversation:not([hidden])) #draftInfo {border-radius:0;border-block:0;box-shadow:none}
+#chat:has(#conversation:not([hidden])) #chatPoint {margin:0;border-radius:0;justify-self:stretch}
+#chat #composer #models {padding-inline:8px}
+#chat.intro #composerHost #composer #models {padding-inline:14px}
+@container (max-width:390px){#chat #composer #models {padding-inline:6px}}
+#chat #composer.dictating {display:none!important}
+#composerHost:has(.voiceInline) {border-radius:var(--chat-corner);overflow:hidden}
+#chat:has(#conversation:not([hidden])) #composerHost:has(.voiceInline) {border-radius:0 0 var(--chat-corner) var(--chat-corner)}
+.voiceInline {display:flex;align-items:center;gap:6px;min-height:48px;max-width:100%;padding:5px 8px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--chat-corner);font:inherit}
+.voiceInline [hidden] {display:none!important}
+.voiceInline canvas {width:clamp(35px,12vw,88px);height:22px;flex:none;color:var(--accent-ink)}
+.voiceStatus {flex:1;min-width:0;max-height:4.5em;overflow:auto;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.voiceAction,.voiceCancel {flex:none;background:var(--soft);color:var(--text);border:1px solid var(--line);padding:5px 8px;border-radius:12px;min-height:30px}
+.voiceCancel {padding:2px 8px;font-size:18px}
+.voiceInline[data-state=listening]::before {content:'';width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.voiceInline :focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+
+#chat #modelMenu {padding-inline:10px}
+#chat #currentChatModel {padding-inline:12px}
+#chat #composer #question {padding-inline:4px}
+#chat.intro #composerHost #question {padding-inline:10px}

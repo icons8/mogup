@@ -1,0 +1,58 @@
+/* Working controls belong to the grid. Portfolio is a clean, ordered image wall. */
+#overview .board.portfolio {columns:auto; position:relative; display:block; width:100%; max-width:1480px; gap:clamp(8px,1vw,16px); margin:1.4rem auto 0}
+.board.portfolio .folioPhoto {position:absolute; left:var(--folio-left); top:var(--folio-top); width:var(--folio-width); margin:0; padding:0; min-width:0; background:transparent; border:0; box-shadow:none}
+.board.portfolio .folioPhoto > button {display:block; width:100%; border:0; padding:0; outline:0; border-radius:0; overflow:visible; background:transparent; box-shadow:none}
+.board.portfolio .folioPhoto > button:hover {outline:0}
+.board.portfolio .folioPhoto > button:focus-visible {outline:3px solid var(--accent); outline-offset:2px}
+.board.portfolio .folioPhoto img {display:block; width:100%; height:auto; aspect-ratio:auto; object-fit:contain}
+.kitStamp {display:inline-flex; width:56px; height:56px; border-radius:10px; overflow:hidden; flex-direction:column; flex:none; background:#f5f4ef; box-shadow:inset 0 0 0 1px #1111; color:#20242a}
+.kitGlyph {min-height:0; flex:1; display:grid; place-items:center; padding:7px; font-weight:720; letter-spacing:-.055em; font-size:21px; line-height:1}
+.kitGlyph img {max-width:100%; max-height:34px; object-fit:contain}
+.kitColors {display:flex; height:13px; flex:none}
+.kitColors i {flex:1}
+#brandLibrary .draftRow > button:first-child {display:flex; align-items:center; flex:1; gap:12px; justify-content:flex-start; text-align:start; padding:5px}
+#brandLibrary .draftRow .clip small {color:var(--muted)}
+#overview .caseSpread {display:grid; width:100%; grid-template-columns: minmax(160px,1fr) repeat(var(--slides,3),minmax(0,1fr)); align-items:stretch; padding:0; gap:3px; border:0; border-radius:var(--radius); overflow:hidden; background:var(--line); min-height:clamp(180px,19vw,276px); text-align:start}
+#overview .caseSpread.coverCount1 {--slides:1}
+#overview .caseSpread.coverCount2 {--slides:2}
+#overview .caseSpread.coverCount0 {grid-template-columns:1fr}
+.caseSpread .coverStory {display:flex; align-items:flex-start; flex-direction:column; justify-content:center; gap:.25em; padding:clamp(12px,1.4vw,24px); background:var(--rail-bg); min-width:0}
+.coverStory strong {text-overflow:ellipsis; max-width:100%; overflow:hidden; white-space:nowrap; font-size:clamp(17px,1.5vw,24px); letter-spacing:-.035em}
+.coverStory small {color:var(--muted)}
+.coverStory .kitStamp {width:36px; height:36px; border-radius:6px; margin-bottom:.3em}
+.coverStory .kitGlyph {font-size:14px; padding:4px}.coverStory .kitGlyph img {max-height:23px}.coverStory .kitColors{height:7px}
+.coverPhoto {display:block; position:relative; background:var(--soft); min-width:0; overflow:hidden}
+.coverPhoto img {display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+#overview .groupChosen {outline:3px solid var(--accent-ink); outline-offset:2px; border-radius:var(--radius)}
+/* One bar for every action on the selected cards. It replaces the note above the grid, or covers the heading of a shelf, so the cards stay in place. */
+#overview .groupBar {display:flex; align-items:center; gap:4px; min-height:48px; padding:6px 8px 6px 16px; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 4px 18px #151f2b14}
+.groupBar strong {margin-inline-end:auto; font-weight:560; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.groupBar button {padding:.5em .75em; gap:7px; white-space:nowrap; flex:none}
+.groupBar button:disabled {opacity:.45}
+.groupBar [data-group=delete]:enabled {color:light-dark(#b62d3b,#ff8b96)}
+.groupBar[hidden]{display:none!important}
+.boardTools {position:sticky; top:8px; z-index:6; display:grid; align-items:center; min-height:48px; margin:12px 0 16px; pointer-events:none}
+.boardTools > * {pointer-events:auto}
+.boardTools .boardHelp {margin:0}
+.boardTools:has(.groupBar:not([hidden])) .boardHelp {display:none}
+.boardTools:not(:has(.boardHelp:not(:empty), .groupBar:not([hidden]))) {display:none}
+/* While something is selected the bar has its own strip, so a scrolled photo ends at the strip and not under the bar. */
+.boardTools:has(.groupBar:not([hidden]))::before {content:''; position:absolute; z-index:-1; inset:-9px -8px -8px; background:var(--bg)}
+/* A sticky element stops at the padding of its scroller, 32px on the board. */
+@media(min-width:751px){.boardTools:has(.groupBar:not([hidden])) {top:-24px}}
+.shelf > .groupBar {position:sticky; top:8px; z-index:6; margin-bottom:-50px}
+#overview [data-do=selectFrames].on {background:var(--selected); color:var(--accent-ink); border-color:var(--accent)}
+@media(max-width:750px){
+  #overview .groupBar {gap:2px; padding-left:12px}
+  .groupBar [data-group]:not(.ico) {font-size:0; gap:0; min-width:40px; height:36px}
+  .groupBar [data-group=all] {font-size:13px}
+}
+.board.portfolio:has(.folioPhoto + .folioPhoto) .folioPhoto > button {cursor:grab; touch-action:none}
+.board.portfolio .folioPhoto {transition:left 180ms ease-out, top 180ms ease-out, width 180ms ease-out}
+.board.portfolio .folioPhoto.lifted {z-index:5; opacity:.92; transition:none; filter:drop-shadow(0 14px 30px #151f2b40)}
+.board.portfolio .folioPhoto.lifted > button {cursor:grabbing}
+.board.portfolio .folioPhoto.dropHere::after {content:''; position:absolute; inset:0; border:3px solid var(--accent); background:color-mix(in srgb,var(--accent) 18%,transparent); pointer-events:none}
+@media(prefers-reduced-motion:reduce){.board.portfolio .folioPhoto {transition:none}}
+.groupMarquee {position:fixed; z-index:80; pointer-events:none; border:1px solid var(--accent-ink); background:color-mix(in srgb,var(--accent) 15%,transparent)}
+@media(max-width:700px){#overview .caseSpread {grid-template-columns:repeat(2,minmax(0,1fr)); min-height:100px}.caseSpread .coverPhoto {min-height:78px}.caseSpread.coverCount0 {grid-template-columns:1fr}}
+.recentCase:has(.projectRow.groupChosen) {position:relative}

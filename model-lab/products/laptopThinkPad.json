@@ -1,0 +1,29 @@
+{
+  "id": "laptopThinkPad",
+  "name": "Laptop 14″",
+  "category": "screen",
+  "aliases": ["business laptop", "black laptop", "carbon laptop", "thinkpad", "thinkpad x1 carbon"],
+  "source": "https://psref.lenovo.com/Product/ThinkPad/ThinkPad_X1_Carbon_Gen_12",
+  "ref": "Lenovo ThinkPad X1 Carbon Gen 12",
+  "measured": "Closed size 312.8 × 214.75 × 14.96 mm. Screen 14″, 1920 × 1200, 16:10. The touchpad of the chosen version is 120 × 70.5 mm.",
+  "estimated": "The rectangular 301.55 × 188.47 mm area is calculated from the screen specifications and centered, with the camera above the screen area. The 5 mm lid and 9.96 mm base, the keyboard, hinge, corner radii and color are approximate. The body and the key layout are generalized. Ports are not modeled. The key labels follow the US layout on photos, set in Inter, without the Windows logo. The editor paints them, the file keeps blank keys. The carbon fiber is shown as matte plastic, the TrackPoint is not shown.",
+  "material": "plastic",
+  "color": "#303134",
+  "shape": "device",
+  "device": "laptop",
+  "size": [
+    312.8,
+    214.75,
+    5
+  ],
+  "baseHeight": 9.96,
+  "radius": 8,
+  "opening": [
+    301.55,
+    188.47
+  ],
+  "trackpad": [
+    120,
+    70.5
+  ]
+}

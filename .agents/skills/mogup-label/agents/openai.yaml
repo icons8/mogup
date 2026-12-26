@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mogup · Back label"
+  short_description: "Text and layout of a back label for the country of sale"
+  default_prompt: "Prepare a back label in Mogup with $mogup-label."

@@ -1,0 +1,28 @@
+# https://editorconfig.org
+# Describes the files as they are. Do not reformat a file only to match it.
+root = true
+
+# .gitattributes turns off the conversion of line endings in Git, so the editor has to keep LF, on Windows too.
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[*.{js,mjs,cjs,jsx,tsx,json,css,html,yml,yaml,nsi,sh}]
+indent_size = 2
+
+[*.{py,rs,cpp,h,mm,glsl}]
+indent_size = 4
+
+# One space in most of these scripts, two or four in the rest: follow the file you edit.
+[{dot-runtime,native/macos,pilot,qa,release}/**.{js,mjs,cjs,py}]
+indent_size = unset
+
+# Generated files and files by others stay as they are, byte for byte.
+[{assets,model-lab/sources,ui-kits/vendor}/**]
+indent_style = unset
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

@@ -1,0 +1,23 @@
+.backLabel { margin-top: 10px; }
+.backLabel > .outline, .backLabelFields > .primary { width: 100%; }
+#panel .backLabelFields > .sceneGroup:last-child { border-bottom: 0 }
+#panel .block:has(> .layers > .backLabel > .backLabelFields) { padding-bottom: 0 }
+.backLabelFields { display: grid; gap: 10px; margin-top: 2px; }
+.backLabelFields .sceneGroup + .sceneGroup { margin-top: -10px }
+.backLabelFields label { display: grid; gap: 5px; font-size: 12px; }
+.backLabelFields input, .backLabelFields textarea { width: 100%; box-sizing: border-box; }
+.backLabelFields textarea { resize: vertical; }
+/* The text grows with its lines, so the last one is never cut in half. */
+#backLabelText { field-sizing: content; min-height: 6lh; }
+.backRegionDelete { position:absolute; pointer-events:auto; display:grid; place-items:center; width:30px; height:30px; padding:0; background:var(--panel,#fff); border:1px solid var(--line); border-radius:8px; }
+.backLabelError { color: #b33; }
+.backRegion { overflow:visible; width:100%; height:100%; stroke:var(--accent); stroke-width:2; fill:none; filter:drop-shadow(0 1px 2px #0005); }
+.backRegion .limit { stroke:white; stroke-width:1; stroke-dasharray:4 4; }
+.backRegion [data-zone] { fill:#00ffc40a; pointer-events:all; cursor:move; }
+.backRegion circle { fill:white; pointer-events:all; }
+.backLabelFields .backPair { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items:end; gap:8px }
+.backLabelFields :is(input, select) { height:32px; border:1px solid var(--edge); border-radius:7px }
+.backLabelFields, .backLabelFields label, .backLabelFields > *, .backLabelFields input { min-width:0 }
+.backLabelFields select { width:100%; color:var(--text); background-color:var(--soft); padding:0 7px; font-size:12px }
+.backLabelFields small:empty {display:none}
+.backLabelFields [hidden] { display:none }

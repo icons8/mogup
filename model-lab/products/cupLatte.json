@@ -1,0 +1,24 @@
+{
+  "id": "cupLatte",
+  "name": "Takeaway coffee cup",
+  "category": "drink",
+  "aliases": ["paper cup", "cup with a lid", "latte cup", "takeaway coffee", "disposable coffee cup"],
+  "source": "https://www.biopak.com/uk/390ml-12oz-90mm-aqueous-single-wall-biocup",
+  "ref": "BioPak 390ml / 12oz (90mm) Aqueous Single Wall BioCup, ABC-12-UK",
+  "measured": "Cup without the lid 108 mm high, top Ø90 mm, base Ø60 mm. Single-wall paper with an aqueous coating, offset printing. Brimful volume 397 ml.",
+  "estimated": "The top diameter is taken at the rolled rim. Its 4 mm rounding is part of the profile. The cone, the fold at the base and the 0.35 mm wall are estimated. The inner base level, 11.5 mm above the table, is fitted to the brimful volume. The print area from 10 to 99 mm and the paper shade are chosen for the mockup. The relief of the Ø93 × 11 mm lid is estimated and the sip opening is shown as an inlay. The height with the lid is 119 mm.",
+  "material": "paper",
+  "color": "#faf9f5",
+  "shape": "cup",
+  "profile": [
+    [29.55, 0], [29.77, 0.06], [29.94, 0.23], [30, 0.45],
+    [30.48, 5], [30.5, 5.25], [30.42, 5.55], [30.44, 5.85],
+    [41, 103.55], [41.08, 103.78], [41.3, 103.94], [41.6, 104],
+    [43, 104.01], [43.77, 104.16], [44.41, 104.59], [44.85, 105.23],
+    [45, 106], [44.85, 106.77], [44.41, 107.41], [43.77, 107.85], [43, 108]
+  ],
+  "wall": 0.35,
+  "base": 11.5,
+  "print": [10, 99],
+  "cap": {"radius": 46.5, "height": 11, "color": "#333436", "ribs": 0}
+}

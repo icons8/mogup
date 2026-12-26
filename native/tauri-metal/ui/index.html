@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mogup · 3D probe</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; font:13px -apple-system, sans-serif; color:#191a1e; user-select:none }
+header,footer,section,button { display:flex; align-items:center }
+header { position:absolute; inset:0 0 auto; height:50px; padding:0 20px; gap:10px; background:#fcfcfd; border-bottom:1px solid #0001 }
+strong { font-weight:750; font-size:17px }
+header span { padding-left:18px; margin-left:10px; border-left:1px solid #ddd; color:#61636b }
+output { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums }
+main { position:absolute; inset:50px 0 0; cursor:grab; touch-action:none }
+main:active { cursor:grabbing }
+footer { position:absolute; gap:8px; left:50%; bottom:18px; transform:translateX(-50%); white-space:nowrap; flex-direction:column }
+section { background:#fafafbfa; border:1px solid #12141b18; border-radius:13px; padding:6px 9px; gap:8px; box-shadow:0 3px 14px #2223 }
+button { cursor:pointer; border:none; font:inherit; color:inherit; justify-content:center; background:transparent; padding:0 9px; height:30px; border-radius:6px }
+button:hover { background:#e6e7e9 }
+button[data-color] { width:24px; height:24px; border:1px solid #0002; border-radius:50% }
+button[aria-pressed=true] { outline:1.5px solid #26262d; outline-offset:1.5px }
+b { font-weight:500; font-variant-numeric:tabular-nums; min-width:43px; text-align:center }
+i { height:20px; border-left:1px solid #dedee0 }
+small { color:#55565b; font-size:12px }
+</style>
+<header><img src="logo.svg" width="24" alt=""><strong>Mogup</strong><span>Classic mug</span><output>Loading the model…</output></header>
+<main aria-label="Drag to rotate"></main>
+<footer>
+<section>
+<button data-color="f4eee0" title="Milk" aria-label="Milk"></button>
+<button data-color="ee542f" title="Coral" aria-label="Coral"></button>
+<button data-color="235a46" title="Pine" aria-label="Pine"></button>
+<button data-color="3255d2" title="Blue" aria-label="Blue"></button>
+<i></i>
+<button id="left" aria-label="45 degrees left">↶</button><b>0°</b>
+<button id="right" aria-label="45 degrees right">↷</button>
+<i></i><button id="reset">Reset</button>
+</section>
+<small>Drag on the canvas to rotate the mug</small>
+</footer>
+<script>
+if (location.hostname==='127.0.0.1') {
+  window.addEventListener('keydown',event=>{
+    if((event.metaKey || event.ctrlKey) && event.code==='KeyR') {
+      event.preventDefault()
+      location.reload()
+    }
+  })
+}
+const scene=document.querySelector('main'), statusLine=document.querySelector('output')
+const colors=document.querySelectorAll('[data-color]')
+let degrees=-20, color='235a46', busy=false, dirty=true, retries=0
+function requestFrame(){
+  dirty=true
+  if(busy)return
+  busy=true
+  requestAnimationFrame(()=>{
+    dirty=false
+    degrees=((degrees%360)+540)%360-180
+    document.querySelector('b').textContent=Math.round(degrees)+'°'
+    colors.forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.color===color)))
+    window.__TAURI__.core.invoke('pose',{yaw:degrees*Math.PI/180,tint:parseInt(color,16)}).catch(failed)
+  })
+}
+function failed(e){busy=false;statusLine.textContent='Could not show 3D';console.error(e)}
+colors.forEach(el=>{
+  el.style.background='#'+el.dataset.color
+  el.onclick=()=>{color=el.dataset.color;requestFrame()}
+})
+document.querySelector('#reset').onclick=()=>{degrees=-20;color='235a46';requestFrame()}
+document.querySelector('#left').onclick=()=>{degrees-=45;requestFrame()}
+document.querySelector('#right').onclick=()=>{degrees+=45;requestFrame()}
+scene.onpointerdown=e=>{
+  if(e.button!==0)return
+  scene.setPointerCapture(e.pointerId)
+  const x=e.clientX, start=degrees
+  scene.onpointermove=event=>{degrees=start+(event.clientX-x)*.52;requestFrame()}
+}
+scene.onlostpointercapture=()=>scene.onpointermove=null
+window.__TAURI__.event.listen('presented',e=>{
+  busy=false
+  if(!e.payload){
+    if(++retries<8) return requestFrame()
+    return failed('Filament')
+  }
+  retries=0
+  statusLine.textContent='Filament · '+e.payload
+  if(dirty)requestFrame()
+}).then(()=>{
+  window.onresize=requestFrame
+  window.onfocus=requestFrame
+  requestFrame()
+}).catch(failed)
+</script>
+</html>

@@ -1,0 +1,273 @@
+.brand span {
+  letter-spacing: 0.025em;
+  font-weight: 730;
+}
+#overlay {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+#viewport {
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  touch-action: none;
+}
+.bounds {
+  position: absolute;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 1px #ffffff66;
+}
+.bounds.printBounds { border: 0; box-shadow: none }
+.printBounds > svg { display: block; overflow: visible }
+.interior {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  fill: transparent;
+  pointer-events: all;
+  cursor: move;
+}
+.bounds i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: auto;
+  box-shadow: 0 1px 3px #05060740;
+}
+.bounds i:after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.bounds button,
+.face {
+  pointer-events: auto;
+  position: absolute;
+  border: 1px solid #ffffff30;
+  color: white;
+  background: #2b1420ee;
+  box-shadow:
+    0 2px 7px #0004,
+    inset 0 1px #ffffff16;
+}
+.bounds button {
+  width: 28px;
+  height: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+}
+.rotation {
+  top: -46px;
+  border-radius: 50%;
+  cursor: grab;
+}
+.rotation::after {
+  content: '';
+  width: 1px;
+  background: var(--accent);
+  height: 17px;
+  left: 50%;
+  top: 100%;
+  position: absolute;
+  box-shadow: 1px 0 var(--accent);
+}
+.bounds .lock {
+  left: calc(100% + 41px);
+  top: calc(50% - 14px);
+}
+.bounds .lock.offset {
+  left: calc(50% + 116px);
+}
+.bounds .locked {
+  color: #f3f4f7;
+}
+.bounds .lock:not(.locked) {
+  background: #fff;
+  color: #2b1420;
+  border-color: #2b1420;
+}
+.bounds .resetTurn { transform: none }
+/* The buttons of a moving outline go straight to their place, and a held one doesn't sink. */
+#overlay.moving button { transition: none }
+#overlay.moving button:enabled:active { translate: none }
+.face {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+}
+.readout {
+  position: absolute;
+  white-space: nowrap;
+  top: 100%;
+  margin-top: 11px;
+  left: calc(50% + 20px);
+  background: #2b1420dd;
+  color: white;
+  font: 11px var(--mono);
+  padding: 5px 7px;
+  border-radius: 5px;
+}
+.block.layers {
+  gap: 5px;
+  padding-top: 10px;
+  padding-bottom: 13px;
+}
+.layerLine {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 1px 5px;
+  min-width: 0;
+  gap: 2px;
+}
+.layerLine .layer {
+  padding: 3px;
+  gap: 10px;
+}
+.layerLine .tile {
+  width: 30px;
+  height: 30px;
+}
+.layerLine .clip {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.layerLine small {
+  font-size: 11px;
+}
+.chosen {
+  border-color: var(--accent);
+  background: var(--selected);
+  color: var(--accent-ink);
+}
+.layerLine:hover {
+  background-color: #ffffff09;
+}
+.layerLine button:hover {
+  background: none;
+}
+.modes button {
+  font-size: 12px;
+  padding: 7px 5px;
+}
+.modes button:last-child {
+  flex: 1.4;
+}
+.papers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.papers button {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  padding: 5px;
+  gap: 4px;
+}
+.papers img {
+  width: 100%;
+  border-radius: 5px;
+}
+@media (max-width: 1200px) {
+  #context .dim {
+    display: none;
+  }
+}
+@media (max-width: 1040px) {
+  #context button {
+    font-size: 11px;
+    gap: 4px;
+  }
+}
+@media (max-width: 820px) {
+  #context {
+    padding: 0 5px;
+  }
+  #context button {
+    padding: 5px;
+  }
+  .modes button {
+    padding: 6px 3px;
+  }
+}
+@media (max-width: 480px) {
+  #context .sep,
+  #context [data-do='format'] svg:first-child {
+    display: none;
+  }
+  #context button {
+    font-size: 11px;
+    padding: 4px;
+  }
+  #context .group {
+    gap: 0;
+  }
+}
+.bounds .moveObject {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: move;
+}
+#outputs:empty {
+  display: none;
+}
+.papers.generated {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.generated button {
+  padding: 2px;
+}
+#photo.cutout {
+  background: repeating-conic-gradient(var(--soft) 0 25%, var(--edge) 0 50%) 0 / 26px 26px;
+}
+
+.rotation.pinned::after {
+  display: none;
+}
+.rotation.below:after {
+  top: auto;
+  bottom: 100%;
+}
+.transformAxes {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: var(--axis-size);
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px #0005);
+  pointer-events: none;
+}
+.axisTip {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--axis-size) / 2 + 8px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: #2b1420dd;
+  color: white;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.axisTip:empty { display: none }
+.transformAxes .axisOrigin { pointer-events: all; cursor: move }
+.axis-X { color: var(--axis-x) }
+.axis-Y { color: var(--axis-y) }
+.axis-Z { color: var(--axis-z) }
+.handle.rotateLayer { left: 24%; top: 69%; cursor: ew-resize }
+.transformAxes .orbitRing { cursor: grab }
+.transformAxes .axisSlide circle { cursor: move }
+.transformAxes .axisSlide.active { filter: drop-shadow(0 0 3px #0005) }
+
+#viewport.cameraMode #overlay *, #viewport.cameraMode #gizmos { pointer-events: none; }
+#viewport.cameraMode canvas { cursor: grab !important; }
+#viewport.cameraMode canvas:active { cursor: grabbing !important; }

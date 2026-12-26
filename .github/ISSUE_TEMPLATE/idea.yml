@@ -1,0 +1,23 @@
+name: Idea
+description: A new feature or a better way to do something
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please write in English and do not attach client files or anything private. Issues are public.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Your help
+      options:
+        - label: I would like to make this change myself

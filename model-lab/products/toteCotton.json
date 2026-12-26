@@ -1,0 +1,19 @@
+{
+  "id": "toteCotton",
+  "name": "Cotton tote",
+  "category": "merch",
+  "aliases": ["tote bag", "cotton bag", "shopping bag with long handles", "fabric bag"],
+  "source": "https://westfordmill.com/products/w101c-bag-for-life-contrast-handles",
+  "ref": "Westford Mill W101C Bag for Life, Contrast Handles",
+  "measured": "140 g/m² cotton, 380 × 420 mm, contrast handles 670 mm long. Maximum print area 330 × 360 mm.",
+  "estimated": "The bag is shown slightly open and empty. The 46 mm depth, the 27 mm handle width, the folds, seams, shades and the position of the print area on both sides are estimated. The shape under load is unknown.",
+  "material": "fabric",
+  "color": "#efe3cb",
+  "trimColor": "#b32d28",
+  "detailColor": "#c5a882",
+  "shape": "tote",
+  "size": [380, 420, 46],
+  "opening": [330, 360],
+  "printY": 206,
+  "strap": [670, 27, 168]
+}

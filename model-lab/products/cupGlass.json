@@ -1,0 +1,21 @@
+{
+  "id": "cupGlass",
+  "name": "Water glass",
+  "category": "drink",
+  "aliases": ["glass", "drinking glass", "clear glass", "glass with a thick base", "tumbler"],
+  "source": "https://libbeyfoodservice.com/product/libbey/heavy-base-rocks/917cd",
+  "ref": "Libbey Heavy Base Rocks, 917CD",
+  "measured": "The Libbey product page gives a diameter of 3.25 in (82.55 mm), a height of 3.5 in (88.9 mm) and a volume of 11 US fl oz (about 325 ml). Clear glass, straight walls, a heavy base and a thin Finedge rim.",
+  "estimated": "The maximum diameter is taken at the rim. The 82.1 mm body diameter, the 2.4 mm wall, the rounding of the foot and the rim and the glass tint are estimated. The 19.6 mm base is fitted to the volume of a cylindrical cavity. The print area from 23 to 74 mm above the table is chosen for the mockup.",
+  "material": "glass",
+  "color": "#effaf8",
+  "shape": "cup",
+  "profile": [
+    [37.05, 0], [38.28, 0.2], [39.4, 0.76], [40.29, 1.65],
+    [40.85, 2.76], [41.05, 4], [41.05, 87.4], [41.18, 87.72],
+    [41.275, 88.06], [41.21, 88.43], [41.01, 88.72], [40.61, 88.9]
+  ],
+  "wall": 2.4,
+  "base": 19.6,
+  "print": [23, 74]
+}

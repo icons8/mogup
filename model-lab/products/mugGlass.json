@@ -1,0 +1,33 @@
+{
+  "id": "mugGlass",
+  "name": "Glass mug",
+  "category": "drink",
+  "aliases": ["clear mug with a handle", "borosilicate glass mug", "glass cup with a handle", "glass mug 350 ml"],
+  "source": "https://trends.com.au/product/florence-glass-mug",
+  "ref": "TRENDS Florence Glass Mug, 124214",
+  "measured": "Ø77 mm, height 97 mm, width with the handle 113 mm. Clear single-wall borosilicate glass. Nominal volume 350 ml. Pad print or imitation etch on each side, in a 40 × 20 mm area or a Ø35 mm circle.",
+  "estimated": "In the TRENDS 124214 template (Branding Template, p. 1, side 2) the outline is 96 mm high, the overall size comes from the product page. The Ø42 mm foot, the rounding of the base, the taper of the wall towards the rim, the bend of the handle and the print center at 51.5 mm are estimated from the template. The round print area is chosen, and the print parameter sets its height limits. The 36 mm reach of the handle is calculated from the overall size. The round Ø4.8 mm handle section, the 2.1 mm wall, the 3.2 mm base and the glass tint are approximate.",
+  "material": "glass",
+  "color": "#f1faf9",
+  "shape": "cup",
+  "profile": [
+    [21, 0], [23.99, 0.24], [26.78, 0.93], [29.32, 2.05], [31.61, 3.58],
+    [33.61, 5.5], [35.31, 7.78], [36.67, 10.39], [37.67, 13.31],
+    [38.29, 16.52], [38.5, 20], [37.6, 94], [37.8, 94.05], [37.95, 94.2],
+    [38, 94.4], [38, 96.6], [37.95, 96.8], [37.8, 96.95], [37.6, 97]
+  ],
+  "wall": 2.1,
+  "base": 3.2,
+  "print": [34, 69],
+  "handle": {
+    "path": [
+      [36.7, 82.94], [42, 82.94], [50, 82.94], [57.59, 82.94],
+      [61.2, 82.13], [64.55, 79.98], [67.42, 76.9], [69.6, 73.31],
+      [70.87, 69.62], [71.54, 65.79], [71.93, 62.15], [72.1, 58.69],
+      [71.97, 55.37], [71.19, 49.1], [69.83, 43.18], [68.08, 37.45],
+      [66.46, 33.42], [64.54, 30.25], [62.33, 27.84], [59.84, 26.07],
+      [57.08, 24.84], [54.06, 24.03], [47.25, 23.21], [42, 22.85], [37.4, 22.85]
+    ],
+    "radius": 2.4
+  }
+}

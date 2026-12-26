@@ -1,0 +1,16 @@
+{
+  "id": "noteWire",
+  "name": "Spiral notebook",
+  "category": "office",
+  "aliases": ["wire-bound notebook", "spiral pad", "60-sheet notebook", "coral notebook"],
+  "source": "https://trends.nz/product/allegro-notebook",
+  "ref": "TRENDS Allegro Notebook 108400",
+  "measured": "Overall notebook size 146 × 179 × 15 mm. The block has 60 sheets. Wire binding.",
+  "estimated": "The mockup uses a coral cardboard cover with a 3 mm corner radius. The size and the pitch of the wire loops are approximate.",
+  "material": "paper",
+  "color": "#ef5045",
+  "shape": "book",
+  "size": [146, 179, 15],
+  "radius": 3,
+  "binding": "wire"
+}

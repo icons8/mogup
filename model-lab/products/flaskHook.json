@@ -1,0 +1,79 @@
+{
+  "id": "flaskHook",
+  "name": "Aluminum bottle with a carabiner 750 ml",
+  "category": "bottle",
+  "aliases": ["aluminum bottle", "aluminium bottle", "sports flask", "bottle with carabiner", "hiking bottle"],
+  "source": "https://www.thebrandingcompany.dk/en/water-bottle-aluminum-with-carabiner-750ml--silver---PP35874.4",
+  "ref": "Aluminum sports bottles of 750 ml with a black loop lid and a carabiner: The Branding Company LT98746-N0005, Redbows RDB-6536",
+  "measured": "Diameter 73 mm and height 250 mm with the lid, 96 g, volume 750 ml.",
+  "estimated": "The shoulder, the neck, the lid with its loop, the split ring and the carabiner are measured on a straight front photo at the scale of the stated size. The depth of the loop, the thickness of the wire, the 1 mm wall and the 2 mm base are chosen for the mockup. On the photo the split ring goes through a small hole in the loop, here it goes around the side of the loop. The thread is not modeled.",
+  "material": "metal",
+  "color": "#e3e5e6",
+  "detailColor": "#cdd0d2",
+  "shape": "bottle",
+  "profile": [
+    [31.5, 0.0], [32.79, 0.17], [34.0, 0.67], [35.04, 1.46], [35.83, 2.5], [36.33, 3.71], [36.5, 5.0],
+    [36.5, 180.0], [36.45, 181.73], [36.26, 183.45], [35.91, 185.14], [35.37, 186.78], [34.61, 188.33],
+    [33.67, 189.78], [32.59, 191.13], [31.46, 192.44], [30.33, 193.75], [29.17, 195.03], [27.94, 196.25],
+    [26.68, 197.43], [25.41, 198.6], [24.14, 199.78], [22.87, 200.95], [21.63, 202.16], [20.47, 203.44],
+    [19.43, 204.81], [18.54, 206.3], [17.86, 207.89], [17.45, 209.56], [17.2, 211.27], [17.1, 213.0],
+    [17.2, 215.6], [17.6, 216], [17.9, 216.7], [17.9, 218], [17.6, 218.7], [17.1, 219]
+  ],
+  "wall": 1,
+  "base": 2,
+  "print": [6, 176],
+  "cap": {
+    "radius": 17.3,
+    "height": 31,
+    "color": "#17181a",
+    "plastic": true,
+    "profile": [
+      [0, 0.2], [16.9, 0.2], [17.3, 0.6], [17.3, 4.6], [16.9, 6], [15.8, 7.3], [14, 8.1], [11, 8.5], [0, 8.6]
+    ]
+  },
+  "sweeps": [
+    {
+      "slot": "trim",
+      "section": [3, 4.7],
+      "square": 3,
+      "sides": 24,
+      "path": [
+        [-15.4, 222, 0], [-14.3, 228, 0], [-13.1, 234, 0], [-12.3, 239, 0], [-10.6, 243.4, 0],
+        [-7.2, 246.2, 0], [-3, 247, 0], [3, 247, 0], [7.2, 246.2, 0], [10.6, 243.4, 0], [12.3, 239, 0],
+        [13.1, 234, 0], [14.3, 228, 0], [15.4, 222, 0]
+      ]
+    },
+    {
+      "slot": "detail",
+      "closed": true,
+      "section": [0.75],
+      "sides": 8,
+      "steps": 3,
+      "path": [
+        [7.6, 241.0, 0.0], [8.57, 239.89, 5.5], [11.23, 236.87, 9.53], [14.86, 232.74, 11.0],
+        [18.49, 228.6, 9.53], [21.15, 225.58, 5.5], [22.12, 224.47, 0.0], [21.15, 225.58, -5.5],
+        [18.49, 228.6, -9.53], [14.86, 232.74, -11.0], [11.23, 236.87, -9.53], [8.57, 239.89, -5.5]
+      ]
+    },
+    {
+      "slot": "detail",
+      "closed": true,
+      "section": [1.15],
+      "path": [
+        [21.94, 226.89, 0], [20.17, 224.3, 0], [20.89, 221.19, 0], [23.2, 218.75, 0], [25.1, 216.4, 0],
+        [26.51, 213.15, 0], [30.14, 203.58, 0], [35.01, 191.22, 0], [38.8, 186.53, 0], [44.16, 185.26, 0],
+        [49.22, 187.03, 0], [52.42, 191.27, 0], [52.41, 196.04, 0], [49.06, 200.42, 0], [40.1, 210.09, 0],
+        [32.48, 218.26, 0], [30.18, 220.33, 0], [29.12, 223.22, 0], [27.37, 225.9, 0], [24.89, 227.5, 0]
+      ]
+    },
+    {
+      "slot": "detail",
+      "section": [1.75],
+      "steps": 2,
+      "path": [
+        [49.73, 199.66, 0], [41.45, 208.59, 0], [32.85, 217.89, 0]
+      ]
+    }
+  ],
+  "parts": ["Body", "Lid", "Carabiner"]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "flaskStrainer",
+  "name": "Frosted tea bottle 650 ml",
+  "category": "bottle",
+  "aliases": ["tea bottle", "infuser bottle", "clear water bottle", "frosted bottle", "bottle with strainer"],
+  "source": "https://www.amazon.ca/BPA-Free-Portable-Strainer-Leak-Proof-Operation/dp/B0D989S8QB",
+  "ref": "Clear Tritan tea bottles of 530 to 600 ml with a strainer tube: Xiaomi 600 ml, The Infuser TRB22FI, Samadoyo 530 ml",
+  "measured": "No listing with dimensions was found for the bottle in the reference photo. The closest listings state 79 by 211 mm for the 600 ml Xiaomi bottle, 73 by 194 mm for The Infuser TRB22FI (https://www.rushimprint.com/the-infuser-22-oz-tritan-bottle-w-infuser.html) and 74 by 211 mm for the 530 ml Samadoyo. The body takes the 79 mm diameter.",
+  "estimated": "The overall height of 195 mm follows the proportions of the front photo, where the bottle is 339 pixels wide and 837 pixels tall. The outline of the body and the lid, the eight pressed panels and their size, the 33 mm strainer and its length, the clear dome and the button are measured on the same photo at that scale. The depth of the panels, the 2.6 mm wall, the 4 mm base, the slots of the strainer and the spout under the dome are chosen for the mockup. The volume in the name is estimated from the shape. The printed scale, the carrying loop and the factory graphics are not reproduced.",
+  "material": "glass",
+  "color": "#e9edeb",
+  "detailColor": "#e9f884",
+  "shape": "bottle",
+  "profile": [
+    [26, 0], [27.51, 0.12], [29, 0.48], [30.46, 1.07], [31.86, 1.88],
+    [33.18, 2.91], [34.42, 4.15], [35.55, 5.56], [36.55, 7.15], [37.43, 8.89],
+    [38.16, 10.76], [38.74, 12.72], [39.16, 14.77], [39.42, 16.87], [39.5, 19],
+    [39.5, 137], [39.43, 138.95], [39.23, 140.85], [38.9, 142.67], [38.44, 144.38],
+    [37.87, 145.93], [37.2, 147.3], [36.44, 148.45], [35.03, 150.82], [33.61, 152.51],
+    [32.4, 153.2], [32.4, 156]
+  ],
+  "wall": 2.6,
+  "base": 4,
+  "print": [19.4, 136.6],
+  "panels": {"count": 8, "from": 27.2, "to": 129.6, "width": 16, "depth": 1.8, "edge": 1.8},
+  "frost": [60, 55],
+  "parts": ["Body", "Lid", "Strainer"],
+  "strainer": {"radius": 16.5, "wall": 1.2, "from": 60.6, "to": 157, "slots": [10, 6, 0.2, 0.8]},
+  "cap": {
+    "radius": 36, "height": 39, "color": "#d6d9d8",
+    "profile": [
+      [0, 0], [31, 0], [31, 0.8], [32.3, 0.8], [32.7, 1.2], [32.8, 5.5], [33.2, 8.2], [34.3, 11],
+      [35.5, 13.4], [36, 15.6], [36, 23.6], [35.6, 24], [0, 24]
+    ]
+  },
+  "dome": {"radius": 36, "from": 24.4, "to": 39, "wall": 2, "round": 8, "spout": [14, 10]},
+  "button": {"y": 19.6, "width": 12.8, "height": 15.4, "z": 37}
+}

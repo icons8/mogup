@@ -1,0 +1,285 @@
+#importDrop {display:none;pointer-events:none;position:fixed;inset:12px;z-index:999;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px dashed var(--muted);border-radius:16px;place-content:center;text-align:center;gap:10px;font-size:16px}
+#importDrop.active {display:grid}
+#action:has(#sourceKit) {width:min(620px,94vw);padding:20px}
+#sourceKit {display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}
+#sourceKit small {line-height:1.45;white-space:normal}
+#sourceKit button {min-height:32px}
+#sourceKit input:not([type=checkbox],[type=color],[type=file]),#sourceKit select {border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:6px;padding:7px 9px;min-width:0;flex:1}
+.pdfChoose {display:grid;justify-items:center;gap:7px;padding:24px;border:1px dashed var(--muted);border-radius:10px;cursor:pointer}
+.pdfChoose:hover,.importPages label:hover {background:var(--soft)}
+#siteKit {display:grid;gap:6px}
+.importPages {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:40vh;overflow:auto;margin:8px 0}
+.importPages label {text-align:center;border-radius:7px;padding:5px;border:1px solid var(--line);cursor:pointer}
+.importPages label:has(:checked) {background:var(--soft);border-color:var(--muted)}
+.importPages [data-n] {height:105px;margin-bottom:5px}
+.importPages canvas {width:100%;height:100%;object-fit:contain}
+.importActions {display:flex;gap:8px;margin:12px 0}
+.importActions button {flex:1}
+#kitEntries {max-height:29vh;overflow:auto}
+#kitEntries>div,#kitEntries label,#foundColors label,.kitSwatch,.kitSwatch label {display:flex;align-items:center;gap:8px}
+#kitEntries>div {padding:5px 0}
+#kitEntries img,.brandVariants img {width:86px;height:48px;object-fit:contain;background:#dadce2;border-radius:5px}
+#kitEntries span {font-variant-numeric:tabular-nums;color:var(--muted)}
+#foundColors,.brandVariants {display:flex;flex-wrap:wrap;gap:9px}
+#foundColors {max-height:17vh;overflow:auto}
+#foundColors label,.kitSwatch {border:1px solid var(--line);padding:4px 7px;border-radius:7px}
+#foundColors input[type=color],.kitSwatch input[type=color] {width:24px;height:25px;padding:0;background:none;border:none;cursor:pointer}
+.brandVariants {max-height:155px;overflow:auto}
+.brandVariants button {width:calc(50% - 6px);display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:5px;height:auto;padding:4px;font-size:11px}
+.brandVariants span {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.brandVariants button.on {box-shadow:inset 0 0 0 1px var(--muted)}
+#manualCrop summary {cursor:pointer;margin-bottom:8px}
+#cropArea {position:relative;width:fit-content;margin:8px auto}
+#cropArea canvas {display:block;max-width:100%;max-height:34vh;cursor:crosshair;touch-action:none}
+#cropArea div {position:absolute;outline:2px solid #316cff;pointer-events:none;background:#316cff22}
+#toKit {position:sticky;bottom:0}
+#cropFeedback {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#cropFeedback img,#kitEntries img {background:repeating-conic-gradient(#ccc 0 25%,#fafafa 0 50%) 0 0/12px 12px}
+#cropFeedback img {width:75px;height:34px;object-fit:contain;border-radius:4px}
+
+#action:has(#importRouter) {width:min(408px,94vw)}
+#importRouter {display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+#importRouter .spread {gap:12px;font-size:12px}
+#importRouter .spread small, #importRouter select {flex:none}
+#importRouter select {width:auto;max-width:60%;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:5px}
+.importPreview {display:grid;place-items:center;height:clamp(90px,23vh,184px);overflow:hidden;border-radius:9px;background:var(--soft);color:var(--muted);text-align:center;padding:10px;grid-template-rows:100%;grid-template-columns:100%}
+.importPreview:has(canvas):not(.pdfPreview) {background:repeating-conic-gradient(#d6d7da 0 25%,#edeef0 0 50%) 0 0/16px 16px}
+.importPreview canvas {width:100%;height:100%;object-fit:contain}
+.importChoices {display:grid;gap:3px;border-top:1px solid var(--line);padding-top:9px}
+.importChoices:empty {display:none}
+.importChoices button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;text-align:left;white-space:normal;padding:10px}
+.importChoices button:hover {background:var(--soft)}
+.importChoices button small {display:block;font-weight:400;color:var(--muted);margin-top:2px}
+.importChoices button svg:last-child {color:var(--muted)}
+
+.kitWorking::after {content:'●';color:var(--accent, #7358ea);margin-left:6px}
+#brandLibrary .draftRow {margin-bottom:8px}
+#brandLibrary .draftRow small {display:block;color:var(--muted)}
+
+/* The Brand kits page: a drop zone, the list of kits, and the board of one kit. */
+.shelf:has(.kitStart) { display:grid; align-content:center; min-height:100% }
+.kitStart { display:grid; justify-items:center; gap:18px; width:min(620px,100%); margin:0 auto; padding:32px 0 }
+.kitStart h1 { margin:0 }
+.kitDrop { position:relative; display:grid; align-content:center; justify-items:center; gap:6px; min-width:0; padding:20px; border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent); border-radius:16px; background:none; color:inherit; text-align:center; white-space:normal; cursor:pointer; transition:background .15s,border-color .15s }
+.kitDrop:hover, .kitDrop:has(input:focus-visible) { border-color:var(--accent); background:var(--selected) }
+.kitDrop svg { margin-bottom:4px; color:var(--accent-ink) }
+.kitDrop strong { font-size:14px; font-weight:600 }
+.kitDrop small { color:var(--muted); line-height:1.4 }
+.kitDrop.big { width:100%; min-height:min(320px,44vh) }
+.kitDrop.big strong { font-size:20px }
+div.kitDrop { cursor:default }
+.kitDrop .kitFiles { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none }
+.kitBusy .kitDrop { opacity:.55; pointer-events:none }
+.kitSite#siteKit { display:flex; gap:8px; width:min(340px,100%) }
+.kitSite input { flex:1; min-width:0; height:36px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); color:inherit }
+.kitSite button { flex:none; height:36px }
+#kitStatus { display:block; color:var(--muted) }
+#kitStatus:not(:empty) { margin:0 0 14px }
+.kitCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(224px,1fr)); gap:20px 16px }
+.kitCards .kitDrop { min-height:216px }
+.kitCard { position:relative; min-width:0 }
+.kitPick { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:16px }
+.kitPhoto { padding:0 }
+.kitPhoto img { width:100%; height:100%; max-height:none; object-fit:cover }
+.kitCard > button:first-child { display:grid; place-content:stretch; place-items:stretch; grid-template-columns:minmax(0,1fr); gap:0; width:100%; height:216px; grid-template-rows:1fr 12px auto; padding:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--panel); text-align:left }
+.kitCard > button:first-child:hover { border-color:var(--accent) }
+.kitCover { display:grid; place-items:center; min-height:0; padding:20px; background:var(--soft) }
+.kitCover img { max-width:100%; max-height:112px; object-fit:contain }
+.kitCover b { font-size:44px; font-weight:600; color:var(--muted) }
+.kitCover.dark, .kitTile.dark { background:#1d2023; color:#fff }
+.kitCover.paper, .kitTile.paper { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line) }
+/* A card with fonts or cutouts repeats the board of the kit in small tiles. */
+.kitCard > button:first-child:has(.kitSides) { grid-template-columns:minmax(0,2fr) minmax(0,1fr); grid-template-rows:1fr 24px auto; gap:6px; padding:8px 8px 0 }
+.kitCard > button:has(.kitSides) > :is(.kitStrip,.kitName) { grid-column:1 / -1 }
+.kitCard > button:has(.kitSides) > :is(.kitCover,.kitStrip) { overflow:hidden; border-radius:10px }
+.kitCard > button:has(.kitSides) > .kitCover { padding:14px }
+.kitCard > button:has(.kitSides) > .kitName { padding:6px 6px 12px }
+.kitSides { display:flex; flex-direction:column; gap:6px; min-height:0 }
+.kitSide { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center; flex:1 1 0; min-height:0; overflow:hidden; border-radius:10px; background:var(--soft) }
+.kitSide b { font-size:26px; line-height:1; font-weight:600 }
+.kitSide img { width:100%; height:100%; box-sizing:border-box; padding:6px; object-fit:contain }
+.kitSide.dark { background:#1d2023 }
+.kitSide.paper { background:#fff; box-shadow:inset 0 0 0 1px var(--line) }
+[data-theme=dark] :is(.kitCover,.kitSide,.kitTile,.draftMark).ink { background:#fff; color:#1d2023 }
+.kitStrip { display:flex; background:var(--soft) }
+.kitStrip i { flex:1 }
+.kitName { display:flex; justify-content:space-between; align-items:center; gap:12px; min-width:0; padding:12px 14px }
+.kitName small { flex:none; color:var(--muted) }
+.kitCard > .ico, .kitCard > button + button { position:absolute; top:8px; right:8px; background:var(--panel); opacity:0; transition:opacity .15s }
+.kitCard:is(:hover,:focus-within) > button + button { opacity:1 }
+.kitHead > .row:first-child { flex:1; min-width:0 }
+.kitHead > .row:last-child { flex:none }
+:is(.kitHead,.kitType,.kitItem) input { box-shadow:none }
+.kitHead #kitName { flex:1; min-width:0; max-width:480px; height:40px; padding:0 8px; border:1px solid transparent; border-radius:var(--radius); background:none; color:inherit; font-size:24px; font-weight:600; text-overflow:ellipsis }
+.kitHead #kitName:hover { border-color:var(--line) }
+.kitHead #kitName:focus { background:var(--panel); border-color:var(--accent) }
+.kitBoard { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); grid-auto-rows:164px; gap:14px }
+.kitTile { position:relative; display:grid; min-width:0; overflow:hidden; border-radius:16px; background:var(--soft) }
+.kitBoard > * { grid-column:span 3 }
+.kitBoard > .kitLogo { grid-column:span 6; grid-row:span 2 }
+.kitBoard > .kitPalette { grid-column:span 6 }
+/* The drop zone comes last and takes the rest of its row, so the board always ends on a straight edge. */
+.kitBoard > .kitDrop:last-child:nth-child(4n + 1) { grid-column:span 12 }
+.kitBoard > .kitDrop:last-child:nth-child(4n + 2) { grid-column:span 9 }
+.kitBoard > .kitDrop:last-child:nth-child(4n + 3) { grid-column:span 6 }
+.kitLogo { place-items:center }
+.kitLogo img { max-width:64%; max-height:200px; object-fit:contain }
+.kitLabel { position:absolute; bottom:12px; left:16px; font-size:12px; opacity:.6 }
+.kitPalette { display:flex; background:none; gap:0 }
+.kitPalette > div { position:relative; flex:1; min-width:0; background:var(--swatch); container-type:inline-size }
+.kitPalette > div label { display:flex; align-items:flex-end; height:100%; padding:12px; box-sizing:border-box; cursor:pointer }
+.kitPalette > div span { padding:3px 7px; border-radius:6px; background:#fffffff0; color:var(--ink); font-size:11px; font-variant-numeric:tabular-nums }
+.kitPalette input[type=color] { position:absolute; width:1px; height:1px; opacity:0 }
+.kitPalette > div button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:0; padding:0; border-radius:8px; background:#fffffff0; color:var(--ink); opacity:0; transition:opacity .15s }
+.kitPalette > div:is(:hover,:focus-within) button { opacity:1 }
+/* The cross keeps its white plate under the pointer, so it is seen on any color. */
+.kitPalette > div button:enabled:hover { background:#fff; color:var(--ink) }
+/* A narrow color has a tighter code; one narrower than its code goes without it. */
+@container (max-width:78px) { .kitPalette > div label { padding:10px 4px } .kitPalette > div span { padding-inline:4px } }
+@container (max-width:66px) { .kitPalette > div span { display:none } }
+.kitPalette > div:focus-within { outline:2px solid var(--accent); outline-offset:-2px }
+.kitAddColor { display:flex; align-items:center; justify-content:center; gap:8px; flex:0 0 52px; background:var(--soft); cursor:pointer }
+.kitAddColor:first-child { flex:1 }
+.kitAddColor:hover { background:var(--selected) }
+.kitType { grid-template-rows:1fr auto; padding:12px 16px 12px; box-sizing:border-box }
+.kitType b { align-self:center; font-size:56px; line-height:1; font-weight:600 }
+.kitType label { display:grid; gap:2px; font-size:12px; color:var(--muted) }
+.kitType input, .kitItem > input { width:100%; min-width:0; height:28px; padding:0 6px; margin-left:-6px; border:1px solid transparent; border-radius:6px; background:none; color:var(--text,inherit); font-size:13px; text-overflow:ellipsis }
+.kitItem > input { width:calc(100% - 16px); margin:0 8px 8px; color:inherit }
+:is(.kitType,.kitItem) input:hover { border-color:color-mix(in srgb,currentColor 20%,transparent) }
+:is(.kitType,.kitItem) input:focus { border-color:var(--accent) }
+.kitItem { grid-template-rows:minmax(0,1fr) auto; justify-items:center }
+.kitItem img { width:100%; height:100%; box-sizing:border-box; padding:18px 18px 6px; object-fit:contain }
+.kitTools { position:absolute; top:8px; right:8px; display:flex; gap:4px; opacity:0; transition:opacity .15s }
+.kitTile:is(:hover,:focus-within) > .kitTools { opacity:1 }
+.kitTools :is(button,label) { width:30px; height:30px; min-height:0; padding:0; border-radius:8px; background:var(--panel); color:var(--text,inherit) }
+.kitTools button:enabled:hover { background:var(--panel); color:var(--accent-ink) }
+.kitTools label { position:relative; display:grid; place-items:center; cursor:pointer }
+.kitTools label:focus-within { outline:2px solid var(--accent) }
+.kitTools .kitFiles { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none }
+.kitSlot { place-items:center }
+.kitSlot img { max-width:calc(100% - 48px); max-height:76px; margin-bottom:14px; object-fit:contain }
+@media (hover:none) { .kitTools, .kitPalette > div button, .kitCard > button + button { opacity:1 } }
+@media (max-width:970px) {
+  .kitBoard { grid-auto-rows:150px }
+  .kitBoard > :is(.kitLogo,.kitPalette) { grid-column:1 / -1 }
+  .kitBoard > .kitLogo { grid-row:span 1 }
+  .kitLogo img { max-height:110px }
+  .kitBoard > :is(.kitType,.kitType + .kitType) { grid-column:span 6 }
+  .kitBoard > :is(.kitItem,.kitSlot,.kitDrop:not(.kitLogo)):nth-child(n) { grid-column:span 6 }
+  .kitBoard > .kitDrop:last-child:nth-child(odd) { grid-column:1 / -1 }
+}
+
+/* The brand of a case: the same board above the frames it changes. */
+.case.caseBrand { display:block }
+body:has(.caseBrand) > #chat { margin-left:0; max-width:calc(100% - 32px) }
+.caseBrand .shelf { height:100%; box-sizing:border-box }
+.caseBrand .kitHead { z-index:3 }
+.caseBrand .kitHead h1 { flex:none; margin:0; font-size:24px }
+.caseBrand .kitHead #caseName { flex:1; min-width:0; max-width:360px; height:40px; margin:0; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); color:inherit; font-size:15px; text-overflow:ellipsis }
+.caseBrand .kitHead #caseName:focus { border-color:var(--accent) }
+.caseBrand .brandSetup { display:block; max-height:none; padding:0; border:0; background:none; overflow:visible }
+.brandKitRow { flex-wrap:wrap; gap:8px; margin-bottom:14px }
+.brandKitRow small { color:var(--muted) }
+.brandKitRow button { flex:none; max-width:220px }
+.kitType select { width:100%; min-width:0; height:28px; margin:0 0 0 -6px; padding:0 6px; border:1px solid transparent; border-radius:6px; background:none; color:var(--text,inherit); font-size:13px }
+.kitType select:hover { border-color:color-mix(in srgb,currentColor 20%,transparent) }
+.kitType select:focus { border-color:var(--accent) }
+button.kitItem { height:auto; padding:0; white-space:normal }
+button.kitItem:hover { box-shadow:inset 0 0 0 2px var(--accent) }
+button.kitItem > .clip { max-width:calc(100% - 24px); margin-bottom:12px; font-size:13px }
+button.kitDrop { height:auto }
+.kitTools button:not(.ico) { width:auto; padding:0 10px; gap:6px; font-size:13px }
+.kitSampler { gap:10px; padding:12px; box-sizing:border-box }
+.kitSampler #picker { display:block; max-width:100%; max-height:100%; min-height:0; margin:auto; border-radius:8px; cursor:crosshair }
+.caseBrand .refBox { margin-top:14px; max-width:none }
+@media (max-width:750px) {
+  .caseBrand .kitHead { gap:8px }
+  .caseBrand .kitHead h1 { font-size:17px }
+  .caseBrand .kitHead .settingsEntry span { display:none }
+}
+
+/* The window after an import. */
+#action:has(.kitReview) { width:min(720px,94vw); padding:24px }
+.kitReview#sourceKit { gap:14px }
+.kitReview h3 { margin:8px 0 -4px; font-size:13px; font-weight:600 }
+.kitField { display:grid; gap:6px; font-size:12px; color:var(--muted) }
+.kitReview#sourceKit .kitField input { height:38px; padding:0 12px; box-sizing:border-box; width:100%; border-radius:var(--radius); color:var(--text,inherit); font-size:14px }
+.kitFonts { display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; margin-top:8px }
+.kitFonts small { grid-column:1 / -1 }
+.kitReview #kitEntries { display:grid; gap:6px; max-height:34vh }
+.kitReview #kitEntries:empty, .kitReview h3:has(+ :empty) { display:none }
+.kitReview #kitEntries > div { gap:12px; padding:0 }
+.kitReview #kitEntries label { gap:12px }
+.kitReview #kitEntries input[type=text] { height:36px; padding:0 12px }
+.kitReview #kitEntries small { flex:none; width:36px; text-align:right }
+.kitReview #foundColors { gap:8px }
+.kitReview #foundColors label { padding:5px 10px 5px 8px }
+.cropTools { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.cropTools label { grid-column:1 / -1; display:flex; align-items:center; gap:8px }
+.kitReview .cropTools select { height:36px }
+.kitFoot { position:sticky; bottom:-24px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:14px; margin:6px -24px -24px; padding:14px 24px; border-top:1px solid var(--line); background:var(--panel) }
+.kitFoot #toKit { position:static }
+.kitFoot button { height:38px; padding-inline:18px }
+.onBoard > :is(.kitField,h3,#foundColors,.kitFonts), .onBoard summary { display:none }
+.onBoard #kitEntries { max-height:20vh; margin-top:6px }
+.onBoard #cropArea canvas { max-height:48vh }
+@media (max-width:560px) { .kitFonts { grid-template-columns:1fr } }
+
+/* Choosing from the brand kits: pictures first, one group per kit. */
+.kitChoice { display:grid; gap:16px; max-height:56vh; overflow:auto }
+.kitChoice h3 { margin:0 0 8px; font-size:13px; font-weight:600 }
+.kitGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px }
+#sourceKit .kitGrid button { display:grid; gap:6px; height:auto; padding:6px; border:1px solid var(--line); border-radius:var(--radius); font-size:12px }
+#sourceKit .kitGrid button:hover { border-color:var(--accent); background:var(--soft) }
+.kitGrid :is(img,i) { display:grid; place-items:center; width:100%; height:96px; box-sizing:border-box; padding:8px; object-fit:contain; border-radius:6px; background:repeating-conic-gradient(#e4e6e9 0 25%,#f4f5f6 0 50%) 0 0/14px 14px }
+.kitGrid i { background:var(--soft) }
+/* A white logo stands on a dark tile, like on the board of the kit. */
+:is(.kitGrid,.kitReview #kitEntries) img.dark { background:#1d2023 }
+.kitGrid span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.kitEmpty { display:grid; justify-items:center; gap:6px; padding:28px 20px; text-align:center }
+.kitEmpty > svg { color:var(--muted) }
+.kitEmpty strong { margin-top:6px; font-size:15px }
+.kitEmpty p { margin:0 0 10px }
+
+/* Choosing a kit for a case: a file or a kit made by hand, the website under them. */
+.kitWays { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+#sourceKit .kitWays > * { display:grid; align-content:center; justify-items:center; gap:6px; min-width:0; min-height:168px; padding:20px; border-radius:16px; text-align:center; white-space:normal; font-size:14px }
+#sourceKit .kitWays small { color:var(--muted); font-size:12px; font-weight:400; line-height:1.4 }
+#sourceKit .kitWays strong { max-width:100%; overflow-wrap:anywhere; font-size:14px; font-weight:600 }
+#sourceKit .kitWays svg { margin-bottom:4px; color:var(--accent-ink) }
+.kitWays .kitByHand { border:1px solid var(--line); background:var(--soft); color:inherit; cursor:pointer }
+.kitWays .kitByHand:hover { border-color:var(--accent); background:var(--selected) }
+.draftMark { display:grid; place-items:center; box-sizing:border-box; width:120px; height:44px; margin-bottom:4px; border-radius:8px }
+.draftMark:is(.dark,.paper) { padding:6px; background:#1d2023 }
+.draftMark.paper { background:#fff }
+[data-theme=dark] .draftMark.ink { padding:6px }
+.draftMark img { max-width:100%; max-height:100%; min-height:0; object-fit:contain }
+#sourceKit #siteKit .row { display:flex; flex-wrap:nowrap; gap:8px }
+#sourceKit #siteKit input { flex:1; height:38px; border-radius:var(--radius) }
+#sourceKit #siteKit button { flex:none; width:auto; height:38px }
+#sourceKit [role=status]:empty { display:none }
+
+/* Making a kit by hand: the board of a kit in a wide window. */
+#action:has(#sourceKit.kitCreate) { width:min(980px,94vw); padding:20px 24px 24px }
+.kitCreate#sourceKit { gap:16px }
+.kitCreate #kitStatus:not(:empty) { margin:0 }
+/* Alone in a row the upload place is lower, so two rows of graphics fit the window without a scroll. */
+.kitCreate .kitBoard { grid-auto-rows:minmax(104px,auto) }
+.kitCreate .kitBoard > * { min-height:144px }
+.kitCreate .kitBoard > .kitDrop:last-child:nth-child(4n + 1) { min-height:104px; padding:12px }
+.kitCreate .kitBoard > :is(.kitSlot,.kitItem) { height:163px }
+.kitCreate .kitFoot button { margin-left:auto }
+.kitCreate .kitLogo img { max-height:150px }
+.kitCreateHead { display:flex; align-items:center; gap:8px }
+.kitCreate#sourceKit input { box-shadow:none }
+#sourceKit .kitCreateHead #kitName { flex:1; height:40px; padding:0 8px; border-color:transparent; border-radius:var(--radius); background:none; font-size:20px; font-weight:600; text-overflow:ellipsis }
+#sourceKit .kitType input, #sourceKit .kitItem > input { padding:0 6px; border-color:transparent; background:none }
+#sourceKit.kitCreate :is(.kitCreateHead,.kitType,.kitItem) input:hover { border-color:var(--line) }
+#sourceKit.kitCreate :is(.kitCreateHead,.kitType,.kitItem) input:focus { border-color:var(--accent) }
+#sourceKit .kitTools button, #sourceKit .kitPalette > div button { min-height:0 }
+@media (max-width:560px) {
+  .kitWays { grid-template-columns:1fr }
+  #sourceKit .kitWays > * { min-height:120px }
+  .kitCreate .kitBoard > .kitType:nth-child(n) { grid-column:1 / -1 }
+}

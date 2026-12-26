@@ -1,0 +1,1215 @@
+// Old projects use numeric built-in indexes. Saved packs have stable ids across cases.
+const userStyles = []
+const styleOf = id => typeof id === 'string' ? userStyles.find(pack => pack.id === id) : photoStyles[id]
+const selectedStyle = () => styleOf(brief ? brief.photoStyle : cur.photoStyle ?? project.photoStyle)
+const activeRefs = () => [...(selectedStyle()?.refs || []), ...(project.refs || []).filter(r => !cur.skipRefs?.includes(r.id))]
+const photoLimit = style => style?.key ? 2 : 4
+const hasShootInput = () => !!selectedStyle() || !!activeRefs().length || !!cur.idea.trim()
+const refImage = r => '<img alt="" src="data:image/jpeg;base64,'+r.jpeg+'">'
+function stylePicker(compact=false) {
+  const style=selectedStyle()
+  const tile = (pack,i) => btn('photoStyle:'+(pack.id || i),
+    '<span>'+(pack.key ? '<img alt="" src="assets/style-'+pack.key+'.jpg">' : refImage(pack.refs[0]))+'</span>'+esc(pack.key ? builtInName(pack.title) : pack.title),
+    'pack'+(style===pack?' on':'')).replace('<button','<button aria-pressed="'+(style===pack)+'"')
+  const create=btn('styleNew',icon('Plus',13)+tr('shoot.createStyle'),'accent')
+  return '<div class="stylePicker">'+(compact?create:title(tr('shoot.photoStyle'),create))+
+    '<div class="stylePacks">'+userStyles.map(tile).join('')+photoStyles.map(tile).join('')+'</div>'+
+    (style ? spread('<strong class="clip">'+esc(style.key ? builtInName(style.title) : style.title)+'</strong>',btn('photoStyle:-1',tr('shoot.remove'),'muted'))+
+      (style.key ? '' :
+        '<details class="packExamples">'+disclosure('Image',tr('shoot.references'),style.refs.length)+'<div>'+style.refs.map(refImage).join('')+'</div>'+
+        btn('styleDelete',tr('shoot.deleteStyleFromLibrary'),'muted')+'</details>') : '') +
+    (!brief && cur.photoStyle!=null && styleOf(project.photoStyle) && cur.photoStyle!==project.photoStyle ?
+      btn('photoStyle:-2',tr('shoot.restoreCaseStyle'),'muted'):'')+'</div>'
+}
+function createStyleForm(d) {
+  return '<div class="refBox newStyle">'+title(tr('shoot.newStyle'),ico('styleCancel','X',tr('shoot.cancelNewStyle')))+
+    '<input id="styleName" aria-label="'+tr('shoot.styleName')+'" placeholder="'+tr('shoot.forExampleWarmFilm')+'" maxlength="48" value="'+esc(d.title)+'">'+
+    '<div class="refStrip">'+d.refs.map((ref,i)=>'<div>'+refImage(ref)+ico('styleDrop:'+i,'X',tr('shoot.remove2',{name:ref.name}))+'</div>').join('')+
+    (d.refs.length<4 ? btn('refAdd',icon('Plus',16)+(d.refs.length?'':tr('shoot.choosePhotos')),'refAdd'):'')+'</div>'+
+    '<small>'+tr('shoot.upTo4PhotosThe')+'</small>'+
+    btn('styleSave',tr('shoot.saveAndSelect'),'primary','',!d.refs.length || !d.title.trim())+'</div>'
+}
+function referenceStrip(owner) {
+  const d = (brief || cur).styleDraft
+  if (d) return createStyleForm(d)
+  const refs = owner.refs || []
+  const style = selectedStyle()
+  const limit = photoLimit(style) - (style?.refs?.length || 0)
+  const draft = owner === brief
+  const tile = (ref, i) => {
+    const chosen = draft || !cur.skipRefs?.includes(ref.id)
+    const image = '<img alt="" src="data:image/jpeg;base64,' + ref.jpeg + '">'
+    const pick = draft ? image : btn('refPick:' + i, image + '<b>' + icon('Check', 12) + '</b>',
+      chosen ? 'chosen' : '', (chosen ? tr('shoot.excludeFromFrame')+' · ' : tr('shoot.useInFrame')+' · ') + ref.name)
+      .replace('<button', '<button aria-pressed="' + chosen + '"')
+    return '<div>' + pick + ico('refDelete:' + i, 'X', tr('shoot.removeFromCase')+' · ' + ref.name) + '</div>'
+  }
+  const count=(draft ? refs.length : refs.filter(r=>!cur.skipRefs?.includes(r.id)).length) + ' / '+limit
+  const photos='<div class="refStrip">' + refs.map(tile).join('') +
+    (refs.length < 4 ? btn('refAdd', icon('Plus', 18) + (refs.length ? '' : tr('shoot.addPhoto')), 'refAdd') : '') +
+    '</div><small>' + (draft ? tr('shoot.thesePhotosWillBeAvailable') :
+      refs.length ? tr('shoot.selectPhotosForThisFrame') : tr('shoot.dropAPhotoOrPaste')) + '</small>'
+  if (draft) return '<div class="refBox">'+stylePicker()+title(tr('shoot.yourPhotos'),'<small>'+count+'</small>')+photos+'</div>'
+  const styleName=style ? (style.key?builtInName(style.title):style.title) : tr('inspector.noStyle')
+  return '<div class="refBox">'+groupHeader('shootStyles',tr('shoot.photoStyle'),'Sparkles',styleName)+
+    section(stylePicker(true))+'</details>'+groupHeader('shootPhotos',tr('shoot.yourPhotos'),'Image',count)+
+    section(photos)+'</details></div>'
+}
+function refreshRefs(owner) {
+  if (owner === brief) return refreshCase()
+  if (owner === project && !brief && page === 'editor' && panel === 'shoot') inspector()
+}
+async function addRefs(files) {
+  const scope = brief || cur, style = scope.styleDraft
+  const owner = style || brief || project
+  const photos = [...files]
+  if (!photos.length) return
+  if (photos.length + (owner.refs?.length || 0) > 4) return toast(tr('shoot.aCaseCanHaveUp'))
+  if (photos.some(f => !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 25e6))
+    return toast(tr('shoot.chooseAPngJpgOr'))
+  try {
+    const refs = []
+    for (const file of photos) {
+      const { name, frames } = await snapshots(file)
+      refs.push({ id: crypto.randomUUID(), name, jpeg: frames[0] })
+    }
+    if (scope !== (brief || cur) || owner !== (scope.styleDraft || brief || project)) return toast(tr('shoot.theCaseHasChangedAdd'))
+    if (refs.length + (owner.refs?.length || 0) > 4) return toast(tr('shoot.theCaseAlreadyHasReferences'))
+    ;(owner.refs ??= []).push(...refs)
+    markDirty()
+    refreshRefs(brief || project)
+  } catch {
+    toast(tr('shoot.couldNotReadThePhoto'))
+  }
+}
+$('#referenceFiles').onchange = e => {
+  addRefs(e.target.files)
+  e.target.value = ''
+}
+for (const event of ['dragover', 'dragleave', 'drop']) document.addEventListener(event, e => {
+  const zone = e.target.closest('.refBox')
+  if (!zone || !e.dataTransfer.types.includes('Files')) return
+  zone.classList.toggle('dragging', event === 'dragover')
+  if (event === 'drop' && [...e.dataTransfer.files].some(f => !/^image\/(png|jpeg|webp)$/.test(f.type))) return
+  e.preventDefault()
+  if (event === 'drop') addRefs(e.dataTransfer.files)
+})
+document.addEventListener('paste', e => {
+  if (dlg.open || e.defaultPrevented || !e.clipboardData.files.length || e.target.closest?.('#chat,input,textarea,[contenteditable]')) return
+  if (!(page === 'editor' ? e.target.closest?.('.refBox') : $('.refBox'))) return
+  if ([...e.clipboardData.files].some(f => !/^image\/(png|jpeg|webp)$/.test(f.type))) return
+  e.preventDefault()
+  addRefs(e.clipboardData.files)
+})
+
+function shootKey({ name, treatment, takeOff, overlay, oldLeaves, style, prompt, original, ...scene }) {
+  return JSON.stringify(scene, (k,v) => k === "backLabelDraft" || k === "backLabelOpen" || k === "styleDraft" ? undefined : v)
+}
+function sameComposition(a, b) {
+  return !!a && !!b && a.oldLeaves === b.oldLeaves && shootKey(a) === shootKey(b) && JSON.stringify(a.overlay) === JSON.stringify(b.overlay)
+}
+function activeTreatment(s) {
+  return s.treatment && !s.treatment.off && uploads.has(s.treatment.id) && s.treatment.key === shootKey(s) ? s.treatment : null
+}
+// The canvas shows either the 3D scene or a generation. The choice is part of the scene, so the
+// case grid, export, undo and saving all follow it. While 3D is on, the scene keeps a link to
+// its generation: an entire frame in treatment, a background in takeOff.
+const isPicture = v => !!v.shoot && (!!v.s.treatment || v.s.mode === 'generate')
+const showsGeneration = s => s.treatment ? !!activeTreatment(s) : s.mode === 'generate'
+function showScene(s) {
+  const shown = activeTreatment(s)
+  if (s.treatment) s.treatment.off = true
+  if (!shown && s.mode === 'generate') {
+    s.takeOff = {bg:s.bg ?? s.opaqueBg, prompt:s.prompt}
+    Object.assign(s, s.original || {mode:'studio', bg:6, blur:0})
+  }
+}
+function showPicture(s, v) {
+  if (v.s.treatment) {
+    s.treatment = {...v.s.treatment, ...(s.treatment?.id === v.s.treatment.id && s.treatment), key:shootKey(s)}
+    delete s.treatment.off
+  } else {
+    if (s.mode !== 'generate') s.original = {mode:s.mode, bg:s.bg, blur:s.blur}
+    Object.assign(s, {mode:'generate', bg:v.s.bg, prompt:v.s.prompt, blur:0})
+    delete s.treatment
+  }
+  delete s.takeOff
+}
+// Index of the generation the open frame is showing or has under its 3D view.
+function linkedTake() {
+  const s = cur.s, id = s.treatment?.id, bg = s.mode === 'generate' ? s.bg ?? s.opaqueBg : s.takeOff?.bg
+  const own = v => !!v?.shoot && (id ? v.s.treatment?.id === id : bg != null && !v.s.treatment && v.s.mode === 'generate' && v.s.bg === bg)
+  if (own(cur.history[cur.picked])) return cur.picked
+  const linked = cur.history.findLastIndex(own)
+  return linked < 0 && cur.history[cur.picked]?.shoot ? cur.picked : linked
+}
+function viewSwitch() {
+  if (!cur.history.some(isPicture)) return ''
+  const picture = showsGeneration(cur.s)
+  const side = (id, name, on) => btn('takeView:' + id, name, on ? 'on' : '').replace('<button', '<button aria-pressed="' + on + '"')
+  return '<div class="seg takeView" role="group" aria-label="' + tr('shoot.canvasView') + '">' +
+    side('scene', tr('shoot.view3d'), !picture) + side('picture', tr('shoot.generation'), picture) + '</div>'
+}
+function switchView(picture) {
+  const s = cur.s
+  if (showsGeneration(s) === picture) return
+  if (picture) {
+    const linked = cur.history[linkedTake()]
+    showPicture(s, linked && isPicture(linked) ? linked :
+      cur.history.findLast(v => isPicture(v) && !v.shoot.review) || cur.history.findLast(isPicture))
+  } else showScene(s)
+  mcpSceneMutationStamp++
+  thumbnails.delete(s)
+  markDirty()
+  redraw()
+}
+// What the Generate panel held. It is saved with every generation and comes back with it.
+function shootSettings() {
+  return {idea:cur.idea, photoStyle:cur.photoStyle ?? null, skipRefs:[...(cur.skipRefs || [])],
+    mode:cur.shootMode === 'background' ? 'background' : 'frame', count:cur.takeCount || 1, writer:writerId}
+}
+function useShootSettings(v) {
+  ideaRevision++
+  cur.idea = v.idea
+  if (v.photoStyle === null) delete cur.photoStyle
+  else cur.photoStyle = v.photoStyle
+  cur.skipRefs = [...v.skipRefs]
+  cur.shootMode = v.mode
+  cur.takeCount = v.count
+  writerId = v.writer
+}
+// A deleted style, photo or model is skipped and the rest comes back.
+// Older generations kept only the request, the name of the style and the photos.
+function takeSettings({s, idea = '', shoot}) {
+  const now = shootSettings(), saved = shoot.settings
+  const old = [...userStyles, ...photoStyles].find(style => style.title === shoot.style)
+  const style = saved ? saved.photoStyle : old?.id ?? photoStyles.indexOf(old)
+  if (!saved && idea === plainShootIdea) idea = ''
+  if (!saved && old?.description && idea.endsWith(old.description)) idea = idea.slice(0, -old.description.length).trim()
+  const known = shoot.refIds && (shoot.refIds.length || !shoot.refs?.length)
+  return {
+    idea:saved ? saved.idea : idea,
+    photoStyle:styleOf(style) ? style : -1,
+    skipRefs:known ? (project.refs || []).filter(r => !shoot.refIds.includes(r.id)).map(r => r.id) : now.skipRefs,
+    mode:saved?.mode || (s.treatment ? 'frame' : s.mode === 'generate' ? 'background' : now.mode),
+    count:saved?.count || now.count,
+    writer:connections.some(c => c.provider === 'codex' && c.model === saved?.writer) ? saved.writer : now.writer,
+  }
+}
+const shootNotices = new WeakMap()
+function acknowledgeShoot() {
+  if (shootNotices.get(cur)?.count && !shootNotices.get(cur)?.review) shootNotices.delete(cur)
+}
+function shootBadge(f) {
+  return f.rendering ? tr('shoot.generating') : shootStatus(f)
+}
+function shootStatus(f) {
+  if (f.rendering) return f.rendering
+  const notice = shootNotices.get(f)
+  if (notice?.review) return tr('shoot.checkFrame')
+  if (notice?.busy) return notice.name ? tr('shoot.providerIsBusy',{name:notice.name}) : tr('shoot.chatgptIsBusy')
+  if (notice?.error) return tr('shoot.errorTryAgain')
+  if (notice) return tr('shoot.openVariants')+' · ' + notice.count
+  return ''
+}
+const plainShootIdea = 'Product photography in the style of the chosen photos.'
+const workingThumbs = new WeakMap()
+let takeStripOpen = false
+function animateTakeStrip() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  $('#takeStrip')?.animate([
+    { clipPath:'inset(calc(100% - 12px) 0 0 calc(100% - var(--take)) round 12px 12px 0 0)', transform:'translateY(12px)' },
+    { clipPath:'inset(0 round 12px 12px 0 12px)', transform:'translateY(0)' },
+  ], { duration:280, easing:'cubic-bezier(.22,.8,.26,1)' })
+}
+// Tiles are drawn once, one per animation frame, and only when they scroll into view.
+const takeThumbs = new WeakMap(), takeQueue = new Set()
+let takeFrame = 0
+function takeThumb(v) {
+  const treatment = v.s.treatment, img = treatment?.mix === 100 && !v.s.overlay && uploads.get(treatment.id)
+  if (!img) return thumb(v.s)
+  const c = surface(400, Math.max(1, Math.round(400 * img.height / img.width)))
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(img, 0, 0, c.canvas.width, c.canvas.height)
+  return c.canvas.toDataURL('image/jpeg', .9)
+}
+function takeImage(v, i) {
+  return '<img alt="" ' + (takeThumbs.has(v.s) ? 'src="' + takeThumbs.get(v.s) + '"' : 'data-take="' + i + '"') + '>'
+}
+function drawNextTake() {
+  if (!takeFrame && takeQueue.size) takeFrame = requestAnimationFrame(() => {
+    takeFrame = 0
+    const [img] = takeQueue
+    if (!img || drag || gesture || angleDrag) return drawNextTake()
+    takeQueue.delete(img)
+    takeObserver.unobserve(img)
+    const v = img.isConnected && cur.history[img.dataset.take]
+    if (v) {
+      if (!takeThumbs.has(v.s)) takeThumbs.set(v.s, takeThumb(v))
+      img.src = takeThumbs.get(v.s)
+      // A tile with a 3D scene in it borrows the camera of the canvas.
+      if (thumbnails.has(v.s) && page === 'editor') draw()
+    }
+    drawNextTake()
+  })
+}
+const takeObserver = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) takeQueue[isIntersecting ? 'add' : 'delete'](target)
+  drawNextTake()
+})
+function loadTakes(root) {
+  for (const img of root.querySelectorAll('img[data-take]')) takeObserver.observe(img)
+}
+// A single outline follows the actual drawer height, including scroll/zoom.
+customElements.define('mogup-take-surface', class extends HTMLElement {
+  connectedCallback() {
+    this.observer = new ResizeObserver(() => this.outline())
+    this.observer.observe(this)
+  }
+  disconnectedCallback() { this.observer.disconnect() }
+  outline() {
+    const toggle = this.querySelector('.shootOpen'), path = this.querySelector('#takeSilhouette')
+    if (!toggle || !path) return
+    const w = this.clientWidth, h = this.clientHeight, t = toggle.offsetHeight
+    if (!w || !h) return
+    const p = 1.5, r = 11, j = Math.min(8, Math.max(0,w-t-r))
+    const foot = w-t+p, edge = h-t
+    const step = this.hasAttribute('data-open') && foot>p+2*r && edge>p+2*r
+      ? `H${foot+r}Q${foot},${h-p} ${foot},${h-r-p}V${edge+j}Q${foot},${edge} ${foot-j},${edge}H${r+p}Q${p},${edge} ${p},${edge-r}`
+      : `H${r+p}Q${p},${h-p} ${p},${h-p-r}`
+    path.setAttribute('d', `M${p+r},${p}H${w-p-r}Q${w-p},${p} ${w-p},${p+r}V${h-p-r}Q${w-p},${h-p} ${w-p-r},${h-p}${step}V${p+r}Q${p},${p} ${p+r},${p}Z`)
+  }
+})
+function generationSurface(toggle, drawer='', tall=false) {
+  const busy = !!cur.rendering || !!window.mogupGeneration?.runningFor?.(cur)
+  return '<mogup-take-surface'+(busy?' data-running':'')+(drawer?' data-open':'')+(tall?' data-tall':'')+'>'+
+    '<svg class="takeContour" aria-hidden="true" focusable="false"><defs><path id="takeSilhouette"/></defs><use class="takeShape" href="#takeSilhouette"/></svg>'+
+    '<span class="takeGlow" aria-hidden="true"><i class="takeHalo"></i><span class="takeRim"><i></i></span></span>'+toggle+drawer+'</mogup-take-surface>'
+}
+window.addEventListener('mogup-generation-activity', () => {
+  const surface = document.querySelector('mogup-take-surface')
+  if (surface) surface.toggleAttribute('data-running', !!cur.rendering || !!window.mogupGeneration?.runningFor?.(cur))
+})
+// The Sparkles icon as three separate stars, so that each one can move while a picture is generated.
+const generationSparks = () => '<svg class="sparks" viewBox="0 0 20 20" aria-hidden="true">' + sparkStars + '</svg>'
+function takeStrip() {
+  const chosen = linkedTake()
+  const takes = cur.history.map((v, i) => ({v, i})).filter(({v}) => v.shoot).reverse()
+  const status = shootStatus(cur)
+  const hint = noImagesReason() || status || (takes.length ? tr('shoot.generations')+' · ' + takes.length : tr('shoot.generations'))
+  const toggle = btn('shootOpen', generationSparks(), 'shootOpen' + (noImagesReason() ? ' noImages' : ''))
+    .replace('<button', '<button aria-label="' + tr('shoot.generations') + '" title="' + esc(hint) + '" aria-expanded="' + takeStripOpen + '"')
+  if (!takeStripOpen) return '<div class="takeStripDock">' + generationSurface(toggle) + '</div>'
+  const tiles = takes.map(({v, i}) => btn('galleryTake:' + i,
+    takeImage(v, i) + '<span>' + esc(v.label) + '</span>' + (v.shoot.review ? '<small>' + tr('shoot.mayDiffer') + '</small>' : ''),
+    i === chosen ? 'on' : '', v.idea).replace('<button', '<button aria-pressed="' + (i === chosen) + '"')).join('')
+  return '<div class="takeStripDock">' + generationSurface(toggle,
+    '<section id="takeStrip" class="' + (takes.length ? '' : 'empty') + '" aria-label="'+tr('shoot.frameVariants')+'">' +
+    (cur.rendering ? '<div class="takeWorking" role="timer"><div class="takeWorkingImage">' +
+      (workingThumbs.has(cur) ? '<img alt="" src="' + workingThumbs.get(cur) + '">' : '') +
+      '</div><span class="takeWorkingStatus">' + esc(cur.rendering) + '</span></div>' : '') +
+    (takes.length ? spread('<strong>'+tr('shoot.variants')+'</strong>',
+      btn('openPortfolio', icon('Gallery', 14) + tr('export.portfolio'), 'accent')) +
+      '<div class="takeStripList">' + tiles + '</div>' : '') +
+    (cur.rendering ? '' : btn('shootOpen:new', icon('Sparkles', 14) + tr('shoot.generate'), 'outline')) +
+    (takes.length ? spread(btn('takeOriginal:gallery', icon('Undo2', 14) + tr('shoot.source'), '',
+      tr('shoot.restoreTheOriginalSceneAnd')),
+      btn('compareTakes:gallery', tr('shoot.compare'), 'accent')) : '') +
+    '</section>', !!takes.length) + '</div>'
+}
+let writerId = 'gpt-6.2-sol'
+try { writerId = localStorage.getItem('mogup-writer') || writerId } catch {}
+function writerSelect() {
+  if (!usingCodex()) return '<small>'+esc(connections[modelIndex].name+' · '+connections[modelIndex].imageModel)+'</small>'
+  const writers=connections.filter(c=>c.provider==='codex')
+  const hasWriter=writers.some(c=>c.model===writerId)
+  return '<label class="writer">'+tr('shoot.prompt')+'<select id="promptWriter">'+
+    (hasWriter ? '' : '<option disabled selected>'+tr('shoot.isUnavailable',{writerId:esc(modelLabel(writerId))})+'</option>')+
+    writers.map(c=>'<option value="'+esc(c.model)+'"'+(writerId===c.model?' selected':'')+'>'+esc(modelLabel(c.model))+'</option>').join('')+
+    '</select></label><button class="roleLink" data-do="settings">GPT Image · '+esc(modelLabel(roleModel('sender')))+' '+icon('Settings',14)+'</button>'
+}
+let ideaRevision = 0
+function resetIdea() {
+  if (cur.rendering) return
+  ideaRevision++
+  const previous = cur.history.findLast(v => v.shoot)
+  const text = cur.idea.trim()
+  const suffix = photoStyles.find(style => style.title === previous?.shoot.style)?.description
+  if (previous && (previous.idea === text || (suffix && previous.idea === text + ' ' + suffix))) cur.idea = ''
+  // Only deselect references used for the previous take. Keep all files and new choices.
+  if (previous?.shoot.style && previous.shoot.style === selectedStyle()?.title) cur.photoStyle = -1
+  if (previous?.shoot.refIds?.length) {
+    const skip = new Set(cur.skipRefs)
+    for (const ref of project.refs || []) if (previous.shoot.refIds.includes(ref.id)) skip.add(ref.id)
+    cur.skipRefs = [...skip]
+  }
+  shootNotices.delete(cur)
+  markDirty()
+  inspector()
+  $('#idea').focus()
+  toast(tr('shoot.theSettingsOfThePrevious'))
+}
+
+function shootPanel() {
+  const s = cur.s, bg = cur.shootMode === 'background', treatment = activeTreatment(s)
+  const style = selectedStyle(), refs = activeRefs().length
+  const ready = modelCanGenerate()
+  const count = cur.takeCount || 1
+  const chosen = linkedTake()
+  const choices = cur.history.map((v,i) => {
+    if (!v.shoot) return ''
+    const plate = !v.s.treatment && v.s.mode === 'generate'
+    return btn('useTake:' + i, (plate ? '<img alt="" src="' + paperThumb(v.s.bg) + '">' : takeImage(v, i)) +
+      '<span>' + esc(v.label) + '</span>', 'product' + (chosen === i ? ' on' : ''), v.idea)
+  }).reverse().join('')
+  const mode = (id, name) => btn('shootMode:' + id, name, bg === (id === 'background') ? 'on' : '')
+  const results = (treatment || s.mode === 'generate' ? section(
+    treatment ? '<label class="amount">'+tr('shoot.effectStrength')+'<span><output>' + treatment.mix + '</output>%</span>' +
+      '<input aria-label="'+tr('shoot.effectStrength')+'" type="range" id="mix" min="0" max="100" style="--p:' +
+      treatment.mix + '%" value="' + treatment.mix + '"></label>' : '',
+    btn('backTo3d', icon('Undo2', 14) + (treatment ? tr('shoot.backTo3d') : tr('shoot.restoreOriginalBackground')), 'outline'),
+    btn('takeFolio', icon('Star', 14) + tr('shoot.inPortfolio'), 'outline'),
+  ) : '') + (choices ? section(
+    title(tr('shoot.variants'), btn('compareTakes', tr('shoot.compare'), 'accent')),
+    '<div class="takeGrid">' + choices + '</div>',
+  ) : '')
+  return (shootNotices.get(cur)?.review ? '<p class="shootNotice" role="status">'+esc(shootNotices.get(cur).review)+'</p>' : '') +
+    (shootNotices.get(cur)?.error ? '<p role="alert" class="shootError">' + esc(shootNotices.get(cur).error) + '</p>' : '') +
+    section(
+    '<div class="seg">' + mode('frame', tr('shoot.entireFrame')) + mode('background', tr('shoot.backgroundOnly')) + '</div>',
+    '<div class="shootIdea">' + spread('<label for="idea">'+tr('shoot.frameIdea')+'</label>',
+      btn('suggest', icon('WandSparkles', 14) + (suggestingIdea ? tr('shoot.analyzing') : tr('shoot.suggest')), 'muted', '', suggestingIdea)) +
+      '<textarea id="idea" maxlength="1500" placeholder="' +
+      (style || refs ? tr('shoot.addToTheStyle') : tr('shoot.forExampleMorningLightOn')) + '">' + esc(cur.idea) + '</textarea>' +
+      spread(btn('resetIdea', icon('RotateCcw', 13) + tr('shoot.resetSettings'), 'muted', '', !!cur.rendering),
+        btn('ideaVoice', $('#voice svg')?.outerHTML || tr('shoot.dictation'), 'ico', tr('shoot.dictateFrameIdea'))) + '</div>',
+    title(tr('shoot.variants2'),
+      '<div class="seg takeCount" aria-label="'+tr('shoot.numberOfVariants')+'">' + [1,2,3].map(n =>
+        btn('takeCount:' + n, n, count === n ? 'on' : '', tr('shoot.variants2')+' · ' + n)).join('') + '</div>'),
+    referenceStrip(project),
+    ready ? writerSelect() : '',
+    ready ? '' :
+      btn('shootConnect', icon('Sparkles', 15) + (services.codex==='ready'?tr('shoot.switchToChatgpt'):tr('shoot.connectChatgpt')), 'outline') +
+      (noImagesReason() ? '' : '<small>'+tr('shoot.generationIsAvailableThroughCodex')+'</small>'),
+  ) + results + (!ready && bg ? section(btn('generate', tr('shoot.demoTry3Backgrounds'), 'outline')) : '') +
+  (cur.generated?.length || cur.choices?.length ? section(generatedChoices()) : '') +
+  (cur.rendering ? '<div class="block shootSubmit">' +
+      '<div class="shootProgress" role="timer">' + cur.rendering + '</div>' +
+      '<small role="status">'+tr('shoot.doNotCloseMogupWhile')+'</small></div>' :
+    shooting || shootNotices.get(cur)?.busy ? '<div class="block shootSubmit" role="status">'+(usingCodex() || !ready ? tr('shoot.chatgptIsBusyYourIdea') : tr('shoot.providerIsBusyYourIdea',{name:esc(connections[modelIndex].name)}))+'</div>' :
+    refs > photoLimit(style) ? '<div class="block shootSubmit" role="status">'+tr('shoot.deselectTheExtraPhotosOr')+'</div>' :
+    cur.styleDraft ? '' :
+    noImagesReason() ? '<div class="block shootSubmit"><small>'+esc(noImagesReason())+'</small>' +
+      btn('shootNow', icon('Sparkles', 15) + (bg ? tr('shoot.createBackground') : tr('shoot.processFrame')), 'primary big', '', true) + '</div>' :
+    ready ? '<div class="block shootSubmit"><small>'+(usingCodex() ? tr('shoot.aFewMinutesUsesYour') :
+      connections[modelIndex].paid ? tr('shoot.paidByYourKey',{name:esc(connections[modelIndex].name)}) : tr('shoot.usesYourPlan',{name:esc(connections[modelIndex].name)}))+'</small>' +
+      btn('shootNow', icon('Sparkles', 15) + (shootNotices.get(cur)?.error ? tr('haven.tryAgain') : bg ? tr('shoot.createBackground') : tr('shoot.processFrame')) + (count > 1 ? ' · ' + count : ''),
+        'primary big', '', !hasShootInput()) + '</div>' : '')
+}
+
+// Only blank geometry crosses the image-generation boundary. The exception is
+// printed: the request may move or cover the product, so the model gets the artwork too.
+function frameGuide(scene,bg,printed=false) {
+  const w=Math.max(1,Math.round(1280*scene.w/Math.max(scene.w,scene.h)))
+  const blank=copy(scene)
+  let artwork=false
+  for (const o of printed ? [] : blank.items) {
+    if (o.hidden) continue
+    const keys=layerKeys(o)
+    if (keys.length || o.pages || o.backLabel?.text) artwork=true
+    for (const k of keys) {
+      delete o[k]
+      if (k.startsWith('print')) delete o.layers[k]
+    }
+    delete o.pages
+    delete o.backLabel
+  }
+  function shot(s,transparent) {
+    const canvas=document.createElement('canvas')
+    paint(s,canvas,w,transparent,true)
+    return canvas
+  }
+  const canvas=shot(blank,bg)
+  const h=canvas.height,c=canvas.getContext('2d')
+  if (bg) {
+    c.globalCompositeOperation='source-in'
+    c.fillStyle='#858585'
+    c.fillRect(0,0,w,h)
+  }
+  c.globalCompositeOperation='destination-over'
+  c.fillStyle='#f4f4f4'
+  c.fillRect(0,0,w,h)
+  const jpeg=canvas.toDataURL('image/jpeg',.94).split(',')[1]
+  const silhouette=!bg && !printed && shot(blank,true)
+  requireGraphics()
+  if (bg) return {jpeg}
+  if (printed) return {jpeg,reference:canvas}
+  return {jpeg,silhouette,reference:canvas,artwork:artwork ? copy(scene) : null}
+}
+
+// Render once per output size from the request snapshot, only after framing passes.
+function projectedInk(scene,w) {
+  const ink=document.createElement('canvas')
+  // Small photos already get a downsampling pass in restoreArtwork. On
+  // large ones, sample all three passes on the same subpixel grid instead.
+  const supersample=Math.max(scene.w,scene.h)>2048
+  paint(scene,ink,w,true,true,false,supersample)
+  const h=ink.height,ctx=ink.getContext('2d'),pixels=ctx.getImageData(0,0,w,h)
+  function proof(color) {
+    const items=scene.items.map(o=>({...o,proofInk:color}))
+    paint({...scene,items},ink,w,true,true,false,supersample)
+    return ctx.getImageData(0,0,w,h).data
+  }
+  const dark=proof('#000'),light=proof('#fff')
+  requireGraphics()
+  for (let i=0;i<dark.length;i+=4) {
+    const diff=Math.max(light[i]-dark[i],light[i+1]-dark[i+1],light[i+2]-dark[i+2])
+    pixels.data[i+3]=Math.min(pixels.data[i+3],Math.max(0,diff-6)*2.5)
+  }
+  ctx.putImageData(pixels,0,0)
+  return ink
+}
+
+// Compare the outline, not RGB similarity: a change of lighting is intentional.
+// Missing edges or an incompatible crop require review rather than auto-apply.
+function matchesFraming(image,{silhouette,reference}) {
+  const ratio=silhouette.width/silhouette.height
+  if (Math.abs(image.width/image.height/ratio-1)>.025) return false
+  const w=Math.max(1,Math.round(320*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
+  function scaled(src) {
+    const c=surface(w,h)
+    c.drawImage(src,0,0,w,h)
+    return c.getImageData(0,0,w,h).data
+  }
+  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference)
+  // Count distinctive edges only. A textured backdrop produces similar
+  // strength at the expected outline and at displaced control samples.
+  function contrast(i,d,px=rgb) {
+    let peak=0
+    for(let k=-2;k<=1;k++) {
+      const a=i+k*d,b=a+2*d
+      for(let j=0;j<3;j++) peak=Math.max(peak,Math.abs(px[a+j]-px[b+j]))
+    }
+    return peak
+  }
+  // On a blank surface, compact new high-contrast contours can be invented
+  // lettering. Smooth relighting and original seams should not count.
+  let marksX=0,marksY=0
+  let edges=0,hits=0,inside=0,aligned=0
+  const sides=[0,0,0,0],found=[0,0,0,0]
+  for(let y=11;y<h-11;y++) for(let x=11;x<w-11;x++) {
+    const i=4*(y*w+x)
+    // A single straight specular stripe has edges along just one axis.
+    if (mask[i+3]>12 && mask[i-16+3]>12 && mask[i+16+3]>12 &&
+        mask[i-16*w+3]>12 && mask[i+16*w+3]>12 &&
+        contrast(i,4,source)<14 && contrast(i,4*w,source)<14) {
+      if (contrast(i,4)>66) marksX++
+      if (contrast(i,4*w)>66) marksY++
+      if (Math.min(marksX,marksY)>=20) return false
+    }
+    for(const d of [4,4*w]) {
+      if ((mask[i+3]>12)===(mask[i+d+3]>12)) {
+        // Test seams between opaque faces as well as the outline. Highlights
+        // on transparent walls are expected to move with the new light.
+        if (mask[i+3]<245 || mask[i+d+3]<245 || mask[i-5*d+3]<245 || mask[i+5*d+3]<245) continue
+        const strength=contrast(i,d,source)
+        if (strength<28 || strength<2*Math.max(contrast(i-6*d,d,source),contrast(i+6*d,d,source))) continue
+        inside++
+        if (contrast(i,d)>=Math.max(10,(contrast(i-6*d,d)+contrast(i+6*d,d))*.65)) aligned++
+        continue
+      }
+      // Exclude edges the source itself cannot distinguish from the backdrop.
+      if (contrast(i,d,source)<Math.max(8,.56*(contrast(i-7*d,d,source)+contrast(i+7*d,d,source))+2)) continue
+      const side=(d===4?0:2)+(mask[i+3]>12?1:0)
+      edges++
+      sides[side]++
+      const controls=(contrast(i-7*d,d)+contrast(i+7*d,d))/2
+      if (contrast(i,d)>=Math.max(10,controls*1.2+3)) {
+        hits++
+        found[side]++
+      }
+    }
+  }
+  return (inside<60 || aligned/inside>=.48) && edges>=30 && hits/edges>=.75 && sides.every((n,j)=>n<20 || found[j]/n>=.3)
+}
+
+// The image has the original artwork, undamaged and in its place. Every small window of
+// the print is correlated with the image on its own, so new light and a new backdrop
+// do not matter, while a lost, bent, moved or covered part of the artwork does.
+function matchesArtwork(image,{reference,printed}) {
+  const w=printed.width,h=printed.height,size=32,step=16,slack=3,area=size*size
+  function pixels(src) {
+    const c=surface(w,h)
+    c.imageSmoothingQuality='high'
+    c.drawImage(src,0,0,w,h)
+    return c.getImageData(0,0,w,h).data
+  }
+  const print=pixels(printed),blank=pixels(reference),photo=pixels(image)
+  // What the print adds to the product. Where it covers everything, the print itself.
+  const ink=(i,solid)=>solid ? print[i] : print[i]-blank[i]
+  function correlation(x,y,k,solid,dx,dy) {
+    let a=0,b=0,aa=0,bb=0,ab=0
+    for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
+      const d=ink(4*((y+v)*w+x+u)+k,solid),e=photo[4*((y+v+dy)*w+x+u+dx)+k]
+      a+=d;b+=e;aa+=d*d;bb+=e*e;ab+=d*e
+    }
+    return (ab-a*b/area)/Math.sqrt((aa-a*a/area)*(bb-b*b/area)+1)
+  }
+  const shifts=[]
+  for(let dy=-slack;dy<=slack;dy++) for(let dx=-slack;dx<=slack;dx++) shifts.push([dx,dy])
+  shifts.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))
+  let checked=0
+  for(let y=slack;y+size+slack<=h;y+=step) for(let x=slack;x+size+slack<=w;x+=step) {
+    let covered=0
+    for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
+      const i=4*((y+v)*w+x+u)
+      if (Math.max(Math.abs(print[i]-blank[i]),Math.abs(print[i+1]-blank[i+1]),Math.abs(print[i+2]-blank[i+2]))>24) covered++
+    }
+    if (covered<area*.06) continue
+    const solid=covered>area*.9
+    let channel=0,spread=0
+    for(let k=0;k<3;k++) {
+      let a=0,aa=0
+      for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
+        const d=ink(4*((y+v)*w+x+u)+k,solid)
+        a+=d;aa+=d*d
+      }
+      const variance=aa/area-(a/area)**2
+      if (variance>spread) {spread=variance;channel=k}
+    }
+    // An even patch of ink has nothing to compare.
+    if (spread<144) continue
+    checked++
+    if (!shifts.some(([dx,dy])=>correlation(x,y,channel,solid,dx,dy)>=.75)) return false
+  }
+  return checked>0
+}
+
+// What a person has to check before the frame is used, or '' when the artwork can go back.
+// The analysis may expect a move that did not happen: then the image shows the product
+// and its print where they were, and it is as good as any other.
+function takeProblem(image,guide,scene,{printed,coversFront}) {
+  if (coversFront) return 'front'
+  if (!(printed && guide.artwork) && matchesFraming(image,guide)) return ''
+  if (!guide.artwork) return 'view'
+  if (!guide.printed) {
+    try { guide.printed=frameGuide(scene,false,true).reference }
+    catch (error) {
+      // The image is already paid for: keep it for a manual check.
+      if (!render.unavailable()) throw error
+      return 'artwork'
+    }
+    finally { if (page==='editor') draw() }
+  }
+  if (matchesFraming(image,{silhouette:guide.silhouette,reference:guide.printed}))
+    return matchesArtwork(image,guide) ? '' : 'artwork'
+  // The frame stays under review. This only tells which part of it differs.
+  return matchesFraming(withoutArtwork(image,guide),guide) ? 'artwork' : 'view'
+}
+// The image with the blank product where the print belongs.
+function withoutArtwork(image,{reference,printed}) {
+  const w=printed.width,h=printed.height,around=6
+  const print=printed.getContext('2d').getImageData(0,0,w,h).data
+  const ctx=reference.getContext('2d'),blank=ctx.getImageData(0,0,w,h).data
+  const c=surface(w,h)
+  c.drawImage(image,0,0,w,h)
+  for(let y=0;y<h;y+=4) for(let x=0;x<w;x+=4) {
+    const i=4*(y*w+x)
+    if (Math.max(Math.abs(print[i]-blank[i]),Math.abs(print[i+1]-blank[i+1]),Math.abs(print[i+2]-blank[i+2]))>24)
+      c.drawImage(reference,x-around,y-around,2*around+4,2*around+4,x-around,y-around,2*around+4,2*around+4)
+  }
+  return c.canvas
+}
+function takeAdvice(check) {
+  return check==='view' ? tr('shoot.checkTheView') : check==='artwork' ? tr('shoot.checkTheArtwork') : tr('shoot.checkTheFront')
+}
+
+async function restoreArtwork(image,guide) {
+  const scene=guide.artwork
+  if (!scene) return image
+  const width=Math.max(1,Math.round(3000*scene.w/Math.max(scene.w,scene.h)))
+  // Supersample the print, but store only the detail needed for the photo and export.
+  const w=Math.max(image.width,scene.w),h=Math.round(w*scene.h/scene.w)
+  if (guide.ink?.width!==width) {
+    try {
+      guide.ink=projectedInk(scene,width)
+    } finally {
+      // Filament also owns the camera and picking models of the currently open frame.
+      if (page==='editor') draw()
+    }
+  }
+  const c=surface(w,h)
+  c.imageSmoothingQuality='high'
+  c.drawImage(image,0,0,w,h)
+  c.drawImage(guide.ink,0,0,w,h)
+  const result=await createImageBitmap(c.canvas)
+  // A stopped card also empties the canvases above. Keep the original image until it is certain.
+  requireGraphics()
+  image.close()
+  return result
+}
+// What to check and the picture to keep. The image is already paid for, and a graphics card
+// that stopped takes the guide with it: a mismatch then proves nothing about the image.
+async function finishTake(image,guide,examine) {
+  let check=''
+  try {
+    check=examine()
+    if (!check) return {check,picture:await restoreArtwork(image,guide)}
+  } catch (error) {
+    if (!render.unavailable(true)) throw error
+    check='artwork'
+  }
+  if (check==='view' && render.unavailable(true)) check='artwork'
+  return {check,picture:image}
+}
+function showTake(i, nextPanel = 'shoot') {
+  const v = cur.history[i]
+  if (!v?.shoot) return
+  const notice = shootNotices.get(cur)
+  if (notice?.count) shootNotices.delete(cur)
+  // Without the scene of that moment only the picture is known. Never invent a camera for it.
+  const complete = !!v.shoot.source || !isPicture(v)
+  const next = complete ? { ...copy(v.s), name: cur.s.name } : copy(cur.s)
+  if (isPicture(v)) showPicture(next, v)
+  const before = shootSettings(), settings = takeSettings(v)
+  const same = JSON.stringify([next, settings]) === JSON.stringify([cur.s, before])
+  if (!same) {
+    record()
+    cur.undo.at(-1).settings = before
+    cur.s = next
+    useShootSettings(settings)
+    obj = part = 0
+    selected = null
+  }
+  cur.picked = i
+  panel = nextPanel
+  redraw()
+  if (!complete) toast(tr('shoot.onlyThePictureIsSaved'))
+}
+
+let shooting=false
+function shootSubject(base) {
+  return 'Camera [azimuth°, elevation°, vertical FOV°, zoom, shiftX, shiftY, roll°] '+JSON.stringify([base.angle,base.elev,base.fov,base.zoom,base.px,base.py,base.cameraRoll || 0].map(v=>+v.toFixed(4)))+'. Camera XYZ translation '+JSON.stringify([base.cameraX||0,base.cameraY||0,base.cameraZ||0])+'. '+models.length+' objects. Bounds in % from top left [left, top, right, bottom]: '+
+    models.map((m,i)=>{
+      const {left,top,right,bottom}=projectedExtents(m)
+      const p=products[m.name]
+      const name=m.name==='laptop' ? 'Laptop, comparable geometry to '+products.laptopAir.ref+' (shape reference only, no logo)'
+        : p?.device==='laptop' ? p.ref+' (geometry only, unbranded)' : kinds[m.name] || m.name
+      const lid=m.name==='laptop' || p?.device==='laptop' ? ' lid opening '+(m.item.lidAngle??90)+'°' : ''
+      const color = m.item.glass ? 'glass' : m.item.color
+      const pose = [m.item.yaw,m.item.pitch,m.item.roll].map(n=>+(n||0).toFixed(2))
+      const bounds = [left,-top,right,-bottom].map(n=>+((1+n)*50).toFixed(2))
+      return '#' + (i+1) + ' ' + name + lid + ' ' + color + ' yaw/pitch/roll° ' + pose.join('/') + ' ' + JSON.stringify(bounds)
+    }).join('; ')
+}
+
+// What the image prompt needs to know about the visible objects of a frame.
+const plainMaterials = {can:'metal', bottle:'plastic', tag:'plastic', box:'paper', book:'paper', cup:'ceramic', poster:'paper'}
+function shootProducts(base) {
+  return base.items.filter(o=>!o.hidden).map(o=>{
+    const p=products[o.kind], screen=!!p?.device || ['web','phone','laptop','tablet'].includes(o.kind)
+    return {
+      name:String(p?.name || kinds[o.kind] || o.kind).slice(0,200),
+      // On a device this field is the colour of the screen, not of the body.
+      color:!screen && /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : undefined,
+      materials:[o.glass ? 'glass' : p?.material || plainMaterials[o.kind], screen && 'screen'].filter(Boolean),
+    }
+  })
+}
+// A generated backdrop is taken off before the shot, that alone does not lift the object.
+const shootFloating = base => !!base.floating || base.bg === null && base.mode !== 'generate'
+
+let suggestingIdea = false
+async function suggestIdea() {
+  if (suggestingIdea) return toast(tr('shoot.waitForTheSuggestion'))
+  if (!usingCodex()) return toast(tr('shoot.connectChatgptToGetA'))
+  const owner = cur, ownerProject = project, visit = frameVisit, initial = owner.idea, revision = ideaRevision
+  const writer = connections.find(c => c.provider === 'codex' && c.model === writerId)
+  if (!writer) return toast(tr('shoot.chooseAnAvailableModelFor'))
+  const base = copy(owner.s), refs = activeRefs(), style = selectedStyle()
+  delete base.treatment
+  delete base.takeOff
+  if (refs.length > photoLimit(style)) return toast(tr('shoot.removeTheExtraPhotosOr'))
+  if (base.mode === 'generate') base.bg = null
+  const state = () => JSON.stringify([owner.s, owner.shootMode, owner.photoStyle, owner.skipRefs, writerId])
+  const snapshot = state(), images = refs.map(r => r.jpeg)
+  suggestingIdea = true
+  inspector()
+  try {
+    await fontsReady([base])
+    // Sol sees the composition and original artwork. The image generator uses its own blank guide.
+    const canvas = document.createElement('canvas')
+    paint(base, canvas, Math.max(1,Math.round(1280*base.w/Math.max(base.w,base.h))), false, true)
+    const ctx = canvas.getContext('2d')
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = '#f4f4f4'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    const jpeg = canvas.toDataURL('image/jpeg', .92).split(',')[1]
+    requireGraphics()
+    draw()
+    const response = await fetch('/shoot/suggest', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+      provider:'codex', mode:owner.shootMode === 'background' ? 'background' : 'frame', format:ratio(base),
+      images:[jpeg, ...images], preset:style?.key, idea:initial,
+      model:writerId, effort:writer.levels && !writer.levels.includes('low') ? writer.levels[0] : 'low',
+    })})
+    if (!response.ok) throw Error((await response.json()).error)
+    const {suggestion} = await response.json()
+    if (owner !== cur || ownerProject !== project || visit !== frameVisit) return
+    const now = activeRefs()
+    if (revision !== ideaRevision || owner.idea !== initial || snapshot !== state() || style !== selectedStyle() ||
+        images.length !== now.length || images.some((jpeg,i)=>jpeg !== now[i].jpeg))
+      return toast(tr('shoot.theFrameOrTheIdea'))
+    owner.idea = suggestion
+    markDirty()
+    if (panel === 'shoot' && $('#idea')) {
+      $('#idea').value = suggestion
+      $('#idea').dispatchEvent(new Event('input', {bubbles:true}))
+    }
+  } catch (error) {
+    toast(error.message || tr('shoot.couldNotGetASuggestion'))
+  } finally {
+    suggestingIdea = false
+    const button = $('#panel [data-do=suggest]')
+    if (button) {
+      button.disabled = false
+      button.innerHTML = icon('WandSparkles', 14) + tr('shoot.suggest')
+    }
+  }
+}
+
+async function shootFrame() {
+  if (!modelCanGenerate() || cur.rendering) return
+  if (shooting) return toast(tr('shoot.waitForTheCurrentGeneration'))
+  const owner = cur, visit = frameVisit, ownerProject = project, source = copy(cur.s), refs = activeRefs()
+  const style = selectedStyle()
+  let unchanged = JSON.stringify(owner.s)
+  if (refs.length > photoLimit(style) || !hasShootInput()) return
+  const bg = owner.shootMode === 'background', count = owner.takeCount || 1
+  const idea = !bg ? owner.idea.trim() : [owner.idea.trim(),style?.description].filter(Boolean).join(' ') || plainShootIdea
+  const settings = {...shootSettings(), photoStyle:cur.photoStyle ?? project.photoStyle ?? -1}
+  delete settings.skipRefs // refIds below says which photos were on
+  delete source.treatment
+  delete source.takeOff
+  const { overlay, ...base } = source
+  const key = shootKey(source)
+  // Another provider reads the request with the chat model selected here. null is ChatGPT.
+  const via = usingCodex() ? null : connections[modelIndex]
+  const model = via ? via.model : writerId
+  const writer = via || connections.find(c=>c.provider==='codex' && c.model===model)
+  if (!writer) return toast(tr('shoot.chooseAnAvailableModelFor'))
+  const started = Date.now(), level = writer.levels && !writer.levels.includes('low') ? writer.levels[0] : 'low'
+  const checks = new Set()
+  let completed = 0, applied = 0, flagged = 0, direction, phaseStart = started
+  function progress() {
+    const seconds = Math.floor((Date.now() - started) / 1000)
+    const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
+    // GPT Image supplies no percent. Only completed stages/variants are certain.
+    const elapsed = (Date.now() - phaseStart) / 1000
+    const fraction = direction ? .15 + .85 * (completed + .96 * elapsed / (elapsed + 26)) / count : .14 * elapsed / (elapsed + 9)
+    const estimate = Math.max(1,Math.floor(fraction * 100))
+    const phase = direction ? (bg ? tr('shoot.generatingTheBackground') : tr('shoot.processingTheFrame')) + (count > 1 ? ' ' + (completed + 1) + '/' + count : '') : tr('shoot.writingThePrompt')
+    owner.rendering = phase+' · ≈'+estimate+'% · '+time
+    if (owner !== cur || page !== 'editor') return
+    const toggle = $('.shootOpen')
+    if (toggle) toggle.title = owner.rendering
+    for (const status of document.querySelectorAll('.shootProgress')) status.textContent = owner.rendering
+    for (const status of document.querySelectorAll('.takeWorkingStatus')) status.textContent = owner.rendering
+  }
+  takeStripOpen = true
+  shooting=true
+  conversation(false)
+  shootNotices.delete(owner)
+  progress()
+  try { workingThumbs.set(owner, thumb(source)) } catch {}
+  context()
+  animateTakeStrip()
+  inspector()
+  const timer = setInterval(progress, 1000)
+  try {
+    // A previous generated backdrop can leak old instructions through the image itself.
+    if (base.mode === 'generate') base.bg = null
+    await fontsReady([base])
+    const guide = frameGuide(base,bg)
+    const images = [guide.jpeg, ...refs.map(r => r.jpeg)]
+    // Read the projection of image 1 before draw() restores the interactive camera.
+    const subject = shootSubject(base)
+    if (subject.length > 32768) return toast(tr('shoot.theDescriptionOfTheObjects'))
+    draw()
+    const payload = { provider:via ? via.provider : 'codex', mode: bg ? 'background' : 'frame', format: ratio(base), images, subject, preset:style?.key, sender:via ? undefined : roleModel('sender'), idea, model, effort:via ? undefined : level,
+      products:shootProducts(base), hasPrint:!!guide.artwork, floating:shootFloating(base) }
+    async function send(path) {
+      const response = await fetch(path, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload, direction}),
+      })
+      if (response.status===409) {
+        const error=Error(via ? tr('shoot.providerIsBusyYourIdea',{name:via.name}) : tr('shoot.chatgptIsBusyWithAnother'))
+        error.busy=true
+        throw error
+      }
+      if (!response.ok) throw Error((await response.json()).error)
+      return response
+    }
+    const plan = await (await send('/shoot/plan')).json()
+    direction = plan.direction
+    if (!direction) throw Error(tr('shoot.noPromptReceivedStartThe'))
+    payload.edit = plan.edit
+    const printed = !bg && plan.printInImage === true
+    if (printed && guide.artwork) {
+      try { images[0] = frameGuide(base,false,true).jpeg }
+      finally { if (page==='editor') draw() }
+    }
+    for (let n = 1; n <= count; n++) {
+      phaseStart = Date.now()
+      progress()
+      const response = await send('/shoot')
+      const image = await createImageBitmap(await response.blob()).catch(() => {
+        throw Error(tr('shoot.couldNotOpenThePng'))
+      })
+      const result = copy(source)
+      const index = owner.history.filter(v => v.shoot).length + 1
+      const {check,picture} = bg ? {check:'',picture:image} : await finishTake(image,guide,
+        () => takeProblem(image,guide,base,{printed,coversFront:printed && plan.edit?.coversFront===true}))
+      const review = !!check
+      const label = (review ? tr('shoot.checkFrame')+' · ' : bg ? tr('shoot.background')+' ' : tr('shoot.frame')+' ') + index
+      if (bg) {
+        const id = bgNames.push(label) - 1
+        customImages.set(id, image)
+        const { mode, bg: oldBg, blur } = source
+        Object.assign(result, { mode: 'generate', bg: id, prompt: idea, blur: 0,
+          original: mode === 'generate' ? source.original : {mode, bg: oldBg, blur} })
+      } else {
+        const id = 'take-' + crypto.randomUUID()
+        uploads.set(id, picture)
+        result.treatment = { id, mix: 100, key }
+      }
+      owner.history.push({ s: result, label, idea, shoot: { source, settings, model: via ? via.imageModel : model, direction: plan.imagePrompt || direction, review, style:style?.title, refs: refs.map(r => r.name), refIds:refs.map(r => r.id).filter(Boolean) } })
+      // The latest verified result is the default until the user chooses a cover.
+      // A non-original selection in an older project was always made by hand.
+      owner.coverPinned ??= owner.selected > 0
+      if (!review && !owner.coverPinned) owner.selected = owner.history.length - 1
+      completed++
+
+      // Apply each completed take to its own frame, including partial batches.
+      // Never replace edits or an undo made while the request was in flight.
+      const here = owner === cur && page === 'editor'
+      if (review) {
+        flagged++
+        checks.add(check)
+      }
+      if (!here || visit !== frameVisit || drag || gesture || $('#axis')?.onpointermove || JSON.stringify(owner.s) !== unchanged) unchanged = null
+      if (!review && unchanged) {
+        if (!applied++) {
+          owner.undo.push({s:copy(owner.s),picked:owner.picked})
+          if(owner.undo.length>60)owner.undo.shift()
+          owner.redo=[]
+        }
+        owner.s=copy(result)
+        owner.picked=owner.history.length-1
+        unchanged=JSON.stringify(owner.s)
+        selected = null
+        head()
+      }
+      if (here) {
+        context()
+        if ($('#panel .compare')) inspector()
+        draw()
+      }
+      markDirty()
+      if (n < count && owner === cur && page === 'editor' && panel === 'shoot' && document.activeElement !== $('#idea')) {
+        inspector()
+        draw()
+      }
+    }
+    if (flagged) {
+      const message=checks.size===1 ? takeAdvice([...checks][0]) : tr('shoot.couldNotConfirmTheView')+' '+flagged+'.'
+      shootNotices.set(owner,{count:completed,review:message})
+      toast(message)
+      return
+    }
+    if (unchanged) {
+      shootNotices.delete(owner)
+      if(owner!==cur || page!=='editor') toast(tr('shoot.frameUpdated',{name:source.name}))
+      return owner.s
+    } else {
+      shootNotices.set(owner, {count: completed})
+      if (owner !== cur || page !== 'editor') toast(tr('shoot.aPreviewIsReadyIn',{name:source.name}))
+    }
+  } catch (err) {
+    const error = err.message || tr('shoot.couldNotGetTheImage')
+    if(err.busy) {
+      const notice={busy:true,name:via?.name}
+      shootNotices.set(owner,notice)
+      const check=async()=>{
+        if(shootNotices.get(owner)!==notice)return
+        try {
+          if((await (await fetch('/agent')).json()).busy)return setTimeout(check,2000)
+        } catch {}
+        if(shootNotices.get(owner)!==notice)return
+        shootNotices.delete(owner)
+        if(owner===cur && page==='editor') {context();if(panel==='shoot')inspector();toast(via ? tr('shoot.providerIsFree',{name:via.name}) : tr('shoot.chatgptIsFreeYouCan'))}
+      }
+      setTimeout(check,2000)
+    } else shootNotices.set(owner,{error})
+    toast(error)
+  } finally {
+    shooting=false
+    clearInterval(timer)
+    delete owner.rendering
+    workingThumbs.delete(owner)
+    if (page==='editor') {context();if(owner!==cur && panel==='shoot')inspector()}
+    if (owner === cur && page === 'editor' && panel === 'shoot') {
+      const input = $('#idea'), typing = input && document.activeElement === input
+      inspector()
+      if (!typing) $('#panel').scrollTop = 0
+      if (typing) {
+        $('#idea').focus()
+        $('#idea').setSelectionRange(input.selectionStart, input.selectionEnd)
+      }
+      draw()
+    } else if (page === 'board' && project === ownerProject) overview()
+    else if (page === 'projects' && !brief) {
+      const action = 'projectShoot:' + projects.indexOf(ownerProject) + ':' + ownerProject.frames.indexOf(owner)
+      const badge = $('.recent [data-do="' + action + '"] [role=status]')
+      if (badge) badge.textContent = shootBadge(owner)
+    }
+  }
+}
+
+function comparisonSource() {
+  const s = cur.s, treatment = activeTreatment(s)
+  const latest = cur.history.findLast(v => v.shoot && sameComposition(v.shoot.source, s))
+  if (latest) return latest.shoot.source
+  // Changing the mix clears picked, but the generated image keeps its identity.
+  const take = cur.history.findLast(v => v.shoot &&
+    (treatment ? v.s.treatment?.id === treatment.id : s.mode === 'generate' && !v.s.treatment && v.s.bg === s.bg) &&
+    sameComposition(v.s, s))
+  return take?.shoot.source
+}
+function previewTake(i = cur.history.findLastIndex(v => v.shoot)) {
+  history()
+  previewVersion(cur, i)
+}
+function compareTakes(choice) {
+  if (choice === 'close' || choice === 'history') {
+    run('tab:shoot:' + cur.shootMode)
+    if (choice === 'history') history()
+    else $('[data-do=compareTakes]')?.focus()
+    return
+  }
+  const original = comparisonSource()
+  if (!original) return previewTake()
+  if (!choice) {
+    const tile = (id, s, name) => btn('compareTakes:' + id,
+      '<img alt="" src="' + thumb(s) + '"><span>' + esc(name) + '</span>', 'product')
+    const treatment = activeTreatment(cur.s)
+    const mixed = treatment && treatment.mix < 100
+      ? tile('current', cur.s, tr('shoot.current')+' · ' + treatment.mix + '%') : ''
+    const options = cur.history.map((v, i) => {
+      if (!v.shoot || !sameComposition(v.shoot.source, original)) return ''
+      choice = String(i)
+      return tile(i, v.s, v.label)
+    }).reverse().join('')
+    $('#inspectorBody').innerHTML = section(
+      title(tr('shoot.preview'), ico('compareTakes:close', 'X', tr('shoot.closePreview'))),
+      '<div class="compare">' + tile('original', original, tr('shoot.original3d')) + mixed + options + '</div>',
+      btn('useTake', tr('hdri.apply'), 'primary'), btn('compareTakes:history', tr('shoot.allVersionsAndViews'), 'outline'))
+    $('#panel').scrollTop = 0
+  }
+  const scene = choice === 'original' ? original : choice === 'current' ? cur.s : cur.history[choice].s
+  for (const button of $('.compare').children) {
+    const active = button.dataset.do === 'compareTakes:' + choice
+    button.classList.toggle('on', active)
+    button.setAttribute('aria-pressed', active)
+    if (active) button.focus()
+  }
+  const apply = $('#panel .primary')
+  apply.disabled = scene === cur.s
+  apply.dataset.do = choice === 'original' ? 'takeOriginal' : 'useTake:' + choice
+  // Keep the working canvas intact. Replacing the inspector hides the preview automatically.
+  showTakePreview(scene, $('#panel .compare .on').textContent)
+}
+function showTakePreview(scene, label) {
+  const preview = $('#takePreview') || $('#viewport').appendChild(document.createElement('canvas'))
+  preview.id = 'takePreview'
+  preview.setAttribute('aria-label', label)
+  paint(scene, preview, photo.width)
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || dlg.open || page !== 'editor' || e.target.closest('#chat')) return
+  if (!$('#panel .compare') && !takeStripOpen) return
+  e.stopImmediatePropagation()
+  if ($('#panel .compare')) compareTakes('close')
+  else run('takeStrip:close')
+}, true)
+// Arrows walk through the open generations instead of the frames of the case.
+document.addEventListener('keydown', e => {
+  const step = {ArrowUp:-1, ArrowLeft:-1, ArrowDown:1, ArrowRight:1}[e.key]
+  const tile = step && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.closest?.('.takeStripList button')
+  if (!tile) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  const next = step < 0 ? tile.previousElementSibling : tile.nextElementSibling
+  if (next) run(next.dataset.do)
+}, true)
+function shootAction(key, val, i) {
+  const owner = brief || project
+  const scope = brief || cur, d = scope.styleDraft
+  if (key === 'styleNew') {
+    scope.styleDraft ??= {title:'', refs:[]}
+    refreshRefs(owner)
+    $('#styleName')?.focus()
+    return
+  }
+  if (key === 'styleDrop' && d) {
+    d.refs.splice(i,1)
+    markDirty()
+    return refreshRefs(owner)
+  }
+  if (key === 'styleSave' || key === 'styleCancel') {
+    if (key === 'styleSave') {
+      if (!d?.title.trim() || !d.refs.length) return
+      const name = d.title.trim()
+      if ([...userStyles,...photoStyles].some(p=>[p.title,builtInName(p.title)].some(title=>title.toLowerCase()===name.toLowerCase()))) return toast(tr('shoot.aStyleWithThisName'))
+      scope.photoStyle = 'style-'+crypto.randomUUID()
+      userStyles.unshift({id:scope.photoStyle, title:name, refs:d.refs})
+      markDirty()
+    }
+    delete scope.styleDraft
+    markDirty()
+    return refreshRefs(owner)
+  }
+  if (key === 'styleDelete') {
+    const pack = selectedStyle()
+    if (!pack?.id) return
+    return modal(tr('shoot.delete',{title:pack.title}), '<p>'+tr('shoot.theStyleWillDisappearFrom')+'</p>'+
+      btn('styleRemove:'+pack.id,tr('shoot.deleteStyle'),'primary')+btn('close',tr('hdri.cancel'),'outline'),null)
+  }
+  if (key === 'styleRemove') {
+    const index=userStyles.findIndex(pack=>pack.id===val)
+    if (index < 0) return
+    userStyles.splice(index,1)
+    for (const obj of [brief,...caseDrafts,...projects,...projects.flatMap(p=>p.frames)]) {
+      if (obj?.photoStyle===val) obj.photoStyle=-1
+    }
+    dlg.close()
+    markDirty()
+    return refreshRefs(owner)
+  }
+  if (key === 'photoStyle') {
+    const id=val.startsWith('style-')?val:i
+    if(i===-2) delete scope.photoStyle
+    else scope.photoStyle = selectedStyle() && selectedStyle()===styleOf(id) ? -1 : id
+    if (!brief) markDirty()
+    return refreshRefs(owner)
+  }
+  if (key === 'refAdd') return $('#referenceFiles').click()
+  if (key === 'refDelete' || key === 'refPick') {
+    if (key === 'refDelete') owner.refs.splice(i, 1)
+    else {
+      const id = owner.refs[i].id
+      const skip = new Set(cur.skipRefs)
+      if (skip.has(id)) skip.delete(id)
+      else skip.add(id)
+      cur.skipRefs = [...skip]
+    }
+    if (!brief) markDirty()
+    return refreshRefs(owner)
+  }
+  if (key === 'shootConnect') {
+    const index = defaultSceneModel()
+    if (!index) return setupAgent()
+    chooseModel(index)
+    return inspector()
+  }
+  if (key === 'openPortfolio') {
+    project.folio = true
+    page = 'board'
+    window.dispatchEvent(new Event('mogup-frame-visit'))
+    $('main').classList.remove('full')
+    return redraw()
+  }
+  if (key === 'shootOpen') {
+    if (!val) return run('takeStrip')
+    acknowledgeShoot()
+    run('tab:shoot:' + val)
+    return
+  }
+  if (key === 'shootNow') return shootFrame()
+  if (key === 'shootMode' || key === 'takeCount') {
+    if (key === 'takeCount') cur.takeCount = i
+    else cur.shootMode = val
+    markDirty()
+    return inspector()
+  }
+  if (key === 'compareTakes') return compareTakes(val === 'gallery' ? '' : val)
+  if (key === 'takeStrip') {
+    takeStripOpen = val !== 'close' && !takeStripOpen
+    pop = ''
+    if ($('#panel .compare')) inspector()
+    context()
+    if (takeStripOpen) animateTakeStrip()
+    draw()
+    return $('[data-do=shootOpen]').focus()
+  }
+  if (key === 'galleryTake') {
+    if (!takeStripOpen) return
+    showTake(i, panel)
+    return $('[data-do="galleryTake:' + i + '"]')?.focus()
+  }
+  if (key === 'takeView') {
+    switchView(val === 'picture')
+    return $('[data-do="takeView:' + val + '"]')?.focus()
+  }
+  if (key === 'takeOriginal') {
+    dlg.close()
+    const gallery = val === 'gallery'
+    const source = comparisonSource() || (gallery ? cur.history.findLast(v => v.shoot)?.shoot.source : null)
+    if (!source) return previewTake()
+    const v = cur.history[linkedTake()]
+    return change(s => {
+      cur.s = { ...copy(source), name: s.name }
+      if (v?.s.treatment) cur.s.treatment = {...v.s.treatment, off:true}
+      else if (v?.s.mode === 'generate') cur.s.takeOff = {bg:v.s.bg, prompt:v.s.prompt}
+      obj = part = 0
+      selected = null
+    })
+  }
+  if (key === 'takeFolio') {
+    if (cur.picked < 0) {
+      cur.history.push({s: copy(cur.s), label: tr('shoot.inPortfolio')})
+      cur.picked = cur.history.length - 1
+    }
+    setCover(cur, cur.picked)
+    return toast(tr('shoot.versionIsInThePortfolio',{n:cur.picked + 1}))
+  }
+  if (key === 'backTo3d') return change(showScene)
+  if (key === 'useTake') {
+    dlg.close()
+    return showTake(i)
+  }
+}
+document.addEventListener('input', e => {
+  if (e.target.id === 'styleName') {
+    const d = (brief || cur).styleDraft
+    d.title = e.target.value
+    markDirty()
+    $('[data-do=styleSave]').disabled = !d.refs.length || !d.title.trim()
+    return
+  }
+  if (e.target.id !== 'mix') return
+  if (!e.target.dataset.dragging) {
+    record()
+    e.target.dataset.dragging = 'true'
+  }
+  cur.s.treatment.mix = Number(e.target.value)
+  syncAmount(e.target, cur.s.treatment.mix)
+  markDirty()
+  updateFramePreview()
+})
+document.addEventListener('change', e => {
+  if (e.target.id === 'promptWriter') {
+    writerId = e.target.value
+    try { localStorage.setItem('mogup-writer',writerId) } catch {}
+  }
+  if (e.target.id === 'mix') delete e.target.dataset.dragging
+})

@@ -1,0 +1,23 @@
+{
+  "id": "mirage",
+  "name": "Insulated bottle 500 ml",
+  "category": "bottle",
+  "aliases": ["insulated bottle", "vacuum bottle", "stainless steel bottle", "silver thermos bottle", "thermos 500 ml"],
+  "source": "https://trends.nz/product/mirage-vacuum-bottle",
+  "ref": "TRENDS Mirage Vacuum Bottle 108574, silver",
+  "measured": "TRENDS states a volume of 500 ml, a diameter of 70 mm and a height of 255 mm with the screw cap. There is a vacuum layer between the outer wall of 201 stainless steel and the inner wall of 304 stainless steel. Digital print area 218 × 90 mm.",
+  "estimated": "The profile of the foot, shoulders and neck and the size of the smooth Ø42 × 29 mm cap are estimated from the front view in the PDF (https://media.trends.nz/documents/108574.pdf#page=4). At a height of 632 pixels the width of 175 pixels corresponds to 70.6 mm. The body uses the specified diameter of 70 mm. The total thickness with the vacuum layer is nominally 5 mm for the wall and 10 mm for the base. The steel shade and the print position from 40 to 130 mm above the foot are chosen for the mockup. The thread is simplified to a smooth ring.",
+  "material": "metal",
+  "color": "#c5c7c8",
+  "shape": "bottle",
+  "profile": [
+    [28, 0], [30.5, 0.6], [32.4, 2], [33.7, 4.5], [34.4, 8], [34.6, 13],
+    [34.6, 25], [35, 26], [35, 135], [34.5, 149], [33, 162], [30, 177],
+    [26, 191], [19.7, 206], [19, 209], [19, 221], [20, 222], [20, 224],
+    [19, 225], [19, 226]
+  ],
+  "wall": 5,
+  "base": 10,
+  "print": [40, 130],
+  "cap": {"radius": 21, "height": 29, "color": "#c5c7c8", "ribs": 0}
+}

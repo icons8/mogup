@@ -1,0 +1,222 @@
+// matc -p mobile -a opengl -V skinning,vsm,fog,stereo for filamentData[1].
+// Add -DMOGUP_SSS -PshadingModel=subsurface for filamentData[3].
+material {
+  name : StudioPrint,
+  shadingModel : lit,
+  reflections : screenspace,
+  specularAntiAliasing : true,
+  requires : [uv0],
+  parameters : [
+    {type: sampler2d, name: rayTree, precision: high},
+    {type: sampler2d, name: rayPoses, precision: high},
+    {type: sampler2d, name: rayInk},
+    {type: float2, name: trace},
+    {type: sampler2d, name: label},
+    {type: sampler2d, name: detail},
+    {type: float4, name: finish},
+    {type: float4, name: bank},
+    {type: float4, name: surround},
+    {type: float3, name: cardColor},
+    {type: sampler2d, name: grain},
+    {type: samplerCubemap, name: neighbours},
+    {type: float4, name: probe},
+    {type: float, name: polish},
+    {type: float4, name: shapeA},
+    {type: float4, name: paintA},
+    {type: float4, name: shapeB},
+    {type: float4, name: paintB},
+    {type: float3, name: tint},
+    {type: float, name: printed},
+    {type: float, name: rough},
+    {type: float, name: metal},
+    {type: float, name: coat},
+    {type: float, name: finishCoatRough},
+    {type: float4, name: angleCoat},
+    {type: float, name: tooth},
+    {type: float4, name: groundLight},
+    {type: float4, name: stripe},
+    {type: float3, name: cardU},
+    {type: float3, name: cardV},
+    {type: float2, name: occlusion},
+    {type: float2, name: repeatUV}
+  ]
+}
+fragment {
+  #include "neighbours.glsl"
+#ifdef MOGUP_TRACE
+  #include "print-reflections.glsl"
+#endif
+  // Three-band phase approximation for a pigment substrate. Not spectral path tracing.
+  highp float flakeHash(highp vec2 cell){highp vec3 h=fract(cell.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
+  highp vec2 flakeField(highp vec2 uv,highp vec2 count,highp float seed){
+      vec2 c=uv*count+vec2(.37,.71)*seed;
+      highp vec2 id=mod(floor(c),count)+vec2(seed);
+      highp float r=flakeHash(id+13.43);
+      vec2 offset=(vec2(flakeHash(id+43.9),flakeHash(id+81.7))-.5)*.53;
+      vec2 p=fract(c)-.5-offset;
+      float a=6.28318*flakeHash(id+6.7);
+      vec2 axis=vec2(cos(a),sin(a));
+      float dist=length(vec2(dot(p,axis)*.86,dot(p,vec2(-axis.y,axis.x))*(1.18+.69*r)));
+      float radius=.077+.145*flakeHash(id+23.8);
+      float fp=max(fwidth(c.x),fwidth(c.y));
+      float cover=(1.-smoothstep(radius-.02-.35*fp,radius+.02+.35*fp,dist))*smoothstep(.14,.4,r);
+      float minify=smoothstep(.28,.85,fp);
+      return vec2(mix(cover,.055,minify),(r-.5)*(1.-minify));
+  }
+#ifdef MOGUP_FINE
+  #include "fine-paper.glsl"
+#endif
+  void material(inout MaterialInputs m) {
+    vec2 uv = getUV0();
+    vec3 grain = texture(materialParams_grain, uv * materialParams.repeatUV).rgb - 0.5;
+    float tooth = materialParams.tooth;
+    m.normal = normalize(vec3(grain.xy * tooth, 1.0));
+    vec4 detail = texture(materialParams_detail,uv);
+    if (materialParams.finish.w > 0.0) m.normal = surfaceDetail(uv,detail.xy);
+#ifdef MOGUP_FINE
+    // Filament flips both UV channels by default; undo the flip only on the physical chart.
+    highp vec2 chart=vec2(getUV1().x,1.0-getUV1().y);
+    highp vec4 fiber=texture(materialParams_grain,chart);
+    highp vec2 slope=(fiber.ba*255.-128.)/127.;
+    highp vec3 paperNormal=finePaperNormal(chart,slope);
+    m.normal=normalize(vec3(m.normal.xy/max(.01,m.normal.z)+paperNormal.xy/max(.01,paperNormal.z),1.));
+#endif
+    prepareMaterial(m);
+    vec4 labelPixel = texture(materialParams_label, uv);
+    vec3 label = labelPixel.rgb;
+    vec3 base = mix(materialParams.tint, label, materialParams.printed);
+    float printedInk=0.0, micaCoverage=0.0;
+#ifndef MOGUP_SSS
+    highp vec4 effect=materialParams.angleCoat;
+    if(effect.w>.5){
+        printedInk=materialParams.printed*labelPixel.a;
+        highp float ndv=clamp(getNdotV(),0.,1.);
+        highp float n=1.5;
+        highp float ct=sqrt(1.-(1.-ndv*ndv)/(n*n));
+        highp float coverage=0.0, jitterNm=0.0;
+        if(effect.z>.5 && effect.x>0.0){
+            vec2 a=flakeField(uv,vec2(139.,83.),1.);
+            vec2 b=flakeField(uv,vec2(222.,117.),2.);
+            coverage=1.-(1.-a.x)*(1.-b.x*.79);
+            jitterNm=110.*mix(a.y,b.y,b.x);
+            micaCoverage=coverage*effect.x*(1.-printedInk);
+        }
+        highp float thickness=effect.y + effect.z*jitterNm;
+        highp vec3 wave=.5+.5*cos(12.56637*n*thickness*ct/vec3(610.,535.,455.)+3.14159);
+        vec3 response=.018+.52*wave*wave;
+        vec3 smoothCoat=mix(materialParams.tint, response*(.55+.45*sqrt(max(materialParams.tint,vec3(0.)))),effect.x*(.55+.33*(1.-ndv)));
+        vec3 flakeCoat=mix(materialParams.tint*mix(1.0,.84+.16*ndv,effect.x),response*1.05,coverage*effect.x);
+        base=mix(mix(smoothCoat,flakeCoat,effect.z),label,printedInk);
+    }
+#endif
+    // Nearby planar screens occlude diffuse light. Fade across the projected edge.
+    if (materialParams.occlusion.x > 0.0) {
+      vec3 p = vec3(uv,1.0);
+      vec2 q = abs(vec2(dot(p, materialParams.cardU),dot(p,materialParams.cardV))) - 1.0;
+      base *= 1.0 - materialParams.occlusion.x * (1.0 - smoothstep(-0.09,materialParams.occlusion.y,length(max(q,0.0))));
+    }
+    if (materialParams.stripe.w > 0.0) {
+        vec4 stripe = materialParams.stripe;
+        float distance = abs(dot(stripe.xy,getUserWorldPosition().xz)-stripe.z) / stripe.w;
+        base *= 1.0 - 0.85 * smoothstep(0.93,1.07,distance);
+    }
+    m.baseColor = vec4(base * (1.0 + tooth * grain.z), 1.0);
+    m.roughness = clamp(materialParams.rough + tooth * grain.z * 0.45, 0.08, 1.0);
+#ifdef MOGUP_FINE
+    m.roughness=clamp(.88+((fiber.r*256.+fiber.g)/257.-.5)*.055,0.,1.);
+#endif
+    m.roughness = mix(m.roughness,0.095,detail.a*materialParams.finish.z);
+    m.metallic = mix(mix(materialParams.metal,.91,micaCoverage),0.0,printedInk);
+    m.roughness=mix(m.roughness,.15,micaCoverage);
+    m.roughness=mix(m.roughness,.40,printedInk);
+#ifdef MOGUP_TRACE
+    {
+        vec3 ray=mat3(getUserWorldFromWorldMatrix())*getWorldReflectedVector();
+        vec4 hit=traceScene(getUserWorldPosition(),ray,m.roughness);
+        float spec=mix(.05+.10*materialParams.coat,.9,m.metallic);
+        float weight=hit.a*mix(spec,1.,pow(1.-getNdotV(),4.));
+        m.baseColor.rgb*=1.-weight*m.metallic;
+        m.emissive=vec4(hit.rgb*mix(vec3(1.),base,m.metallic)*weight,0.);
+    }
+#else
+    if (materialParams.probe.w > 0.0) {
+        // The probe is fixed in user space, independent of the IBL rotation.
+        mat3 world = mat3(getUserWorldFromWorldMatrix());
+        vec3 N = world * getWorldNormalVector();
+        vec3 R = world * getWorldReflectedVector();
+        vec3 offset = getUserWorldPosition() - materialParams.probe.xyz;
+        vec3 direction = R + offset * 0.42;
+        float roughness = m.roughness;
+        float edge = pow(1.0 - getNdotV(), 4.0);
+        float metal = materialParams.metal;
+        vec4 local = textureLod(materialParams_neighbours, direction, clamp(roughness * 7.0 - 0.4 + (materialParams.probe.w-1.0), 0.0, 6.0));
+        float spec = mix(0.075 + 0.06 * materialParams.coat, 0.92, metal) + edge * 0.5;
+        spec = min(spec,0.96) * (1.0 - smoothstep(0.27,0.76,roughness));
+        vec4 bounce = textureLod(materialParams_neighbours, N + offset * 0.28, 5.6);
+        vec3 tint = mix(vec3(1.0), base, metal);
+        m.baseColor.rgb *= 1.0 - local.a * spec * metal;
+        m.emissive = vec4(local.rgb * tint * spec + bounce.rgb * base * 0.23 * (1.0 - metal), 0.0);
+    } else if (materialParams.shapeA.w > 0.0 && materialParams.polish > 0.08) {
+        vec4 local = nearbyLight(getWorldReflectedVector());
+        float edge = pow(1.0 - getNdotV(), 3.0);
+        float spec = 0.19 + 0.13 * edge + 0.12 * materialParams.metal;
+        spec *= mix(0.38, 1.0, smoothstep(0.0, 0.12, max(base.r, max(base.g,base.b))));
+        m.baseColor.rgb *= 1.0 - local.a * spec;
+        m.emissive = vec4(local.rgb * spec * mix(vec3(1.0),base,materialParams.metal), 0.0);
+    }
+
+#endif
+    vec3 normal = mat3(getUserWorldFromWorldMatrix()) * getWorldNormalVector();
+    vec4 floorLight = materialParams.groundLight;
+    float height = max(0.0,getUserWorldPosition().y) * floorLight.w;
+    float weight = max(0.0,1.0-normal.y) / (1.0 + height*height);
+    vec3 specular = mix(vec3(0.075 + 0.09*materialParams.coat),base,materialParams.metal);
+    // The reflector also occupies a solid angle in the specular hemisphere.
+    // Keep the neutral source visible above it, even on a tinted set.
+    vec3 wr = mat3(getUserWorldFromWorldMatrix()) * getWorldReflectedVector();
+    float spread = m.roughness*.84;
+    float lower = 1.0-smoothstep(-.78-spread,.35+spread,wr.y);
+    float side = smoothstep(-.68-spread,.74+spread,wr.x);
+    float wrap = clamp(materialParams.surround.a * 3.8,0.,1.)*(.28+.44*lower+.21*side);
+    vec3 colour=materialParams.surround.rgb;
+    m.baseColor.rgb *= mix(vec3(1.),colour,wrap*materialParams.metal);
+    // A vertical black flag cuts a dark line into reflected studio light.
+    vec3 L=materialParams.bank.xyz;
+    vec3 U=normalize(cross(vec3(0.,1.,0.),L));
+    float angle=dot(wr,U);
+    float flag=1.-smoothstep(.10,.24+spread*.88,abs(angle-.88));
+    float band=flag*smoothstep(-.65,.0,dot(wr,L));
+    float metal=materialParams.metal*clamp(materialParams.surround.a*5.,0.,1.);
+    float distance = max(0.,getUserWorldPosition().y)*materialParams.groundLight.w;
+    float floorCoverage=1./(1.+distance*.21);
+    float rim = smoothstep(.68,.98,1.-getNdotV());
+#ifdef MOGUP_TRACE
+    // A traced floor or neighbour already contributes radiance. Do not
+    // add the Studio edge and floor highlights a second time.
+    m.baseColor.rgb *= 1.-metal*(.12+.44*band);
+    m.baseColor.rgb *= mix(vec3(1.),colour,metal*.48);
+    m.emissive.rgb += metal*colour*specular*wrap*.14;
+#else
+    m.baseColor.rgb *= 1.-metal*(.22+.65*band);
+    m.baseColor.rgb *= mix(vec3(1.),colour,metal*(.62*floorCoverage+.24*rim));
+    m.emissive.rgb += metal*colour*specular*(.3*floorCoverage+rim*.28);
+    m.emissive.a = 0.0;
+    m.emissive.rgb += colour*specular*wrap*(.035+.59*lower+.06*side)*(1.-.9*band);
+#endif
+    vec3 card=studioCard(getWorldReflectedVector(),m.roughness);
+#ifdef MOGUP_TRACE
+    card*=mix(vec3(1.),colour,metal*.6);
+#endif
+    m.emissive.rgb += floorLight.rgb * base * weight * (1.0-materialParams.metal)
+                      + card * specular*(1.+1.9*metal);
+#ifdef MOGUP_SSS
+    m.subsurfaceColor = base * (.32 * (1.0 - materialParams.metal));
+    m.subsurfacePower = 12.0;
+    m.thickness = .55;
+#else
+    m.clearCoat = materialParams.coat;
+    // Keep untouched legacy appearances until an opt-in authoring value is set.
+    m.clearCoatRoughness = materialParams.finishCoatRough > 0.0 ? materialParams.finishCoatRough : materialParams.rough * 0.66;
+#endif
+  }
+}

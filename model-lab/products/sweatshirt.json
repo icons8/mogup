@@ -1,0 +1,20 @@
+{
+  "id": "sweatshirt",
+  "name": "Sweatshirt",
+  "category": "merch",
+  "aliases": ["sweatshirt", "crewneck", "crew neck sweatshirt", "jumper", "pullover", "stanley stella sweatshirt"],
+  "source": "https://www.inkthreadable.co.uk/changer-sweatshirt",
+  "ref": "Stanley/Stella Changer 2.0 STSU178, size M",
+  "measured": "Half chest 590 mm, body length 730 mm, sleeve length 655 mm, 350 g/m² brushed fleece, 1×1 rib at the neckline, cuffs and hem.",
+  "estimated": "The neckline 200 × 112 mm, the shoulder slope, the 26 mm collar rib, the 65 mm cuffs and hem and the folds are estimated from the manufacturer's photos. The sweatshirt is shown as if worn, without the person. The 300 × 350 mm print area is on the chest, the back is plain.",
+  "material": "fabric",
+  "color": "#c9d3dc",
+  "trimColor": "#c9d3dc",
+  "detailColor": "#aeb9c3",
+  "shape": "garment",
+  "textile": "jersey",
+  "size": [767, 839, 331],
+  "opening": [300, 350],
+  "printY": 531.0,
+  "logo": {"y": 340}
+}

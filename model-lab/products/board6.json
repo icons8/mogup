@@ -1,0 +1,18 @@
+{
+  "id": "board6",
+  "name": "Billboard 6 × 3 m",
+  "category": "outdoor",
+  "aliases": ["billboard", "advertising board", "billboard 6x3", "single-pole billboard"],
+  "source": "https://www.outdoor.ru/upload/iblock/103/irslfe3x1krn3gz6um8psuzifcqpm4lb.pdf#page=2",
+  "ref": "\"Rynok naruzhnoy reklamy Rossii\" (Outdoor advertising market in Russia), p. 2, 6 × 3 m billboard",
+  "measured": "Advertising area 6000 × 3000 mm.",
+  "estimated": "A gray metal housing 250 mm thick, an 80 mm frame around the perimeter and square corners are chosen. With the frame the housing measures 6160 × 3160 mm. One central pole holds the lower edge 4000 mm above the ground.",
+  "material": "metal",
+  "color": "#58616a",
+  "shape": "sign",
+  "size": [6160, 3160, 250],
+  "radius": 0,
+  "opening": [6000, 3000],
+  "stand": "pole",
+  "lift": 4000
+}

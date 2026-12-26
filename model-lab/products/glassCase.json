@@ -1,0 +1,16 @@
+{
+  "id": "glassCase",
+  "name": "Glass case",
+  "category": "package",
+  "aliases": ["glass box", "clear box", "frosted box", "glass display case"],
+  "source": "",
+  "ref": "Mogup · Glass case",
+  "measured": "Mogup's own model. Size 118 × 178 × 118 mm. Inner cavity 108 × 163 × 108 mm.",
+  "estimated": "Sketch of a closed shell without joints. Corner radius 2.75 mm. The print is on the front face.",
+  "shape": "block",
+  "size": [118,178,118],
+  "cavity": [108,163,108],
+  "radius": 2.75,
+  "material": "glass",
+  "color": "#f0f9ff"
+}

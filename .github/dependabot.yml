@@ -1,0 +1,40 @@
+# Once a month, one pull request per block. A new version waits 7 days first, in case it turns out to be broken or hijacked.
+version: 2
+updates:
+  # Tools that build the desktop app.
+  - package-ecosystem: npm
+    directory: /native/desktop
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      desktop:
+        patterns: ["*"]
+    open-pull-requests-limit: 2
+
+  # The chat field. After an update rebuild it in ui-kits: npm run build && npm run build:composer
+  - package-ecosystem: npm
+    directory: /ui-kits
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      ui-kits:
+        patterns: ["*"]
+    open-pull-requests-limit: 2
+
+  # "/" covers the workflows, the second line covers our own actions.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 2

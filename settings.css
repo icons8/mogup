@@ -1,0 +1,119 @@
+.settingsEntry { gap:8px; color:var(--muted); justify-content:flex-start; flex:none; min-height:34px; }
+.filters .settingsEntry,.brandSetup .settingsEntry { margin-top:auto; }
+#series .settingsEntry { margin:0 var(--gap) 12px; padding-left:8px; }
+#series .brandKit { margin-bottom:3px }
+#overview>.settingsEntry { position:fixed; bottom:14px; left:14px; z-index:3; background:var(--panel); box-shadow:var(--float); padding:7px 11px; border-radius:9px }
+
+/* The settings window: four equal tabs, then plain rows with the control at the right edge. */
+#action:has(.preferenceTabs), #action:has(#providerSetup) { width:min(560px,95vw); padding:22px 24px 24px }
+.preferenceTabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:3px; border-radius:10px; background:var(--soft); margin:6px 0 10px }
+.preferenceTabs button { height:32px; min-width:0; padding:0 4px; font-size:13px; font-weight:500 }
+.preferenceTabs .on { background:var(--panel); box-shadow:var(--float); color:var(--text) }
+:is(#preferences,#providerSetup) { display:grid; gap:0; min-height:264px; align-content:start }
+.preference { display:flex; align-items:center; gap:8px; min-height:60px; padding:9px 0 }
+.preference > span:first-child { flex:1 1 0; min-width:0; display:grid; gap:2px; padding-inline-end:12px }
+.preference strong { font-size:14px; font-weight:500; line-height:1.35 }
+.preference small { font-size:12.5px; font-weight:400; line-height:1.4; color:var(--muted); white-space:normal }
+.preference small:empty { display:none }
+.preference + .preference { border-top:1px solid var(--line) }
+#preferences h3 { margin:14px 0 0; font-size:12px; font-weight:500; color:var(--muted) }
+.preference select { flex:0 1 52%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:8px; color:var(--text); background-color:var(--soft); overflow:hidden; text-overflow:ellipsis }
+.preference :is(button,a):is(.primary,.outline):not([hidden]) { display:inline-flex; align-items:center; flex:none; min-height:36px; min-width:92px; padding:0 14px; border-radius:8px; justify-content:center; font-size:13px; text-decoration:none }
+.preference .ico { flex:none; width:36px; height:36px; color:var(--muted) }
+
+.connectFirst { display:flex; align-items:center; gap:12px; margin:4px 0 8px; padding:14px 14px 14px 16px; border-radius:12px; background:var(--selected); color:var(--accent-ink) }
+.connectFirst > svg { flex:none }
+.connectFirst > span { flex:1; min-width:0; display:grid; gap:2px }
+.connectFirst strong { font-size:14px; font-weight:600 }
+.connectFirst small { font-size:12.5px; line-height:1.4; color:inherit; opacity:.9; white-space:normal }
+.connectFirst .primary { flex:none; min-height:36px; padding:0 16px; border-radius:8px }
+
+.preference input[role=switch] { appearance:none; position:relative; flex:none; width:40px; height:24px; margin:0; border-radius:12px; background:var(--line); cursor:pointer; transition:background-color .15s }
+.preference input[role=switch]::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 2px #0003; transition:transform .15s }
+.preference input[role=switch]:checked { background:var(--accent-ink) }
+.preference input[role=switch]:checked::after { transform:translateX(16px) }
+.preference input[role=switch]:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px }
+@media (prefers-reduced-motion:reduce) { .preference input[role=switch], .preference input[role=switch]::after { transition:none } }
+
+/* Connections: the pressed service and the field below it are one block, like a folder and its tab. */
+.services, .qualityTiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.services { margin-top:6px }
+.services button, .qualityTiles label { position:relative; display:grid; justify-items:center; align-content:center; gap:8px; min-width:0; border:1px solid var(--line); border-radius:14px; background:none; color:var(--text); font-size:13px; font-weight:500; line-height:1.2; cursor:pointer }
+.services button { height:96px; padding:0 }
+:is(.services button:hover, .qualityTiles label:hover) { background:var(--soft) }
+.services .logo { position:relative; display:grid }
+/* The files have different margins inside, --logoSize evens out what the eye sees. */
+.services .logo { place-content:center; width:36px; height:36px }
+.services .logo b { width:var(--logoSize,40px); height:var(--logoSize,40px); background:currentColor; mask:var(--logo) center/contain no-repeat }
+.services [data-service=other] { --logoSize:37px }
+.services .logo i { position:absolute; right:-7px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--accent-ink); color:var(--panel); box-shadow:0 0 0 2px var(--panel) }
+.services .logo i svg { width:12px; height:12px }
+.services [aria-expanded=true] { --r:8px; background:var(--soft); border-color:transparent; border-radius:14px 14px 0 0 }
+.services [aria-expanded=true] .logo i { box-shadow:0 0 0 2px var(--soft) }
+.services [aria-expanded=true]::after { content:''; position:absolute; top:100%; left:calc(-1px - var(--r)); right:calc(-1px - var(--r)); height:9px; pointer-events:none;
+  background:radial-gradient(circle at 0 0,transparent calc(var(--r) - .5px),var(--soft) var(--r)) 0 0/var(--r) 100% no-repeat,radial-gradient(circle at 100% 0,transparent calc(var(--r) - .5px),var(--soft) var(--r)) 100% 0/var(--r) 100% no-repeat,linear-gradient(var(--soft),var(--soft)) 50% 0/calc(100% - 2*var(--r)) 100% no-repeat }
+.services [aria-expanded=true]:first-child::after { left:-1px; background-position:-20px 0,100% 0,0 0; background-size:var(--r) 100%,var(--r) 100%,calc(100% - var(--r)) 100% }
+.services [aria-expanded=true]:last-child::after { right:-1px; background-position:0 0,calc(100% + 20px) 0,100% 0; background-size:var(--r) 100%,var(--r) 100%,calc(100% - var(--r)) 100% }
+:is(.services button, .qualityTiles label:has(:focus-visible)):is(:focus-visible, label) { outline:2px solid var(--accent-ink); outline-offset:2px }
+#serviceField { margin-top:8px; padding:4px 16px; overflow:hidden; border-radius:14px; background:var(--soft) }
+#serviceField[hidden] { display:none }
+.services:has(:first-child[aria-expanded=true]) + #serviceField { border-top-left-radius:0 }
+.services:has(:last-child[aria-expanded=true]) + #serviceField { border-top-right-radius:0 }
+#serviceField .preference small b { font-weight:500; color:var(--accent-ink) }
+#serviceField .outline { background:var(--panel); color:var(--text) }
+#serviceField [data-part=dot]:not([hidden]) { border-top:1px solid var(--line) }
+#serviceField form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:12px 0 }
+#serviceField .preference + form { border-top:1px solid var(--line); padding-top:14px }
+#serviceField form > strong { font-size:14px; font-weight:500 }
+#serviceField label { display:grid; gap:6px; font-size:13px }
+#serviceField label span { display:flex; justify-content:space-between }
+#serviceField label a { color:var(--accent-ink) }
+#serviceField input { width:100%; min-width:0; height:38px; border:1px solid var(--line); border-radius:8px; background:var(--panel) }
+#serviceField form small { font-size:12.5px; color:var(--muted) }
+.keyRow { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px }
+.keyRow button { height:38px; padding:0 18px; border-radius:8px }
+#serviceField .preference:not(:has(button,a)) { padding-bottom:0 }
+#serviceField .preference:not(:has(button,a)) + form { border-top:0 }
+/* Install → Sign in → Ready above the next step. */
+.setupSteps { display:flex; align-items:center; gap:8px; margin:0; padding:12px 0 2px; list-style:none; font-size:12.5px; color:var(--muted) }
+.setupSteps li { display:flex; align-items:center; gap:6px; white-space:nowrap }
+.setupSteps li:not(:last-child) { flex:1 }
+.setupSteps li:not(:last-child)::after { content:''; flex:1; min-width:8px; height:1px; margin-inline-start:2px; background:var(--edge) }
+.setupSteps i { display:grid; place-items:center; width:18px; height:18px; border-radius:50%; box-shadow:inset 0 0 0 1px var(--edge); font-size:11px; font-style:normal; font-variant-numeric:tabular-nums }
+.setupSteps i svg { width:12px; height:12px }
+.setupSteps .done i { background:var(--accent-ink); box-shadow:none; color:var(--panel) }
+.setupSteps [aria-current] { font-weight:500; color:var(--text) }
+.setupSteps [aria-current] i { background:var(--text); box-shadow:none; color:var(--panel) }
+.serviceHint a { color:var(--accent-ink) }
+.serviceHint { margin:0; padding:0 0 13px; font-size:12.5px; line-height:1.4; color:var(--muted) }
+.serviceHint + .preference { border-top:1px solid var(--line) }
+.keyServices { display:flex; padding:3px; border-radius:9px; background:light-dark(#e6e9eb,#202325) }
+.keyServices button { flex:1 1 auto; height:30px; padding:0 8px; font-size:13px; font-weight:500 }
+.keyServices .on { background:light-dark(#fff,#3a4043); box-shadow:var(--float); color:var(--text) }
+#serviceField [data-busy] { display:inline-flex; align-items:center }
+#serviceField [data-busy]::before { content:''; flex:none; box-sizing:border-box; width:12px; height:12px; margin-inline-end:7px; border:2px solid; border-right-color:transparent; border-radius:50%; animation:serviceBusy .8s linear infinite }
+#serviceField [role=alert]:not(:empty) { display:block; padding:2px 0 12px; font-size:13px; color:light-dark(#b3261e,#ff9b8f) }
+@keyframes serviceBusy { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion:reduce) { #serviceField [data-busy]::before { animation-duration:3s } }
+
+.qualityTiles { margin:0 0 12px }
+.qualityTiles label { height:84px }
+.qualityTiles input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer }
+.qualityTiles label > svg { color:var(--muted) }
+.qualityTiles label:has(:checked) { background:var(--selected); border-color:var(--accent-ink); color:var(--accent-ink) }
+.qualityTiles label:has(:checked) > svg { color:inherit }
+.qualityTiles + .preference, .releaseNotes + .preference { border-top:1px solid var(--line) }
+.releaseNotes { justify-self:start; margin:0 0 14px; font-size:13px; color:var(--muted) }
+#cyclesDeviceLast { color:var(--muted) }
+#cyclesDeviceLast:empty { display:none }
+
+@media (max-width:520px) {
+  #action:has(.preferenceTabs), #action:has(#providerSetup) { padding:18px 16px 18px }
+  .preferenceTabs button { font-size:12px; letter-spacing:-.01em }
+  .preference > span:first-child { padding-inline-end:4px }
+  .services, .qualityTiles { gap:6px }
+  .services button { font-size:12px; letter-spacing:-.01em }
+  .keyServices button { padding:0 4px; font-size:12.5px }
+}
+
+.updateDot,.settingsEntry.updateReady::after { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent, #5288ff); margin-left:4px; }

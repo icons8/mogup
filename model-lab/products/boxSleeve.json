@@ -1,0 +1,17 @@
+{
+  "id": "boxSleeve",
+  "name": "Sleeved mailer box",
+  "category": "package",
+  "aliases": ["sleeved box", "box with a sleeve", "box with a cardboard band", "square mailer box"],
+  "source": "https://packhelp.com/p/sleeved-mailer-box/custom/",
+  "ref": "Packhelp, Sleeved Mailer Box FS23",
+  "measured": "The FS23 product page states 9.2 × 9.2 × 5/5.8 cm. The square side measures 92 × 92 mm, and two heights are given, 50 and 58 mm.",
+  "estimated": "The model uses the 58 mm height. The box stands on its edge with the square side of the sleeve facing the viewer for printing. The warm white board, the 1 mm corner radius and the 2 mm distance of the seam from the edge are approximate.",
+  "material": "paper",
+  "color": "#f7f4ec",
+  "shape": "box",
+  "size": [92, 92, 58],
+  "radius": 1,
+  "style": "sleeve",
+  "seam": 2
+}
