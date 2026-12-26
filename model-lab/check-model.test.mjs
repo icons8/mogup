@@ -28,6 +28,24 @@ const refused = (model, reason, name, others) => {
   assert(problems.some(p => reason.test(p)), JSON.stringify(problems))
 }
 
+test('everything the editor can save as a sketch passes', () => {
+  const read = file => readFileSync(join(here, '..', file), 'utf8')
+  const {readDesign} = Function(['assets/geometry.js', 'assets/garments.js', 'src/products.js', 'src/liquid.js'].map(read).join('\n') + '\nreturn {readDesign}')()
+  const library = readdirSync(join(here, 'products')).filter(name => name.endsWith('.json')).map(name => JSON.parse(read('model-lab/products/' + name)))
+  const guide = [...read('.agents/skills/mogup-model/SKILL.md').matchAll(/^- [^:\n]+: (\{"shape":"assembly".*\})\.?$/gm)].map(m => ({...JSON.parse(m[1]), measured: 'Width 160 mm'}))
+  const starts = [undefined, {liquid: true}, {liquid: true, liquidLevel: 40, liquidColor: '#aa3311'}, 'partly', 'open', {fold: 'open', pull: 50}, {strap: true}]
+  const shapes = new Set(), stood = new Set()
+  for (const raw of [...library, ...guide]) for (const start of starts) {
+    const saved = readDesign({...raw, start})
+    if (!saved) continue
+    shapes.add(saved.shape + ' ' + (saved.style || saved.binding || ''))
+    if (saved.start) stood.add(JSON.stringify(start))
+    assert.deepEqual(check(saved), [], raw.id + ' ' + JSON.stringify(start))
+  }
+  for (const shape of ['cup ', 'bottle ', 'card ', 'card envelope', 'card sticker', 'folder ', 'box tuck', 'book wire', 'badge ', 'assembly '])
+    assert(shapes.has(shape), shape)
+  assert.equal(stood.size, starts.length - 1, [...stood].join())
+})
 test('models of the library pass', () => {
   assert.deepEqual(check(mug), [])
   assert.deepEqual(check(box), [])
@@ -55,6 +73,8 @@ for (const [title, model, reason, name] of [
   ['a missing id', {...mug, id: undefined}, /"id" must be/],
   ['an unknown field', {...mug, script: 'run'}, /does not know the field "script"/],
   ['an unknown field inside another', {...mug, handle: {...mug.handle, texture: 'wood'}}, /does not know the field "handle\.texture"/],
+  ['a field written twice', JSON.stringify(mug).replace('{', '{"ref":"data:image/png;base64,AAAA",'), /written twice/],
+  ['a color as a list', {...mug, trimColor: ['#ffffff']}, /"trimColor" must not be a list/],
   ['a missing field', {...mug, category: undefined}, /"category" is missing/],
   ['a value Mogup would change', {...mug, material: 'gold'}, /"material" is "gold", but Mogup reads it as "paper"/],
   ['an unknown shape', {...mug, shape: 'mesh'}, /"shape" must be one of/],
@@ -75,6 +95,11 @@ for (const [title, model, reason, name] of [
   ['fields nested too deep', JSON.stringify(mug).replace('{', '{"extra":' + '['.repeat(5000) + ']'.repeat(5000) + ','), /nested too deep/],
 ]) test('refused: ' + title, () => refused(model, reason, name))
 
+test('every problem is named at once', () => {
+  const problems = check({...mug, texture: 'https://example.com/wood.png'}).join('\n')
+  assert.match(problems, /"texture" has a link to a picture/)
+  assert.match(problems, /does not know the field "texture"/)
+})
 test('refused: the id of another model, but a model may be changed', () => {
   refused(mug, /tumbler\.json already has this "id"/, 'mug-classic.json', new Map([[id, 'tumbler.json']]))
   assert.deepEqual(check(mug, 'mug-classic.json', new Map([[id, 'mug-classic.json']])), [])
@@ -115,6 +140,7 @@ test('a refusal takes one line of the log and cannot give GitHub a command', t =
   const result = run(file)
   assert.equal(result.status, 1)
   assert(result.stderr.trim().split('\n').every(line => line.startsWith('- ')), result.stderr)
-  writeFileSync(file, 'x\n::error::b')
+  writeFileSync(file, 'x\n::error::b ##[error]c')
+  assert(!run(file).stderr.includes('##['))
   assert(run(file).stderr.trim().split('\n').every(line => line.startsWith('- ')))
 })
