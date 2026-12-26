@@ -1,6 +1,7 @@
 # Contributing to Mogup
 
-Bug reports and fixes are welcome. For anything larger than a small fix, open an
+Bug reports, fixes and models you made in Mogup are welcome. A model goes to
+[community-models](community-models/README.md), one per pull request. For anything larger than a small fix, open an
 [issue](https://github.com/icons8/mogup/issues) first, so nobody spends a day on something that does not fit.
 
 The interface, the code comments and the documents are in English; please write issues and pull requests in English too.
