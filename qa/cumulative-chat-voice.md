@@ -2,7 +2,7 @@
 Isolated UI regression for A1–3 on Mac/Windows. No production profile, account, keys, real mic or paid endpoint. In a Python environment with Playwright + Pillow and its Chromium installed:
 
     python qa/cumulative-chat-voice.py
-    node --test server.test.mjs qa/capability-routing.test.mjs qa/delegation-settings.test.mjs qa/hosted-image-transfer.test.mjs
+    node --test tests/node/server.test.mjs qa/capability-routing.test.mjs qa/delegation-settings.test.mjs qa/hosted-image-transfer.test.mjs
 
 CHROMIUM_EXECUTABLE can point to an existing headless Chromium. MOGUP_CHAT_EVIDENCE sets output directory. SKIP_BEFORE=1 skips checking out baseline assets for the comparison. Optional MOGUP_QA_AUDIO / MOGUP_QA_RECORD_MS replace the synthetic 16 kHz mono WAV and recording duration. A saved capture is synthetic test input only, never a microphone recording. On Windows the output defaults to the OS temporary directory. No private app data should be used.
 

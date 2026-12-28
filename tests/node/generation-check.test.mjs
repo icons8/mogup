@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
+import english from '../../qa/english.cjs'
+
+// The comparison of a generated picture with the frame, on drawn pixels. No browser, no model.
+const W = 320, H = 240
+function picture(...rects) {
+  const data = new Uint8ClampedArray(W * H * 4)
+  for (const [x, y, w, h, color] of rects) for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) data.set(color, 4 * (b * W + a))
+  return {width: W, height: H, data, close() {}}
+}
+const gray = (v, alpha = 255) => [v, v, v, alpha]
+const wall = [0, 0, W, H, gray(244)], dusk = [0, 0, W, H, gray(20)], body = [110, 40, 100, 160]
+const silhouette = picture([...body, gray(150)])
+// Three letters of upright and level strokes.
+const word = color => [0, 14, 28].flatMap(x => [[140 + x, 100, 3, 16, color], [140 + x, 100, 10, 3, color], [140 + x, 113, 10, 3, color]])
+
+function load() {
+  const context = vm.createContext({
+    tr: english.tr, english: english.english, $: () => ({}), document: {addEventListener() {}}, addEventListener() {},
+    Event: class {}, IntersectionObserver: class {}, HTMLElement: class {}, customElements: {define() {}}, dispatchEvent() {}, render: {unavailable: () => false}, requireGraphics() {},
+    surface() { let from; return {canvas: {}, drawImage(image) { from = image }, getImageData: () => ({data: from.data})} },
+    createImageBitmap: async () => ({name: 'with the print'}),
+  })
+  context.window = context
+  vm.runInContext(readFileSync(new URL('../../shoot.js', import.meta.url), 'utf8'), context)
+  return context
+}
+
+const metal = {silhouette, reference: picture(wall, [...body, gray(150)])}
+// A glint down the left side and another one across the shoulder, each fading along its length.
+const fade = [170, 190, 210, 230, 250]
+const glints = fade.flatMap((v, n) => [[122, 80 + 6 * n, 3, 120 - 6 * n, gray(v)], [150 + 6 * n, 54, 60 - 6 * n, 3, gray(v)]])
+test('two glints on metal, far from each other, are not lettering', () => {
+  assert.equal(load().matchesFraming(picture(dusk, [...body, gray(150)], ...glints), metal), true)
+})
+test('a word on bare metal is still found, with the glints and without', () => {
+  for (const shine of [[], glints]) for (const color of [gray(15), gray(255)])
+    assert.equal(load().matchesFraming(picture(dusk, [...body, gray(150)], ...shine, ...word(color)), metal), false)
+})
+
+// The liquid and the thick base of a vial. In the answer their lines are fainter than the new
+// backdrop bent right beside them.
+const lines = (y, v) => [[111, y, 98, 40, gray(v)], [111, y + 80, 98, 12, gray(v)]]
+const bent = [80, 120, 160, 172].map(y => [111, y + 6, 98, 2, gray(30)])
+const clear = picture(wall, [...body, gray(170)], ...lines(80, 90))
+const vial = {silhouette, reference: clear, relit: clear}
+test('a line of glass may be fainter than the backdrop bent beside it, a seam of an opaque product may not', () => {
+  const {matchesFraming} = load(), answer = picture(dusk, [...body, gray(170)], ...lines(80, 150), ...bent)
+  assert.equal(matchesFraming(answer, {...vial, opaque: picture()}), true)
+  assert.equal(matchesFraming(answer, vial), false)
+  // Without the second light a reflection cannot be told from a line of the glass.
+  assert.equal(matchesFraming(answer, {...vial, relit: undefined, opaque: picture()}), false)
+})
+test('glass with its lines in other places is another product', () => {
+  assert.equal(load().matchesFraming(picture(dusk, [...body, gray(170)], ...lines(62, 90)), {...vial, opaque: picture()}), false)
+})
+test('a word on glass is still found', () => {
+  const reference = picture(wall, [...body, gray(170)])
+  for (const color of [gray(15), gray(255)])
+    assert.equal(load().matchesFraming(picture(dusk, [...body, gray(170)], ...word(color)), {silhouette, opaque: picture(), reference}), false)
+})
+test('another outline is refused, for glass as well', () => {
+  const wide = picture(dusk, [70, 80, 180, 90, gray(170)])
+  assert.equal(load().matchesFraming(wide, {...vial, opaque: picture()}), false)
+  assert.equal(load().matchesFraming(wide, metal), false)
+})
+
+// blank: the view matches, the surface does not. view: the view matches.
+async function examine({view, print = true, blank = false, inPlace = false, ...asked}) {
+  const context = load()
+  context.matchesFraming = (image, {drawn, outline}) => outline ? view : drawn ? view : blank
+  context.printInPlace = () => inPlace
+  context.artworkInk = () => ({})
+  const image = {name: 'as returned', width: 1280, height: 960, close() {}}, guide = {artwork: print ? {w: 1600, h: 1200} : null}
+  const take = await context.finishTake(image, guide, () => context.takeProblem(image, guide, asked))
+  return [take.check, take.picture.name, take.check && context.takeAdvice(take.check, print)]
+}
+test('a blank product in the right view is kept for review with the real print on it', async () => {
+  assert.deepEqual(await examine({view: true, printed: false}), ['surface', 'with the print', english.tr('shoot.checkTheSurface')])
+})
+test('marks on a product without a print get their own hint, another view does not become one', async () => {
+  for (const printed of [true, false]) {
+    assert.deepEqual(await examine({view: true, print: false, printed}), ['surface', 'as returned', 'Check the product for marks that are not yours'])
+    assert.deepEqual(await examine({view: false, print: false, printed}), ['view', 'as returned', english.tr('shoot.checkTheView')])
+    assert.deepEqual(await examine({view: false, print: false, printed, moved: true}), ['angle', 'as returned', english.tr('shoot.checkTheNewAngle')])
+    assert.deepEqual(await examine({view: true, blank: true, print: false, printed}), ['', 'as returned', ''])
+  }
+})
+test('the real print is not put over another view, nor over a print the model drew', async () => {
+  assert.deepEqual(await examine({view: false, printed: false}), ['view', 'as returned', english.tr('shoot.checkTheView')])
+  for (const blank of [true, false])
+    assert.deepEqual(await examine({view: true, blank, printed: true}), ['artwork', 'as returned', english.tr('shoot.checkTheArtwork')])
+})
+test('a requested new view is called a new angle and still waits for the person', async () => {
+  assert.deepEqual(await examine({view: false, printed: true, moved: true}), ['angle', 'as returned', 'New angle · check the shape and the print'])
+  assert.deepEqual(await examine({view: true, printed: true, moved: true}), ['artwork', 'as returned', english.tr('shoot.checkTheArtwork')])
+})

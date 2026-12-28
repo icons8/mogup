@@ -5,7 +5,7 @@ An isolated, narrow candidate on native 54b0cafd74fe2e5344c85524f2d8259ccf698aca
 All patterns algorithmic/original; no external texture datasets. Optical appearance was checked in two independent rounds and a production-server rerun. Ordinary browser/Filament only; no Electron desktop GPU performance claim. Reproduce from repo root:
 ```
 node --test pilot/cloth/*.test.cjs
-node --test --test-name-pattern='every script and stylesheet' server.test.mjs
+node --test --test-name-pattern='every script and stylesheet' tests/node/server.test.mjs
 MOGUP_CHROME=/path/to/chromium python pilot/cloth-weaves/check.py /tmp/weaves-ui
 MOGUP_CHROME=/path/to/chromium python pilot/cloth-weaves/proof.py /tmp/weaves-renders
 MATC=/path/to/filament-1.53.4/bin/matc python pilot/cloth-weaves/compile.py

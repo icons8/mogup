@@ -80,7 +80,7 @@ in the public domain.
   SIL OFL 1.1, the license text is in `assets/OFL.txt`.
 - `examples/Readme-get-*.svg`: the Apple, Windows and Linux marks come from [Simple Icons](https://simpleicons.org), CC0 1.0.
   The marks belong to their owners.
-- `mogup icon*`, `examples/Readme-mark-*.svg`, `native/tauri-metal/icons/`, `native/tauri-metal/ui/logo.svg`: the logo
+- `native/icon/`, `examples/Readme-mark-*.svg`, `native/tauri-metal/icons/`, `native/tauri-metal/ui/logo.svg`: the logo
   of Mogup. It is not covered by the Apache License as a trademark.
 
 ## lucide-react 1.94.0

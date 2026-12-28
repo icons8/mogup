@@ -16,7 +16,7 @@ SwiftShader; set `MOGUP_ANGLE=d3d11` (or `metal`, `gl`) to use the graphics card
 
 Bake the samples again after changing the light, the calibration shape or a coating, and compare them at 48 and 64 CSS pixels. When
 you replace the files, change the version in their URL in material-library.js, static-assets.mjs, bake.py, bake-catalog.py,
-server.test.mjs, qa/fine-paper/contract.test.mjs and pilot/coverage.
+tests/node/server.test.mjs, qa/fine-paper/contract.test.mjs and pilot/coverage.
 
 ## Adding a family
 
@@ -41,5 +41,5 @@ UVs and position are not saved. A saved material that does not suit the selected
 
 ```sh
 MOGUP_CHROMIUM=/path/to/chromium python pilot/material-swatches/catalog-ui.py /tmp/mogup-catalog-proof
-node --test pilot/material-swatches/catalog.test.cjs server.test.mjs pilot/finish-lab/catalog.test.mjs pilot/finish-lab/composed-finishes.test.cjs pilot/cloth/textile.test.cjs
+node --test pilot/material-swatches/catalog.test.cjs tests/node/server.test.mjs pilot/finish-lab/catalog.test.mjs pilot/finish-lab/composed-finishes.test.cjs pilot/cloth/textile.test.cjs
 ```

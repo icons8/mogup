@@ -10,13 +10,13 @@ In a single Tauri window, buttons and gestures control native Google Filament. T
 
 ## App icons
 
-The originals are in the project root. For Mac, the macOS Default variant was exported from `mogup icon.icon` in Icon Composer. `icons/icon.icns` contains 128, 256 and 512 point sizes at 1× and 2×. macOS builds the smaller variants itself. When the 16 and 32 point sizes were added explicitly, Finder on the test Mac drew a second frame. The `bundle.sh` script copies the icon before the app is signed. For Windows, `icons/icon.ico` with sizes from 16 to 256 pixels was built from `mogup icon-iOS-Default-1024@1x.png`. `icons/icon.png` is a copy of the 128 × 128 variant for Tauri. Export these files again when the originals change.
+The originals are in [native/icon](../icon). For Mac, the macOS Default variant was exported from `mogup icon.icon` in Icon Composer. `icons/icon.icns` contains 128, 256 and 512 point sizes at 1× and 2×. macOS builds the smaller variants itself. When the 16 and 32 point sizes were added explicitly, Finder on the test Mac drew a second frame. The `bundle.sh` script copies the icon before the app is signed. For Windows, `icons/icon.ico` with sizes from 16 to 256 pixels was built from `mogup icon-iOS-Default-1024@1x.png`. `icons/icon.png` is a copy of the 128 × 128 variant for Tauri. Export these files again when the originals change.
 
 To rebuild the Mac icon, run the commands below from the project root. The script extends the edge of the artwork under the system mask, so that no white hairlines appear in the Dock. Compare the icon of the built app on a light and a dark background, because the system mask is not applied when you view the ICNS file itself.
 
 ```sh
 work=$(mktemp -d)
-"/Applications/Icon Composer.app/Contents/Executables/ictool" "$PWD/mogup icon.icon" --export-image --output-file "$work/mac.png" --platform macOS --rendition Default --width 1024 --height 1024 --scale 2
+"/Applications/Icon Composer.app/Contents/Executables/ictool" "$PWD/native/icon/mogup icon.icon" --export-image --output-file "$work/mac.png" --platform macOS --rendition Default --width 1024 --height 1024 --scale 2
 swift native/tauri-metal/iconset.swift "$work/mac.png" "$work/mogup.iconset"
 iconutil -c icns -o native/tauri-metal/icons/icon.icns "$work/mogup.iconset"
 ```
