@@ -20,13 +20,14 @@ async function loadCatalogPack(){
  if(catalogPack)return catalogPack
  if(!catalogPromise)catalogPromise=fetch('assets/catalog-finish-pack.json').then(r=>{if(!r.ok)throw Error('catalog pack unavailable');return r.json()}).then(p=>{
    if(p.version!==1||!Array.isArray(p.programs)||p.programs.length!==2)throw Error('incompatible catalog pack')
-   return catalogPack=p.programs.map(v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0)))
+   return catalogPack=p.programs.map(unpack)
  }).catch(e=>{catalogPromise=null;throw e})
  return catalogPromise
 }
 // Foil, metallic and soft-touch stocks exist on paper. Lathe rings and zinc spangle do not.
 const paperCatalog=Object.freeze(['soft','steel','leaf','ocean','brushed','chrome','holoPastel','holoSilver','holoDark','holoGrain'])
 function catalogEligible(o,id){
+ if(o.anyFinish)return !o.glass
  if(paperFinishEligible(o))return !id||paperCatalog.includes(id)
  const p=products[o.kind];return !o.glass && (['cup','can','bottle'].includes(o.kind)||!!p && !p.device && ['ceramic','plastic','metal'].includes(p.material))
 }

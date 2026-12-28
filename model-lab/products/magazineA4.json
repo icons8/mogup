@@ -1,0 +1,17 @@
+{
+  "id": "magazineA4",
+  "name": "Magazine A4",
+  "category": "print",
+  "aliases": ["magazine", "a4 magazine", "closed magazine", "perfect bound magazine", "catalogue", "magazine cover"],
+  "source": "https://www.lepcolourprinters.com.au/wp-content/uploads/2017/02/LEP17_A4Magazine-Burst-Bound-1.pdf",
+  "ref": "LEP Colour Printers · A4 magazine template, burst bound",
+  "measured": "The template gives a trimmed page of 210 × 297 mm and a score 7 mm from the spine. CMYK Online (https://www.cmykonline.com.au/help-centre/product-information/perfect-binding/) gives a 3 mm spine for 48 pages on 100 g/m² paper.",
+  "estimated": "The 4 mm spine stands for about 64 pages. The thickness of the cover and the slight rounding of the spine are chosen for the mockup. The score of the cover is not shown.",
+  "material": "paper",
+  "color": "#d54637",
+  "shape": "book",
+  "size": [210, 297, 4],
+  "radius": 0,
+  "binding": "perfect",
+  "flush": true
+}

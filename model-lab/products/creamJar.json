@@ -1,0 +1,34 @@
+{
+  "id": "creamJar",
+  "name": "Opal glass cream jar 50 ml",
+  "category": "bottle",
+  "aliases": ["cream jar", "cosmetic jar", "opal glass jar", "skincare jar", "face cream jar"],
+  "source": "https://www.thecarycompany.com/media/pdf/specs/30W371.pdf#page=2",
+  "ref": "The Cary Company 30W371, 2 oz straight-sided glass jar 53-400, drawing A019819A; lid 67WWPS, drawing CQA-10509",
+  "measured": "From the drawing of the jar: Ø2.156 in (54.76 mm), height 1.922 in (48.82 mm), foot radius 0.172 in, shoulder radius 0.062 in, neck Ø50.1 mm, mouth at least Ø1.578 in (40.08 mm), decoration area 1.062 in (27 mm) high, starting 0.25 in above the foot. From the drawing of the lid (https://www.thecarycompany.com/media/pdf/specs/67WWPS.pdf#page=2): Ø55.37 mm, height 11.43 mm, depth 10.16 mm, smooth sides and top.",
+  "estimated": "The jar in the drawing is flint glass. The white opal glass is chosen for the mockup, with the same mould size. The wall of 4.4 mm and the base of 4.3 mm are calculated from the overflow capacity of 74 ml and the weight of 82 g. The lid stands 1.9 mm above the shoulder, as its depth and a 1 mm liner give. The thread is simplified and the edge of the lid is slightly rounded.",
+  "material": "ceramic",
+  "color": "#f3e9da",
+  "shape": "bottle",
+  "profile": [
+    [23.01, 0], [23.58, 0.04], [24.14, 0.15], [24.68, 0.33], [25.2, 0.59], [25.67, 0.9], [26.1, 1.28],
+    [26.48, 1.71], [26.79, 2.19], [27.05, 2.7], [27.23, 3.24], [27.34, 3.8], [27.38, 4.37],
+    [27.38, 6.35], [27.38, 33.32],
+    [27.38, 35.23], [27.33, 35.64], [27.17, 36.01], [26.92, 36.34], [26.59, 36.59], [26.22, 36.75], [25.81, 36.8],
+    [25.3, 36.95], [25.2, 37.3], [25.2, 38.7]
+  ],
+  "wall": 4.4,
+  "base": 4.3,
+  "print": [6.35, 33.32],
+  "polymer": [4.4, 0, 0, 4.4],
+  "cap": {
+    "radius": 27.69,
+    "height": 11.43,
+    "color": "#f96a2c",
+    "profile": [
+      [0, 0], [27.3, 0], [27.58, 0.12], [27.69, 0.4],
+      [27.69, 10.43], [27.66, 10.69], [27.56, 10.93], [27.4, 11.14], [27.19, 11.3], [26.95, 11.4], [26.69, 11.43], [0, 11.43]
+    ],
+    "plastic": true
+  }
+}

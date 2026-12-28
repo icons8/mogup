@@ -17,7 +17,7 @@ test('lossless HDRI has the same bytes and URL; the archive remains private and 
   await writeFile(join(assets,'products.js.gz'),gzipSync(bytes))
   assert(files.has('assets/products.js'));assert(!files.has('assets/products.js.gz'))
   assert.deepEqual(await readStaticAsset('assets/products.js',base),bytes)
-  await writeFile(join(assets,'products.js.gz'),gzipSync(Buffer.alloc(129*1024)))
+  await writeFile(join(assets,'products.js.gz'),gzipSync(Buffer.alloc(packedLimits.get('assets/products.js')+1)))
   await assert.rejects(readStaticAsset('assets/products.js',base))
   for(const [file,limit] of packedLimits) {
     assert(files.has(file),file);assert(!files.has(file+'.gz'),file)

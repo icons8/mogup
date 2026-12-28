@@ -48,7 +48,7 @@
   color-scheme: light;
   --panel: #fff;
   --bg: #fff;
-  --rail-bg: #f6f5f3;
+  --rail-bg: #fff;
   --text: #2b1420;
   --primary: #2b1420;
   --primary-text: #fffaf3;
@@ -57,11 +57,11 @@
   --accent: #1d5a47;
   --accent-ink: #1d5a47;
   --muted: #6f6268;
-  --edge: #2b142026;
-  --outline-image: #2b142012;
-  --line: #ebe7e2;
+  --edge: #0000001a;
+  --outline-image: #0000000f;
+  --line: #eae8e5;
   --hover: #2b14200a;
-  --soft: #f6f3ef;
+  --soft: #f6f5f2;
   --selected: #d9f5ea;
   --stage: #edeae6;
   --grid: #6b4a3a18;
@@ -84,7 +84,7 @@ body {
 button {
   padding: 6px 9px;
   gap: 6px;
-  transition-duration: 150ms;
+  transition-duration: var(--motion-fast);
 }
 button:where(:enabled:hover),
 .ico:enabled:hover,
@@ -398,6 +398,9 @@ main aside .seg .on { box-shadow: var(--float) }
   height: 2.9em;
   font-weight: 450;
 }
+/* A name with a size is never cut: it takes a second line and its row grows. */
+.sceneItem button:first-child:has(> .sized) { height: auto; min-height: 2.9em }
+.sceneItem .clip.sized { white-space: normal; text-align: left; line-height: 1.25 }
 .sceneItem.off button:first-child { opacity: .48 }
 .sceneItem img { width: 2.2em }
 .brandKit { margin: 0 var(--gap); background:none; justify-content:start; gap:9px }
@@ -509,19 +512,23 @@ dialog {
   border-radius: 50%;
   box-shadow: 0 2px 9px #11182c1a, inset 0 0 0 1px #ffffff70;
 }
-#work:has(.quickActions) #axis.opposite { right:auto; left:0; top:44px }
+#work:has(.quickActions:not(.leaving)) #axis.opposite { right:auto; left:0; top:44px }
 .axisDiagram .axisArm { pointer-events: auto; cursor: move }
 .axisDiagram line.axisHit { stroke:transparent; stroke-width:10; pointer-events:stroke }
-.axisDiagram .axisArm:hover line:not(.axisHit) { stroke-width:4 }
 .axisDiagram line { stroke: currentColor; stroke-width: 2.5; pointer-events:none }
+/* While an axis is dragged only that one is lit, whatever the pointer passes over. */
+.axisDiagram:not(:has(.active)) .axisSlide:is(:hover,.hovered) line:not(.axisHit), .axisDiagram .axisSlide.active line:not(.axisHit) { stroke-width:4 }
 .axisDiagram .orbitRing { fill:none; stroke: currentColor; stroke-width: 2; opacity: .48; pointer-events:stroke }
 .axisDiagram .orbitRing path:last-child { stroke-width: 16; pointer-events:stroke }
-.axisDiagram .orbitRing:is(:hover,.active) path:first-of-type { fill: currentColor; fill-opacity: .1 }
+.axisDiagram .orbitRing path:first-of-type { fill: currentColor; fill-opacity: 0 }
+.axisDiagram:not(:has(.active)) .orbitRing:is(:hover,.hovered) path:first-of-type, .axisDiagram .orbitRing.active path:first-of-type { fill-opacity: .1 }
 .axisDiagram .axisTipHit { fill: transparent; stroke: none; pointer-events: all }
-.axisDiagram .orbitRing:is(:hover,.active) { stroke-width: 3.5; opacity: 1 }
+.axisDiagram:not(:has(.active)) .orbitRing:is(:hover,.hovered), .axisDiagram .orbitRing.active { stroke-width: 3.5; opacity: 1 }
+.axisDiagram:not(:has(.active)):has([data-axis]:is(:hover,.hovered)) .axisSlide:not(:hover,.hovered), .axisDiagram:has(.active) .axisSlide:not(.active) { opacity: .35 }
+.axisDiagram:not(:has(.active)):has([data-axis]:is(:hover,.hovered)) .orbitRing:not(:hover,.hovered), .axisDiagram:has(.active) .orbitRing:not(.active) { opacity: .16 }
 .axisDiagram circle { fill: currentColor; stroke: white; pointer-events: all; cursor: pointer }
 .axisDiagram .axisOrigin circle { fill:var(--on-accent); cursor:grab; stroke-width:1.5 }
-.axisDiagram g:hover circle:not(.axisTipHit) { stroke: var(--on-accent); stroke-width: 2 }
+.axisDiagram:not(:has(.active)) :is(g:hover,.hovered) circle:not(.axisTipHit), .axisDiagram .active circle:not(.axisTipHit) { stroke: var(--on-accent); stroke-width: 2 }
 .axisDiagram text { font: 700 10px Inter; fill: var(--on-accent); text-anchor: middle; pointer-events:none }
 .popover {
   display: grid;
@@ -728,7 +735,7 @@ dialog {
   #inspectorBody [data-group=light] > summary > .groupValue { order: 1; flex: 1 0 100%; max-width: none; padding-left: 24px }
 }
 @media (prefers-reduced-motion:no-preference) {
-  #inspectorBody :is(summary,.rowButton,.mcMore) > svg:last-child, #context .popover.light summary > svg:last-child { transition: transform .15s ease }
+  #inspectorBody :is(summary,.rowButton,.mcMore) > svg:last-child, #context .popover.light summary > svg:last-child { transition: transform var(--motion-slow) var(--ease-drawer) }
 }
 /* Rows inside a block reach both edges of the panel, so the icons stay on one line. */
 #panel .block :is(.sceneGroup, .rowButton, .mcMore), #panel .block :is(.mapAdjust, .moreViews, .packExamples) > summary { margin-inline: calc(-1 * (var(--gap) + 2px)) }
@@ -934,7 +941,7 @@ input[type='color'] {
   font-size: 12px;
 }
 #toast:has(button) { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 18px }
-#toast button { pointer-events: auto; flex: none; color: var(--text) }
+#toast button { pointer-events: auto; flex: none; background: var(--panel); color: var(--text) }
 /* Looks like the toast, but stays, has a button and leaves the chat field free. */
 #saveNotice {
   position: fixed;
@@ -1161,7 +1168,7 @@ body > #chat.intro { width:min(780px,calc(100% - var(--library-width) - 64px)); 
 #chat.intro #composer { flex-wrap:wrap; padding:12px; gap:6px }
 body > #chat.intro { --chat-corner:30px }
 #chat.intro #composer #question { order:-1; flex:1 0 100%; min-height:var(--intro-height); max-height:20vh; padding:4px 6px; font-size:16px; line-height:1.4; white-space:pre-wrap; overflow:auto }
-#chat.intro #composer #models { margin-left:auto; padding-inline:10px; background:var(--soft); border-radius:20px }
+#chat.intro #composer #models { margin-inline-start:auto; padding-inline:10px; background:var(--soft); border-radius:20px }
 #chat.intro #composer button:not(#models) { width:34px; height:34px }
 #chat.intro #modelMenu { max-height:52dvh }
 body:has(> #chat.intro) .library .shelf { margin-bottom:var(--chat-space); padding-bottom:20px }
@@ -1178,7 +1185,6 @@ body:has(> #chat.intro) .library .shelf { margin-bottom:var(--chat-space); paddi
 .homeCollection .product { font-size:15px; font-weight:600 }
 .homeCollection .product img { aspect-ratio:1.5 }
 .homeCollection .product small { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:460; margin:0 }
-.homeCases .product img { outline:1px solid var(--outline-image); outline-offset:-1px }
 .homeCases .recent .product:hover img { outline:2px solid var(--accent); outline-offset:2px }
 .caseLinks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
 .caseLinks .projectRow { width:100%; flex-direction:row; align-items:center; min-width:0; gap:9px; padding:5px; background:var(--rail-bg); border:1px solid var(--line); border-radius:calc(var(--radius) + 2px) }
@@ -1279,7 +1285,7 @@ body:has(> #chat.intro) .library .shelf { margin-bottom:var(--chat-space); paddi
   flex-direction: column;
   align-items: stretch;
   justify-content: start;
-  text-align: left;
+  text-align: start;
   padding: 0;
   gap: 7px;
   border: 0;
@@ -1293,7 +1299,11 @@ body:has(> #chat.intro) .library .shelf { margin-bottom:var(--chat-space); paddi
   border-radius: 9px;
   display: block;
   background: var(--soft);
+  outline: 1px solid var(--outline-image);
+  outline-offset: -1px;
 }
+/* The light backdrop of the library glares in a dark window. An opened mockup and the work of a person keep their exact colors. */
+:root:not([data-theme='light']) .shelf :is(.product:not(.projectRow), .folderCard) img[src] { filter: brightness(.82) saturate(1.12) }
 /* A card whose picture is still being drawn. Same light as on a photo in progress. */
 img[data-preview]:not([src]) {
   background: radial-gradient(ellipse 24% 75% at 48% 28%, #fff9, transparent),
@@ -1302,7 +1312,7 @@ img[data-preview]:not([src]) {
   background-position: 50% 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  img[data-preview]:not([src]) { animation: previewShimmer 2.6s ease-in-out infinite alternate }
+  img[data-preview]:not([src]) { animation: previewShimmer var(--motion-shimmer) ease-in-out infinite alternate }
 }
 @keyframes previewShimmer {
   from { background-position: 100% 0 }
@@ -1448,7 +1458,7 @@ body:has(.library) > #chat {
   #work #chat::after, #work #chat :is(#composer, #composerHost, .voiceInline) { --chat-corner:24px }
   #work #chat #composer { flex-wrap:wrap; height:auto; padding:5px; gap:2px }
   #work #composer #question { flex:1 0 100%; order:-1; padding:0 6px }
-  #work #composer #models { margin-left:auto; max-width:min(36%, 100% - 120px) }
+  #work #composer #models { margin-inline-start:auto; max-width:min(36%, 100% - 120px) }
 }
 @container studio (width < 440px) {
   #context .dock:has(.takeView) { flex-wrap: wrap; max-width: calc(100% - var(--axis-size) - 8px) }
@@ -1777,12 +1787,16 @@ dialog.floating > .spread {
 .cameraBall line { stroke:currentColor; stroke-width:1.5; stroke-linecap:round; pointer-events:none }
 .cameraBall line.axisHit { stroke:transparent; stroke-width:20; pointer-events:stroke }
 .cameraBall .axisArm { cursor:move }
-.cameraBall .axisArm:hover line:not(.axisHit) { stroke-width:3 }
+#axis:not([data-move]) .axisArm:is(:hover,.hovered) line:not(.axisHit) { stroke-width:3 }
 :is(#axis[data-move=X] .axis-X, #axis[data-move=Y] .axis-Y, #axis[data-move=Z] .axis-Z) line:not(.axisHit) { stroke-width:3 }
+:is(#axis[data-move=X], #axis:not([data-move]):has(.axis-X:is(:hover,.hovered))) .cameraBall > :is(.axis-Y,.axis-Z),
+:is(#axis[data-move=Y], #axis:not([data-move]):has(.axis-Y:is(:hover,.hovered))) .cameraBall > :is(.axis-X,.axis-Z),
+:is(#axis[data-move=Z], #axis:not([data-move]):has(.axis-Z:is(:hover,.hovered))) .cameraBall > :is(.axis-X,.axis-Y) { opacity:.35 }
 .cameraBall circle { fill:currentColor }
 .cameraBall .axisTipHit { fill:transparent; pointer-events:all }
 .cameraBall .axisKnob { cursor:grab }
-.cameraBall .axisKnob:hover circle:not(.axisTipHit) { stroke:var(--on-accent); stroke-width:1.5 }
+.cameraBall .axisKnob circle:not(.axisTipHit) { stroke:var(--on-accent); stroke-width:0 }
+.cameraBall .axisKnob:is(:hover,.hovered) circle:not(.axisTipHit) { stroke-width:1.5 }
 #axis svg {
   pointer-events: auto;
   cursor: grab;
@@ -1860,10 +1874,8 @@ dialog.floating > .spread {
 .quickFinish .finish { width:36px; height:36px }
 .quickFinish .on { border-color:var(--action); background:var(--selected); color:var(--text) }
 @media (prefers-reduced-motion:no-preference) {
-  .selectionAdd svg { transition:rotate .18s ease }
+  .selectionAdd svg { transition:rotate var(--motion-fast) var(--ease-out) }
   #gizmos:has(#selectionMenu:popover-open) .selectionAdd svg { rotate:45deg }
-  #selectionMenu:popover-open, .quickFinish { animation:selectReveal .17s ease-out }
-  @keyframes selectReveal { from { opacity:0; transform:translateY(-4px) scale(.97) } }
 }
 @container studio (width < 550px) {
   #work:has(.quickActions.parked) #chat > .chatStack { bottom:calc(100% + 102px) }
@@ -1907,14 +1919,15 @@ dialog:has(#havenQuery) { width:min(750px,93vw) }
 /* Brief feedback for deliberate pointer actions; canvas controls stay still. */
 @media (prefers-reduced-motion: no-preference) {
   :is(.homePopular, .homeCollection, #composer, #tools, #panel) button {
-    transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 100ms, color 100ms;
+    transition: opacity var(--motion-fast) var(--ease-out), background-color var(--motion-quick), color var(--motion-quick),
+      border-color var(--motion-quick), box-shadow var(--motion-quick);
   }
   :is(.homePopular, .homeCollection, #composer, #tools, #panel) button:enabled:active {
     opacity: .72;
   }
   @media (hover: hover) and (pointer: fine) {
     :is(.homePopular, .homeCollection) button img {
-      transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+      transition: opacity var(--motion-fast) var(--ease-out);
     }
     :is(.homePopular, .homeCollection) button:hover img { opacity: .88 }
   }
@@ -1988,7 +2001,9 @@ dialog:has(#havenQuery) { width:min(750px,93vw) }
 .homeOtherCases { margin-top:12px }
 .homePopular .recent { row-gap:14px }
 .homePopular .product { gap:8px }
-.homePopular .product span, .homeCollection .product .clip { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.homeCollection .product .clip { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+/* A name too long for a narrow window takes a second line; it is never cut. */
+.homePopular .product span { white-space:normal; text-align:center }
 .homeCollection .product .spread { gap:12px }
 @media(min-width:971px) and (max-height:960px) {
   #overview .homeLead .caseSpread { min-height:clamp(150px,60vh - 272px,280px) }
@@ -2004,15 +2019,15 @@ dialog:has(#havenQuery) { width:min(750px,93vw) }
   select, ::picker(select) { appearance:base-select }
   /* The height and the left edge of the text are those of the system field. */
   select {
-    align-items:center; position:relative; padding-right:30px !important;
+    align-items:center; position:relative; padding-inline-end:30px !important;
     overflow:hidden; white-space:nowrap; line-height:1.4; text-indent:4px
   }
   /* A long name ends before the arrow. */
-  select::after { content:''; position:absolute; inset:2px 0 2px auto; width:30px; background:inherit }
+  select::after { content:''; position:absolute; inset-block:2px; inset-inline-end:0; width:30px; background:inherit }
   #pt select::after { content:none } /* a see-through field would show it; its names are short */
   .kitType select::after { background:var(--soft) } /* the field has no fill of its own, this is the one of the tile */
   select::picker-icon {
-    content:''; position:absolute; z-index:1; top:calc(50% - 7px); right:10px; width:14px; height:14px; background:currentColor;
+    content:''; position:absolute; z-index:1; top:calc(50% - 7px); inset-inline-end:10px; width:14px; height:14px; background:currentColor;
     mask:var(--chevron-down) center/100% no-repeat; scale:1 -1
   }
   select:open::picker-icon { scale:1 }
@@ -2024,19 +2039,24 @@ dialog:has(#havenQuery) { width:min(750px,93vw) }
     font-size:13px; font-weight:400
   }
   select option {
-    display:block; position:relative; min-height:36px; padding:0 36px 0 10px; border-radius:9px; line-height:36px; text-indent:0;
+    display:block; position:relative; min-height:36px; padding:0; padding-inline:10px 36px; border-radius:9px; line-height:36px; text-indent:0;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer
   }
   select option:is(:hover,:focus-visible) { background:var(--selected); color:var(--text); outline:0 }
   select option:disabled { background:none; color:var(--muted); cursor:default }
   select option::checkmark {
-    content:''; position:absolute; top:10px; right:10px; width:16px; height:16px; background:currentColor;
+    content:''; position:absolute; top:10px; inset-inline-end:10px; width:16px; height:16px; background:currentColor;
     mask:var(--check) center/100% no-repeat
-  }
-  @media (prefers-reduced-motion:no-preference) {
-    select:open::picker(select) { animation:selectReveal .17s ease-out }
   }
 }
 /* The font opens its own window, but looks like the list of styles next to it. */
 .fontField > :is(#font, #fontStyle) { height:36px; padding:0 10px; background:var(--panel); border:1px solid var(--edge); box-shadow:inset 0 1px 2px #0000000a; font-size:12px; font-weight:400; text-indent:0 }
 .fontField > #fontStyle:disabled { color:var(--muted) }
+
+/* A language written from right to left turns the windows, the menus and the chat. The panels and the canvas keep their places. */
+html[data-rtl] :is(dialog, #chat, #selectionMenu, #toast, #saveNotice), html[data-rtl] ::picker(select) { direction:rtl }
+html[data-rtl] :is(dialog, #chat, #selectionMenu) .turns { scale:-1 1 }
+/* Each line reads in the direction of its own words and stands at the side of its window. */
+html[data-rtl] :is(p, small, h2, h3, label, button, textarea, input) { unicode-bidi:plaintext }
+html[data-rtl] :is(p, small, h2, h3, label) { text-align:-webkit-match-parent; text-align:match-parent }
+html[data-rtl] #effortTrack { direction:ltr }

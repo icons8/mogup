@@ -14,12 +14,60 @@
       return bytes=new Uint8Array(cube.buffer)
     }}
 }
+// Studio sets built from softboxes: [azimuth, elevation, half width, half height, power, soft edge] in degrees, 0 faces
+// the camera, + is to its right. They are computed on first use, so they add nothing to the download.
+const studioRigs = {
+  strips:{name:'Long strips', amb:.22, boxes:[[-72,10,16,70,9,6],[78,10,8,70,7,6],[0,80,180,14,2.5,6]]},
+  key:{name:'Large softbox', amb:.35, top:.3, boxes:[[-34,36,34,30,7,12],[62,14,18,45,3,10]]},
+  side:{name:'Side softbox', amb:.24, top:.3, boxes:[[-46,28,16,26,15,9],[128,10,20,45,5,10]]},
+  // Beside a lamp: an even fill with two thin lines. Glaze and plastic draw them, paper and cloth are too rough to.
+  line:{name:'Fill with lines', amb:.28, boxes:[[-58,18,7,60,34,3],[84,15,5,62,18,3]]},
+}
+function rigPanorama({amb,top=0,boxes}) {
+  const w=256,h=128,data=new Float32Array(w*h*4)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const el=90-(j+.5)*180/h, az=270-(i+.5)*360/w
+    let v=amb+top*Math.max(0,Math.sin(el*rad))
+    for(const [a,e,bw,bh,power,soft] of boxes){
+      const side=(d,r)=>{const x=Math.min(1,Math.max(0,(r+soft-d)/(2*soft)));return x*x*(3-2*x)}
+      const k=side(Math.abs((az-a+900)%360-180),bw)*side(Math.abs(el-e),bh)
+      v+=k*(power-v)
+    }
+    data.set([v,v,v,1],4*(j*w+i))
+  }
+  return {w,h,data,flip:false}
+}
+for(const [id,rig] of Object.entries(studioRigs)) {
+  let built
+  const map=()=>built ||= filterPanorama(rigPanorama(rig))
+  const cards=rig.boxes.map(([a,e,bw,bh])=>'%3Cpath fill="%23fff" d="M'+((a+180)/90-bw/90).toFixed(2)+' '+((90-e-bh)/60).toFixed(2)+'h'+(bw/45).toFixed(2)+'v'+(bh/30).toFixed(2)+'h-'+(bw/45).toFixed(2)+'z"/%3E').join('')
+  studioMaps[id]={name:rig.name,
+    preview:('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"%3E%3Cpath fill="%23555" d="M0 0h4v3H0z"/%3E'+cards+'%3C/svg%3E').replaceAll('"','%22'),
+    get ktx(){return map().ktx}, get sh(){return map().sh}}
+}
 const mapName = m => m && builtInName(m.name)
 let mapTab='', mapQuery='', mapLimit=60, mapStatus='', mapBusy=false, mapDB
 let onlineMaps=havenMapIds.map(id=>({id,name:id.replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase()),tags:''}))
 function environmentId(s) {
   return s.hdri || lightPreset(s).map
 }
+// A chosen HDRI replaces the preset: its lamp goes out and the map alone lights the frame and casts the shadow.
+// Only a person's or the agent's choice comes here. A saved mix of a lamp and a map opens as it was.
+function applyHDRI(s, id) {
+  if(!s.mapShadow) delete s.iblPower // The strength was set for the light that goes away.
+  Object.assign(s, {hdri:id, power:0, mapShadow:true})
+  if(s.iblPower===0) delete s.iblPower
+}
+// The scenes of the library were lit for the neutral tone; older projects keep the one they were made with.
+function setColorView(s, standard) {
+  if(s.colorView==='neutral') s.neutralTone=true
+  if(standard) s.colorView='standard'
+  else if(s.neutralTone) { s.colorView='neutral'; delete s.neutralTone }
+  else delete s.colorView
+}
+const presetId = s => Object.keys(looks).find(id=>lighting[id]===lightPreset(s))
+const presetLit = s => !s.hdri || sceneKeyPower(s)>0
+const mapLit = s => !!s.hdri && s.iblPower!==0
 let worldOptionsOpen=false
 document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-world-settings]') && e.target.isConnected)worldOptionsOpen=e.target.open},true)
 const studioCardFields=['Power','Azimuth','Height','Width','Color','Shape']
@@ -56,9 +104,11 @@ function worldOptions(s){
     btn('hdri:worldReset',tr('hdri.resetRenderSettings'),'outline')+'</details>'
 }
 function environmentControls(s) {
-  const map=studioMaps[environmentId(s)]
+  const map=studioMaps[environmentId(s)], id=presetId(s), preset=builtInName(looks[id])
   return '<div class="mapCurrentRow">'+btn('hdri:local', (map && s.iblPower!==0?'<img alt="" src="'+map.preview+'">':'')+
-    '<span><small>'+tr('hdri.worldIllumination')+'</small>'+esc(s.iblPower===0 ? tr('hdri.off') : mapName(map) || tr('hdri.original'))+'</span>'+icon('ChevronRight',15),'mapCurrent outline')+(s.iblPower===0 ? '' : ico('hdri:off','X',tr('hdri.turnOffHdri')))+'</div>'+
+    '<span><small>'+tr('hdri.worldIllumination')+'</small>'+esc(s.iblPower===0 ? tr('hdri.off') : !s.hdri ? tr('hdri.fromPreset',{name:preset}) : mapName(map) || tr('hdri.original'))+'</span>'+icon('ChevronRight',15),'mapCurrent outline'+(mapLit(s) && !presetLit(s)?' on':''))+
+      (mapLit(s) && presetLit(s) ? ico('hdri:off','X',tr('hdri.turnOffHdri')) : '')+'</div>'+
+    (s.hdri ? btn('look:'+id,icon('RotateCcw',14)+tr('hdri.usePresetOnly',{name:preset}),'outline') : '')+
     '<div>'+tr('hdri.nearbyReflections')+
     '<div class="seg">'+
     btn('optics:off',tr('hdri.off2'),s.optics===false?'on':'')+
@@ -77,10 +127,10 @@ function environmentControls(s) {
     btn('hdri:exposureReset',tr('hdri.resetExposureAndColor'),'outline')+'</details>'+worldOptions(s)
 }
 function mapTiles(s) {
-  const active=environmentId(s)
+  const active=s.hdri
   const term=mapQuery.toLowerCase().trim()
   const matches=mapTab==='online'?onlineMaps.filter(m=>(m.name+' '+m.tags+' '+m.id).toLowerCase().includes(term)):[]
-  const local=Object.entries(studioMaps).map(([id,m])=>({id,...m}))
+  const local=Object.entries(studioMaps).map(([id,{name,ph}])=>({id,name,ph}))
   const list=mapTab==='online'?matches.slice(0,mapLimit):local
   return list.map(m=>{
     const loaded=Object.hasOwn(studioMaps,m.id)
@@ -112,19 +162,30 @@ document.addEventListener('input',e=>{
     $('.mapTiles').scrollTop=0
   }
 })
+const readMaps=req=>new Promise((resolve,reject)=>{
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+})
+function openMaps() {
+  const req=indexedDB.open('mogup-hdri',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('maps')
+  return readMaps(req)
+}
 async function restoreMaps() {
   // Keep binary maps separate from case history and older editor versions.
-  const read=req=>new Promise((resolve,reject)=>{
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(req.error)
-  })
   try {
-    const req=indexedDB.open('mogup-hdri',1)
-    req.onupgradeneeded=()=>req.result.createObjectStore('maps')
-    mapDB=await read(req)
-    const maps=await read(mapDB.transaction('maps').objectStore('maps').getAll())
+    mapDB=await openMaps()
+    const maps=await readMaps(mapDB.transaction('maps').objectStore('maps').getAll())
     for(const m of maps) studioMaps[m.id]=m
   } catch { mapStatus=tr('hdri.hdriStorageIsUnavailable') }
+}
+// Only connects again. The maps are stored already, and on a full disk one more write could close both databases.
+async function reconnectMaps() {
+  const had=mapDB
+  mapDB=null
+  had?.close()
+  if(!had) return restoreMaps()
+  mapDB=await openMaps().catch(()=>null)
 }
 // After saving is back: connect again and write the user's maps that are still in this window.
 async function reopenMaps() {
@@ -164,18 +225,19 @@ async function mapRequest(id) {
 function applyMap(id) {
   if(id!=='original' && !Object.hasOwn(studioMaps,id)) return
   mapTab=''
-  change(s=>{ s.hdri=id; if(s.iblPower===0) s.iblPower=100 })
+  change(s=>applyHDRI(s,id))
 }
 async function mapAction(action,id,file) {
   if(['edgeShape','panelShape'].includes(action) && ['box','diffuser','window','strip'].includes(id))return change(s=>{s[action]=id})
   if(['edgeReset','panelReset'].includes(action))return change(s=>{const p=action==='edgeReset'?'edge':'panel';for(const k of studioCardFields)delete s[p+k]})
-  if(action==='keyReset')return change(s=>{for(const k of ['power','direction','keyHeight','keyColor','kelvin','lightCard','bankWidth'])delete s[k]})
-  if(action==='exposureReset')return change(s=>{delete s.colorView;delete s.exposureEV})
-  if(action==='colorLegacy'||action==='colorStandard')return change(s=>{if(action==='colorStandard'&&render?.standardView)s.colorView='standard';else delete s.colorView})
+  if(action==='keyReset')return change(s=>{for(const k of ['power','direction','keyHeight','keyColor','kelvin','lightCard','bankWidth'])delete s[k];if(s.mapShadow)s.power=0}) // Beside a map that lights alone, the lamp is off by default.
+  if(action==='exposureReset')return change(s=>{setColorView(s);delete s.exposureEV})
+  if(action==='colorLegacy'||action==='colorStandard')return change(s=>setColorView(s,action==='colorStandard'&&render?.standardView))
   if(action==='worldReset') return change(s=>{for(const k of ['localMirrors','groundContact','groundCast','probeBlur','floatingRim','rimPower','rimSpread','rimBackdrop','rimColor','sidePanel','panelAzimuth','panelHeight','panelWidth','panelPower','panelColor','panelShape','edgePanel','edgeAzimuth','edgeHeight','edgeWidth','edgePower','edgeShape','edgeColor','worldColor','worldContrast','nightLighting'])delete s[k]})
   if(action==='default') return change(s=>{
     applyLightPreset(s, defaultLightPreset)
     delete s.tintShadows
+    delete s.oldShadow
     delete s.reflections
     delete s.optics
   })
@@ -250,7 +312,7 @@ async function mapAction(action,id,file) {
 // User-owned light rigs. Never serialize an entire frame, case, item or brand.
 const userLightPresets = (() => {
   const key='mogup-light-schemes-v1'
-  const keys=('look hdri power direction softness shadowFade bounce lightCard bankWidth slit reflector iblPower iblAngle kelvin reflections optics localMirrors probeBlur groundContact groundCast tintShadows floatingRim rimPower rimSpread rimBackdrop rimColor sidePanel panelAzimuth panelHeight panelWidth panelPower panelColor panelShape edgePanel edgeAzimuth edgeHeight edgeWidth edgePower edgeColor edgeShape worldColor worldContrast nightLighting keyHeight keyColor').split(' ')
+  const keys=('look hdri power direction softness shadowFade bounce lightCard bankWidth slit reflector iblPower iblAngle kelvin reflections optics localMirrors probeBlur groundContact groundCast tintShadows floatingRim rimPower rimSpread rimBackdrop rimColor sidePanel panelAzimuth panelHeight panelWidth panelPower panelColor panelShape edgePanel edgeAzimuth edgeHeight edgeWidth edgePower edgeColor edgeShape worldColor worldContrast nightLighting keyHeight keyColor mapShadow').split(' ')
   const pick=s=>Object.fromEntries(keys.filter(k=>Object.hasOwn(s,k)&&['string','number','boolean'].includes(typeof s[k])).map(k=>[k,s[k]]))
   const same=(a,b)=>JSON.stringify(pick(a))===JSON.stringify(pick(b))
   const nameLimit=64
@@ -269,7 +331,7 @@ const userLightPresets = (() => {
     if(!rows.some(r=>r.id===selectedId)) selectedId=rows[0]?.id||''
     const label=tr('hdri.myLightRigs')
     const active=rows.some(r=>r.id===selectedId&&same(cur.s,r.rig))
-    const options=rows.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===selectedId?' selected':'')+'>'+esc(r.name)+'</option>').join('')
+    const options=rows.map(r=>'<option value="'+esc(r.id)+'"'+(r.id===selectedId?' selected':'')+'>'+esc(storedLabel(r.name))+'</option>').join('')
     if(!rows.length)return ''
     return '<div class="userLights"><label for="myLightRig">'+label+'</label><select id="myLightRig" class="field" aria-label="'+label+'">'+options+'</select><div class="spread">'+btn('lightScheme:apply',active?'✓ '+tr('hdri.applied'):tr('hdri.apply'),'outline')+
       btn('lightScheme:manage',tr('hdri.manage'),'outline')+'</div></div>'
@@ -284,7 +346,7 @@ const userLightPresets = (() => {
   function write(rows,id){localStorage.setItem(key,JSON.stringify({version:1,rows}));selectedId=id;edit=null;if(dlg.open)dlg.close();inspector()}
   function form(mode,row,rows){
     edit={mode,id:row?.id||'',rig:mode==='new'?pick(cur.s):undefined}
-    const initial=mode==='rename'?row.name:mode==='copy'?free(rows,(row.name.slice(0,48)+' · '+tr('hdri.copy'))):free(rows,tr('hdri.myRig'))
+    const initial=mode==='rename'?row.name:mode==='copy'?free(rows,(row.name.slice(0,48)+' · '+english('hdri.copy'))):free(rows,english('hdri.myRig'))
     modal(mode==='rename'?tr('hdri.renameLightRig'):mode==='copy'?tr('hdri.duplicateLightRig'):tr('hdri.saveLightRig'),
       '<label>'+tr('hdri.name')+'<input id="lightRigName" maxlength="'+nameLimit+'" value="'+esc(initial)+'" required></label>'+
       '<small id="lightRigError" role="status"></small>'+rowButtons('save',tr('hdri.save')),null)
@@ -313,7 +375,7 @@ const userLightPresets = (() => {
         if(!same(cur.s,entry.rig))change(s=>{for(const k of keys)delete s[k];Object.assign(s,pick(entry.rig))})
         return
       }
-      if(action==='manage')return modal(entry.name,row(btn('lightScheme:rename',tr('hdri.rename'),'outline'),btn('lightScheme:copy',tr('hdri.duplicate'),'outline'))+btn('lightScheme:delete',tr('hdri.deleteLightRig'),'outline'),null)
+      if(action==='manage')return modal(storedLabel(entry.name),row(btn('lightScheme:rename',tr('hdri.rename'),'outline'),btn('lightScheme:copy',tr('hdri.duplicate'),'outline'))+btn('lightScheme:delete',tr('hdri.deleteLightRig'),'outline'),null)
       if(action==='rename'||action==='copy')return form(action,entry,rows)
       if(action==='delete'){edit={mode:'delete',id};return modal(tr('hdri.deleteLightRig2'),'<p>'+esc(entry.name)+'</p><small>'+tr('hdri.lightingInExistingFramesWill')+'</small>'+rowButtons('confirmDelete',tr('hdri.delete')),null)}
       if(action==='confirmDelete'&&edit?.mode==='delete'){const rest=rows.filter(r=>r.id!==id);return write(rest,rest[0]?.id||'')}

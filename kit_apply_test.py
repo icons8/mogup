@@ -101,7 +101,7 @@ def run(page):
     own_is_kept(a)
     # The case keeps its look: only the pictures change. The undo is in the message.
     assert ev("document.querySelector('#toast').firstChild.data") == 'Brand kit applied. 1 frame kept: it has your own artwork'
-    assert not page.locator('.groupBar').is_visible() and not page.locator('[data-do^=frameVersions]').count()
+    assert not page.locator('.groupBar:not(.leaving)').is_visible() and not page.locator('[data-do^=frameVersions]').count()
     assert page.locator('.boardHelp').inner_text().startswith('The star puts a frame first')
     assert ev(LAYOUT) == layout
     page.click('#toast button')
@@ -123,7 +123,10 @@ def run(page):
     assert any('hello@northline.studio' in text for text in a['Card']['texts'])
     assert 'Northline' in a['Poster']['texts']
     # Contacts take only the room there is: on a small badge they do not cover the name.
-    assert ev("""() => samples.filter(s=>products[s.items[0].kind]?.shape==='badge').every(s=>{
+    # A lanyard is a badge without words, so there is nothing to replace on it.
+    badges = "samples.filter(s=>products[s.items[0].kind]?.shape==='badge' && extraKeys(s.items[0]).length)"
+    assert {'badgeClip', 'badgeEvent'} <= set(ev(badges + '.map(s=>s.items[0].kind)'))
+    assert ev("() => " + badges + """.every(s=>{
       const f=frame(copy(s));applyBrand([f],kitBrand(brandKits[1]),()=>project,{set:(o,k,v)=>{o[k]=v}})
       const o=f.s.items[0],box=k=>{const l=o.layers[k],[w,h]=dimensions(o,k);return [l.x-w*l.sx/2,l.y-h*l.sy/2,l.x+w*l.sx/2,l.y+h*l.sy/2]}
       const all=extraKeys(o),mail=all.find(k=>o[k].includes('@')),m=mail && box(mail)
@@ -185,6 +188,7 @@ def run(page):
     # From the board of a kit; one case needs no choice.
     ev("projects.splice(0,projects.length,project);brandLibrary(brandKits.find(k=>k.title==='Paper Study'))")
     page.click('[data-do=kitApply]')
+    page.click('[data-do=grid]')
     page.wait_for_selector('[data-do=applyKit]')
     assert ev(FRAMES) == direct
 
@@ -374,7 +378,7 @@ def silent(page, shot=lambda name: None):
     start = ev(state)
 
     def show(name):
-        ev("name=>{if(dlg.open)dlg.close();project=projects.find(p=>p.name===name);cur=project.last=project.frames[0];page='board';redraw()}", name)
+        ev("name=>{if(dlg.open)dlg.close();project=projects.find(p=>p.name===name);cur=project.last=project.frames[0];page='board';run('grid')}", name)
 
     def from_case(kit):
         page.click('[data-do=applyKit]')

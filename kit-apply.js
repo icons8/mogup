@@ -33,6 +33,8 @@ function caseBrandIds(p) {
 // Text and its place are Mogup's until a person writes, moves or restyles them.
 const kitTextFree=(o,key)=>!!o.layers[key]?.sampleText && o[key]===o.layers[key].sampleText
 const kitPoseFree=layer=>!!layer.samplePose && ['x','y','sx','sy','angle'].every(k=>layer[k]===layer.samplePose[k])
+// A new notebook has its print a little lower than wide, one of a saved project has equal scales. Both keep their own.
+const kitTall=pose=>pose ? pose.sy/pose.sx : 1
 function clearKit(o) {
   const was=o.fromKit
   if(!was) return new Set()
@@ -64,13 +66,13 @@ function clearKit(o) {
 // New words take the room of the old ones and hold on to the same corner of the sheet.
 function fitKitText(o,key,text,large) {
   const layer=o.layers[key], [w,h]=blockText(o,key), lines=o[key].split('\n').length, {leading}=textStyle(o,key)
-  const em=h/(leading*(lines-1)+1)*layer.sy, boxW=w*layer.sx, boxH=h*layer.sy
+  const em=h/(leading*(lines-1)+1)*layer.sy, boxW=w*layer.sx, boxH=h*layer.sy, tall=kitTall(layer.samplePose)
   const options=[text]
   if(large) for(const m of text.matchAll(/ /g)) options.push(text.slice(0,m.index)+'\n'+text.slice(m.index+1))
   let best
   for(const option of options) {
     o[key]=option
-    const [nw,nh]=blockText(o,key), rows=option.split('\n').length
+    const [nw,high]=blockText(o,key), nh=high*tall, rows=option.split('\n').length
     const scale=large ? Math.min(boxW/nw,boxH/nh) : Math.min(em/(nh/(leading*(rows-1)+1)),boxW*1.15/nw)
     if(!best || scale>best.scale*1.001) best={option,scale,w:nw*scale,h:nh*scale}
   }
@@ -79,7 +81,8 @@ function fitKitText(o,key,text,large) {
     const {x,y}=layer
     layer.x=x+Math.sign(x)*(boxW-best.w)/2
     layer.y=y+(y<576 ? -1 : 1)*(boxH-best.h)/2
-    layer.sx=layer.sy=best.scale
+    layer.sx=best.scale
+    layer.sy=best.scale*tall
     Object.assign(layer.samplePose,{x:layer.x,y:layer.y,sx:layer.sx,sy:layer.sy})
   }
 }
@@ -91,12 +94,13 @@ function fitKitLogo(o,id,initial) {
   if(!first || !sheet || !isMogupMark(o.logo) || placeKeys.some(k=>layer[k]!==first[k]) || layer.angle) return
   const [w,h]=dimensions(o,'logo'), mark=o.logo, was=placeKeys.map(k=>layer[k])
   o.logo=id
-  const [nw,nh]=dimensions(o,'logo')
+  const [nw,high]=dimensions(o,'logo'), tall=kitTall(layer), nh=high*tall
   o.logo=mark
   const boxW=w*layer.sx, boxH=h*layer.sy, scale=Math.min(boxW/nw,boxH*1.35/nh)
   layer.x+=Math.sign(layer.x)*(boxW-nw*scale)/2
   layer.y+=(layer.y<576 ? -1 : 1)*(boxH-nh*scale)/2
-  layer.sx=layer.sy=scale
+  layer.sx=scale
+  layer.sy=scale*tall
   return {was,now:placeKeys.map(k=>layer[k])}
 }
 // Several lines of contacts may need more room than the slogan had. Those that would touch other words are left out.
@@ -135,14 +139,16 @@ function kitText(o,key,brand,background,start,roles) {
     delete layer.fontSource
     if(!text && placed) {
       const [nw,nh]=blockText(o,key), k=Math.min(h/nh,w*1.15/nw,large ? w/nw : Infinity)
-      layer.sx=layer.sy=layer.sx*k
+      layer.sx*=k
+      layer.sy*=k
       layer.x=layer.x<0 ? left+nw*layer.sx/2 : right-nw*layer.sx/2
       Object.assign(pose,{x:layer.x,sx:layer.sx,sy:layer.sy})
     }
   }
   if(text && contacts.length) fitKitContacts(o,key,contacts)
   else if(text) fitKitText(o,key,text,large)
-  if(background && layer.color===pose.color) {
+  // The cover keeps its own color, and with it the ink.
+  if(background && !layer.rear && layer.color===pose.color) {
     const {r,g,b}=new T.Color(background), dark=.2126*r+.7152*g+.0722*b<.18
     // The accented line of a sample is Mogup's orange. In a kit it takes the main color where that can be read.
     const main=layer.accent && Math.abs(lightnessOf(roles.main)-lightnessOf(background))>=.35
@@ -264,7 +270,7 @@ function applyBrand(list,brand,from,journal,serial=0) {
     journal.set(f,'undo',[...(f.undo || []),{s:f.s,picked:f.picked}].slice(-60))
     journal.set(f,'redo',[])
     journal.set(f,'s',next)
-    const history=[...f.history,{s:copy(next),label:tr('brandImport.brandKit')}]
+    const history=[...f.history,{s:copy(next),label:english('brandImport.brandKit')}]
     journal.set(f,'history',history)
     journal.set(f,'picked',history.length-1)
     if(follow) journal.set(f,'selected',history.length-1)
@@ -390,5 +396,5 @@ function applyKitToCase(p=project) {
 function applyKitFromBoard(kit) {
   const cases=projects.filter(p=>p.kind!=='draft' && p.frames.length).sort((a,b)=>(b.opened || 0)-(a.opened || 0))
   chooseCard(tr('brandImport.applyToCase'),cases,p=>'<span class="kitCover kitPhoto"><img alt="" src="'+thumb((p.frames.find(f=>f.show) || p.frames[0]).s)+'"></span><span class="kitStrip"></span>'+
-    '<span class="kitName"><span class="clip">'+esc(p.name)+'</span><small>'+frameCount(p.frames.length)+'</small></span>',p=>libraryGroups.applyKit(kit,p))
+    '<span class="kitName"><span class="clip">'+esc(projectName(p))+'</span><small>'+frameCount(p.frames.length)+'</small></span>',p=>libraryGroups.applyKit(kit,p))
 }

@@ -37,7 +37,6 @@ function cascade() {
     category: 1,
     items,
     floating: true,
-    ground: grounds.stone,
     angle: -3,
     elev: 0,
     zoom: 0.8,
@@ -68,7 +67,6 @@ function packageDemo() {
     look: 'horizon',
     angle: -23,
     elev: -6,
-    ground: grounds.sky,
     py: -0.07,
     zoom: 0.84,
     fov: 15,
@@ -210,11 +208,21 @@ function drawPage(c, o) {
 function isDevice(o) {
   return ['laptop','phone','tablet','monitor'].includes(products[o.kind]?.device || o.kind)
 }
+// Only the label: the exact ratio with sides up to 20, or else the simplest one within 1%.
+const aSeries = (w, h) => Math.abs(Math.max(w, h) / Math.min(w, h) / Math.SQRT2 - 1) < .005
+function designRatio(w, h) {
+  const long = Math.max(w, h), short = Math.min(w, h)
+  for (const near of [.001, .01]) for (let a = 1; a <= 20; a++) {
+    const b = Math.round(a * short / long)
+    if (b && Math.abs(b * long / (a * short) - 1) <= near) return w < h ? b + ':' + a : a + ':' + b
+  }
+  return ratio({ w:Math.round(w*100),h:Math.round(h*100) })
+}
 function screenPanel(o) {
   const img = pageImage(o)
   const [, w, h] = formats[o.kind]
   return groupHeader('objectLayout',isDevice(o)?tr('surfaces.screen'):tr('surfaces.yourDesign'),'Image',
-    img ? img.width+' × '+img.height : o.kind==='poster' ? tr('surfaces.aSeries') : ratio({ w:Math.round(w*100),h:Math.round(h*100) })) + section(
+    img ? img.width+' × '+img.height : !isDevice(o) && aSeries(w, h) ? tr('surfaces.aSeries') : designRatio(w, h)) + section(
     btn('pages', (isDevice(o) ? icon('ImagePlus', 16) + tr('artwork.replaceScreen') : icon('ImageUpload', 16) + tr('surfaces.uploadDesigns')), 'outline'),
     o.pages?.length > 1
       ? spread(

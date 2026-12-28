@@ -91,10 +91,10 @@ button {
 @media (prefers-reduced-motion: no-preference) {
   button {
     transition:
-      background-color 0.2s,
-      border-color 0.2s,
-      box-shadow 0.2s,
-      color 0.2s;
+      background-color var(--motion-fast),
+      border-color var(--motion-fast),
+      box-shadow var(--motion-fast),
+      color var(--motion-fast);
   }
 }
 button:disabled {
@@ -123,6 +123,18 @@ select:focus-visible {
 .uiIcon:is([width="16"], [width="17"], [width="18"]) { --icon-stroke: 1px }
 .uiIcon:is([width="28"], [width="29"], [width="30"], [width="31"], [width="32"]) { --icon-stroke: 2px }
 .uiIcon > * { vector-effect: non-scaling-stroke }
+/* A contrast theme of Windows replaces every background. An icon is a mask over one, and a swatch is nothing else. */
+@media (forced-colors: active) {
+  .formaIcon, .services .logo b { forced-color-adjust: none; background: ButtonText !important }
+  :disabled .formaIcon { background: GrayText !important }
+  select::picker-icon { forced-color-adjust: none; background: ButtonText !important }
+  select option::checkmark { forced-color-adjust: none; background: ButtonText !important }
+  .dot, .ball, .finish, .quickColor i, .kitStrip i, .kitColors i, .kitPalette > div,
+  .colorSquare, .colorPicker input.colorHue, .colorCode i { forced-color-adjust: none }
+  .kitPalette > div .formaIcon { background: currentColor !important }
+  /* What is chosen differs only by its background too. */
+  :is(.on, [aria-pressed=true]):not(:focus-visible) { outline: 3px solid Highlight !important; outline-offset: -3px }
+}
 svg {
   flex: none;
   display: block;
@@ -215,7 +227,7 @@ nav button:hover,
   gap: 3px;
 }
 .push {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .ico {
   width: 31px;

@@ -16,6 +16,16 @@ function blender() {
   ].map(dir=>join(dir,'Blender.app/Contents/MacOS/Blender')).find(existsSync)
   return ['/usr/bin/blender','/usr/local/bin/blender','/snap/bin/blender'].find(existsSync)
 }
+// Every render loads kernels, mostly at once. On a new computer Blender may first build them for the graphics card,
+// which takes minutes without a sample: only such a wait is worth a word. A processor has nothing to prepare.
+export function kernelWait(tell,ms=8000) {
+  let timer
+  const stop=()=>{clearTimeout(timer);timer=null}
+  return {stop,line(line) {
+    if (/kernels.*first time/.test(line)) timer??=setTimeout(tell,ms)
+    else if (/\bFra: ?\d/.test(line)) stop()
+  }}
+}
 let running
 const jobs=new Set()
 let quitting=false
@@ -70,28 +80,33 @@ export function stopFinal() {
 }
 
 export async function finalFrame(res, data) {
-  const {width:w,height:h,samples,live,pose,devicePolicy='auto'} = JSON.parse(data)
+  const {width:w,height:h,samples,live,pose,again,check,devicePolicy='auto'} = JSON.parse(data)
   // The worker requests a single pose between passes. Never queue mouse events
   // behind the render or let an old viewport write into a replacement job.
   if (pose) {
-    if (!live || live!==running?.live || !running.input || running.signal.aborted)
+    if (!live || live!==running?.live || !(running.input || running.restarting) || running.signal.aborted)
       return res.writeHead(409).end()
-    running.input.write(JSON.stringify(pose)+'\n')
+    // The editor sends a pose once, so it is kept for a Blender that has to start again.
+    running.pose=pose
+    running.input?.write(JSON.stringify(pose)+'\n')
     running.input=null
     return res.writeHead(204).end()
   }
   if (!['auto','gpu','cpu'].includes(devicePolicy)) return res.writeHead(400).end('Unknown Cycles device.')
-  if (![w,h].every(x=>Number.isInteger(x)&&x>=4&&x<=4096) || ![8,32,64,128].includes(samples))
+  if (!check && (![w,h].every(x=>Number.isInteger(x)&&x>=4&&x<=4096) || ![8,32,64,128].includes(samples)))
     return res.writeHead(400).end('Up to 4096 px per side.')
   if (quitting) return res.writeHead(503).end('The editor is closing.')
   let executable=blender()
   const install=process.platform==='win32' && process.arch==='x64' && !process.env.MOGUP_BLENDER && !existsSync(executable)
   if (!install && (!executable || !existsSync(executable))) return res.writeHead(503,{'X-Mogup-Missing':'blender'}).end('To use ray tracing, install Blender 4.5 LTS with Cycles. Studio (3D) works without it.')
+  // The export window only asks whether ray tracing can start.
+  if (check) return res.writeHead(204).end()
   stopFinal()
   const token = running = new AbortController()
   const send = event => { if (!res.destroyed) res.write(JSON.stringify(event)+'\n') }
   res.once('close',()=>token.abort())
-  let finish, dir, proc, closed=Promise.resolve(true)
+  let part='', finish, dir, proc, starting, closed=Promise.resolve(true)
+  const kernels=kernelWait(()=>send({status:part+'Loading render kernels'}))
   token.finished=new Promise(resolve=>{finish=resolve})
   jobs.add(token)
   try {
@@ -105,74 +120,106 @@ export async function finalFrame(res, data) {
     res.writeHead(200,{'Content-Type':'application/x-ndjson'})
     if (install) {
       try {
-        executable=await windowsCycles(status=>send({status,setup:true}),token.signal)
+        executable=await windowsCycles(status=>send({status,setup:true}),token.signal,{keep:!!live,again:!!again})
       } catch(e) {
         if (token.signal.aborted) return
-        const diskFull=e.code==='ENOSPC'||e.code===23
-        send({error:diskFull?'Could not save Blender. Check the free disk space.':
+        const diskFull=e.code==='ENOSPC'||e.code===23, inUse=e.code==='BLENDER_IN_USE'
+        // The button for the new download stays: the old copy is still the damaged one.
+        send({damaged:inUse && !!again,error:inUse?'Could not replace Blender because it is in use. Close other Mogup windows and try again.':diskFull?'Could not save Blender. Check the free disk space.':
           'Could not prepare Blender 4.5 LTS. Check the network and the disk space, then try ray tracing again or install Blender by hand.'})
         return
       }
       if (!executable || token.signal.aborted || res.destroyed) return
     }
-    send({status:'Preparing Cycles'})
-    proc = spawn(executable,['-b','--factory-startup','--disable-autoexec','--python-exit-code','1',
-      '--python',script,'--',dir],{cwd:dir,windowsHide:true,stdio:[live?'pipe':'ignore','pipe','pipe'],env:{...process.env,PYTHONUNBUFFERED:'1'}})
-    if (live) {
-      token.live=live
-      proc.stdin.on('error',()=>proc.kill())
-    }
-    const exited = new Promise(resolve=>{
-      proc.on('error',e=>resolve({code:e.code || 'start failed'}))
-      proc.on('close',(code,signal)=>resolve({code,signal}))
-    })
-    const tail=[]
-    const keep=line=>{
-      line=withoutPaths(line,[dir,homedir(),tmpdir()]).trim().slice(-300)
-      if (line) tail.push(line)
-      if (tail.length>20) tail.shift()
-      return line
-    }
-    closed=new Promise(resolve=>proc.once('close',()=>resolve(true)))
-    const kill = () => { if(proc.exitCode===null && proc.signalCode===null)proc.kill('SIGKILL') }
+    const kill = () => { if(proc?.exitCode===null && proc.signalCode===null)proc.kill('SIGKILL') }
     token.signal.addEventListener('abort',kill,{once:true})
-    let done=false, reportedError=false, selected='', part=''
-    createInterface({input:proc.stderr}).on('line',line=>{if((line=keep(line)))console.error(line)})
-    for await (const line of createInterface({input:proc.stdout})) {
-      if (token.signal.aborted) break
-      if (line.startsWith('MOGUP ')) {
-        const msg=JSON.parse(line.slice(6))
-        if (live && msg.ready) token.input=proc.stdin
-        if (msg.file) {
-          msg.png=await takeFrame(dir,msg.file)
-          delete msg.file
-        }
-        if (msg.deviceInfo) selected=msg.device || selected
-        if (msg.done) done=true
-        if (msg.error) reportedError=true
-        if (msg.part) {part=msg.part+' · ';continue}
-        send(msg)
-      } else {
-        keep(line)
-        if (/Sample \d+\/|Denoising|Loading render kernels/.test(line)) send({status:part+line.split('|').pop().trim()})
+    if (live) token.live=live
+    let told=false
+    // Blender for Mac sometimes crashes in its first seconds, and the next start works.
+    for (const last of [false,true]) {
+      send({status:'Preparing Cycles'})
+      starting=true
+      // Blender 5 prints the progress of a render only when asked. Blender 4.5 always does.
+      const child = proc = spawn(executable,['-b','--log','render','--factory-startup','--disable-autoexec','--python-exit-code','1',
+        '--python',script,'--',dir],{cwd:dir,windowsHide:true,stdio:[live?'pipe':'ignore','pipe','pipe'],env:{...process.env,PYTHONUNBUFFERED:'1'}})
+      if (live) child.stdin.on('error',()=>child.kill())
+      const exited = new Promise(resolve=>{
+        child.on('error',e=>resolve({code:e.code || 'start failed'}))
+        child.on('close',(code,signal)=>resolve({code,signal}))
+      })
+      const tail=[]
+      const keep=line=>{
+        line=withoutPaths(line,[dir,homedir(),tmpdir()]).trim().slice(-300)
+        if (line) tail.push(line)
+        if (tail.length>20) tail.shift()
+        return line
       }
-      if (process.env.MOGUP_TEST) console.log(line.slice(-260))
-    }
-    const {code,signal}=await exited
-    if(!token.signal.aborted && (!done || code!==0)) {
-      await record('Cycles: Blender stopped, exit code '+code+(code>255?' (0x'+code.toString(16)+')':'')+(signal?', signal '+signal:'')+
-        (selected?', '+selected:'')+'. Last output:\n'+tail.join('\n'))
+      closed=new Promise(resolve=>child.once('close',()=>resolve(true)))
+      let done=false, framed=false, reportedError=false, selected='', gpu=false
+      createInterface({input:child.stderr}).on('line',line=>{if((line=keep(line)))console.error(line)})
+      for await (const line of createInterface({input:child.stdout})) {
+        if (token.signal.aborted) break
+        if (line.startsWith('MOGUP ')) {
+          const msg=JSON.parse(line.slice(6))
+          if (live && msg.ready) {
+            const restarted=token.restarting
+            token.restarting=false
+            // The editor may already wait for the frame of a pose it has sent.
+            if (restarted && token.pose) child.stdin.write(JSON.stringify(token.pose)+'\n')
+            else token.input=child.stdin
+            // It has heard the first 'ready', and one 'ready' allows one pose.
+            if (restarted && told) continue
+            told=true
+          }
+          if (msg.file) {
+            msg.png=await takeFrame(dir,msg.file)
+            delete msg.file
+            framed=true
+          }
+          if (msg.deviceInfo) {selected=msg.device || selected;gpu=msg.deviceInfo.backend!=='CPU'}
+          if (msg.done) done=true
+          if (msg.error) reportedError=true
+          if (msg.part) {part=msg.part+' · ';continue}
+          send(msg)
+        } else {
+          keep(line)
+          if (gpu) kernels.line(line)
+          if (/Sample \d+\/|Denoising/.test(line)) send({status:part+line.split('|').pop().trim()})
+        }
+        if (process.env.MOGUP_TEST) console.log(line.slice(-260))
+      }
+      const {code,signal}=await exited
+      if (token.signal.aborted || (done && code===0)) return
       // Name memory only when Blender itself did.
       const memory=tail.some(line=>/out of .*memory|MemoryError|(?:m|c|re)alloc returns null/i.test(line))
-      if(!reportedError) send({error:'The render stopped before the picture was ready'+(selected?' ('+selected+')':'')+'. '+
+      // Windows reports a crash as an exit code; a signal there is only our own kill().
+      const retry=!last && !!signal && process.platform!=='win32' && !done && !framed && !reportedError && !memory
+      if (retry) token.input=null
+      token.restarting=retry
+      await record('Cycles: Blender stopped, exit code '+code+(code>255?' (0x'+code.toString(16)+')':'')+(signal?', signal '+signal:'')+
+        (selected?', '+selected:'')+(retry?'. Starting it once more':'')+'. Last output:\n'+tail.join('\n'))
+      if (retry) {
+        if (token.signal.aborted || res.destroyed) return
+        kernels.stop()
+        part=''
+        continue
+      }
+      // Only the copy that Mogup has downloaded can be downloaded again.
+      const damaged=install && !memory
+      if(!reportedError) send({damaged,error:damaged && !selected ? 'Blender stopped before the render began. Its files may be damaged.' :
+        'The render stopped before the picture was ready'+(selected?' ('+selected+')':'')+'. '+
         (memory?'There was not enough memory. Use a smaller frame or fewer objects.':
           'Try again. If it stops again, choose another device in Settings → Rendering.')})
+      return
     }
   } catch(e) {
     console.error('Cycles: local render failed',e)
     token.abort()
-    send({error:'Could not start the local render.'})
+    // Windows refuses a cut blender.exe right here.
+    const damaged=install && !!starting && !proc
+    send({damaged,error:damaged?'Blender did not start. Its files may be damaged.':'Could not start the local render.'})
   } finally {
+    kernels.stop()
     if (running===token) running=null
     res.end()
     try {await cleanupOwnedJob(dir,closed)} finally {jobs.delete(token);finish()}

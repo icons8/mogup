@@ -48,7 +48,7 @@ with sync_playwright() as pw:
         check(f'{kind} stands again', abs(ev('low()')) < .02 and abs(ev('current().y')) < .02)
 
     ev("open1('can'); applyScenePatch({z:1}); applyScenePatch({roll:90})")
-    check('a lifted object keeps its height', abs(ev('low()') - 1) < .02)
+    check('a lifted object turns where it is', ev('current().y') == 1 and ev('low()') > .5)
     ev("applyScenePatch({roll:45, z:.5})")
     check('a height given with the turn is kept', ev('current().y') == .5)
 
@@ -96,22 +96,79 @@ with sync_playwright() as pw:
       paint = (...a) => { if (a[1] !== photo) small++; return draw(...a) }
     }""")
     def small(code):
-        return ev('code => { small = 0; (0, eval)(code); return small }', code)
+        # They are drawn in the pause after an action. Do not wait for it here.
+        return ev('code => { small = 0; (0, eval)(code); while (smallJobs.size) nextSmall(); return small }', code)
     check('the first turn of a new object keeps its miniature',
           ev("""() => {
             beginProject(startScene('cup'))
             redraw()
+            while (smallJobs.size) nextSmall()
             small = 0
             applyScenePatch({roll:30, pitch:10})
             redraw()
+            while (smallJobs.size) nextSmall()
             return small
           }""") == 0)
-    ev("open1('can'); redraw()")
+    small("open1('can'); redraw()")
     check('a turned and moved object keeps its miniature',
           small("change((s, o) => Object.assign(o, {yaw:30, x:.4, scale:.8, height:.8}))") == 0)
     check('a new color renews the miniature', small("change((s, o) => { o.color = '#cc3311' })") == 1)
     check('an effect draws its tiles', small("panel = 'overlay'; change(s => { s.overlay = effectLayer('flare') })") == 5)
     check('the color of the effect leaves the tiles', small("change(s => { s.overlay.tint = '#ff0000' })") == 0)
     check('a new background renews the tiles', small("change(s => { s.ground = '#335577' })") == 5)
+    off = ev("""() => [...samples, ...variants, ...sets].filter(s => !s.floating)
+      .map(s => [s.name, Math.min(...s.items.map(lowestPoint))]).filter(([, low]) => Math.abs(low) > 6e-4)""")
+    check('everything of the library that stands or lies touches the floor', not off or print(off))
+    check('the floor is no slit away from the sole',
+          ev("(() => { open1('can'); draw(); return worldModelBounds().min.y - receiverFloorY() })()") < 5e-4)
+    # A flat sheet covers its contact print. Taken from its own lower edge, the print was a strip at one end.
+    share = ev("""() => {
+      open1('card90', {pitch:-90}); run('stand'); draw()
+      const share = lying => {
+        const s = surface(256, 256); floorBounds(s, 0, 0, worldModelBounds(), lying)
+        const d = s.getImageData(0, 0, 256, 256).data
+        let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 100
+        return n
+      }
+      return [share(false), share(true)]
+    }""")
+    check('a lying card touches the floor along its whole back', share[1] > share[0] * 3 or print(share))
+    # Its vertices are read once per pose: not again while it is moved, and again as soon as it turns.
+    reads = ev("""() => {
+      const m = models[0], feet = () => JSON.stringify(lyingFeet(m).map(f => f.map(v => [v.x, v.z].map(n => +n.toFixed(4)))))
+      const count = f => {
+        let n = 0
+        const undo = m.children.filter(c => c.geometry).map(c => { const a = c.geometry.attributes.position, get = a.getY
+          a.getY = function (i) { n++; return get.call(this, i) }; return () => { delete a.getY } })
+        f(); undo.forEach(u => u()); return n
+      }
+      const first = feet(), again = count(feet)
+      m.position.x += 1; m.updateMatrix(); m.updateMatrixWorld(true)
+      const moved = count(feet), shift = lyingFeet(m)[0][0].x - JSON.parse(first)[0][0][0]
+      m.rotation.y += .5; m.updateMatrix(); m.updateMatrixWorld(true)
+      return [again, moved, +shift.toFixed(3), count(feet) > 0]
+    }""")
+    check('the contact of a lying thing is counted once per pose', reads == [0, 0, 1, True] or print(reads))
+    # The tail of a shadow runs out without an outline: the height it is blurred by used to jump along a straight line.
+    jump = ev("""() => {
+      beginProject(copy(samples.find(s => s.name === 'Classic mug'))); cur.s.w = 2000; cur.s.h = 1500; draw()
+      paint(cur.s, document.createElement('canvas'), 2000)
+      const w = 2000, h = 1500, d = shadowedGround(cur.s, w, h).getContext('2d').getImageData(0, 0, w, h).data
+      const at = (x, y) => { const i = (y * w + x) * 4; return d[i] + d[i + 1] + d[i + 2] }, clean = at(5, 5)
+      let worst = 0
+      for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) for (const b of [at(x + 2, y), at(x, y + 2)]) {
+        const a = at(x, y); if (clean - Math.max(a, b) < 4.5) worst = Math.max(worst, Math.abs(a - b) / 3)
+      }
+      return worst
+    }""")
+    check('the tail of a shadow has no outline', jump < 3 or print(jump))
+    # The models put aside keep their materials. A cubemap that left the cache used to stop the engine for good.
+    ev("""() => {
+      const look = power => ({sidePanel:true, panelAzimuth:power, panelPower:100, hdri:'roomtone'})
+      for (const [i, kind] of ['ampoule', 'budsCase', 'can', 'mugClassic', 'can', 'ampoule', 'budsCase', 'can'].entries()) {
+        open1(kind); applyScenePatch(look(i * 7)); draw()
+      }
+    }""")
+    check('scenes with different softboxes follow one another', True)
     assert not errors, errors
     browser.close()

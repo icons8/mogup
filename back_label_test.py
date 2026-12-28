@@ -89,11 +89,13 @@ def run(page, shot=None):
 def ink_on_glass(ev):
     """Tinted glass lets a pale backdrop through: white ink stays only where it can be read."""
     ev("""()=>{
-      window.inkOf=({kind='bordeaux',color,tint,ground,photo,design=2})=>{
+      window.inkOf=({kind='bordeaux',color,tint,ground,photo,design=2,liquid,level=90})=>{
         const s=startScene(kind), o=s.items[0]
         o.color=color
+        Object.assign(o,{liquid:!!liquid,liquidColor:liquid||'#ffffff',liquidLevel:level})
         if(tint!=null) o.glassTint=tint
-        if(ground) s.ground=ground
+        // The bottle keeps a pale ground of its own here: the one of the library may change.
+        if(ground || kind==='bordeaux') s.ground=ground || '#eddec9'
         if(photo) {
           const c=surface(64,48); c.fillStyle=photo; c.fillRect(0,0,64,48)
           customImages.set('testPhoto',c.canvas); Object.assign(s,{mode:'photo',bg:'testPhoto'})
@@ -123,6 +125,15 @@ def ink_on_glass(ev):
     assert ink(color='#ffffff') == 'dark' and ink(color='#ffffff', ground='#1d1d24') == 'dark'
     assert ink(color=navy, kind='can') == 'white' and ink(color='#ffffff', kind='can') == 'dark'
     assert ink(color=navy, design=0) == 'white' and ink(color=green, design=0) == 'white'
+    # Dark wine behind the label asks for white ink. Wine below the label, water and lemonade do not.
+    wine = '#5a0d1e'
+    for kind in ('bordeaux', 'ampoule'):
+        assert ink(color='#ffffff', kind=kind, liquid=wine) == 'white', kind
+        assert ink(color='#ffffff', kind=kind, liquid=wine, level=12) == 'dark', kind
+        for pale in ('#ffffff', '#ffe9a8'):
+            assert ink(color='#ffffff', kind=kind, liquid=pale) == 'dark', (kind, pale)
+        # A dark room shows through water, as it does through tinted glass.
+        assert ink(color='#ffffff', kind=kind, liquid='#ffffff', ground='#1d1d24') == 'white', kind
     # The strength of the color alone prints the label again.
     assert ev("[20,100].map(tint=>inkOf({color:'#20274b',tint})[1])[0]!==inkOf({color:'#20274b',tint:100})[1]")
 

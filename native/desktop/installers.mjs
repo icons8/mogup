@@ -4,7 +4,7 @@ import {execFileSync as run,spawnSync as spawn} from 'node:child_process'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {extractFile,listPackage,statFile} from '@electron/asar'
-import {channelId,channelNumber,digest,PUBLIC_URL} from './releases.mjs'
+import {channelId,channelNumber,digest,FIRST_PUBLIC,PUBLIC_URL} from './releases.mjs'
 import {checkId,holds,image} from './mac-sign.mjs'
 
 const {version}=JSON.parse(readFileSync('package.json'))
@@ -28,7 +28,7 @@ function check({app,resources}){
   assert.equal(pkg.main,'launch.mjs')
   const files=listPackage(asar)
   const feed=files.includes('/feed.json')?JSON.parse(extractFile(asar,'feed.json')):null
-  if(feed&&!channelNumber(feed,version))console.warn('The number '+version+' does not fit this channel: only public releases end in .0')
+  if(feed&&!channelNumber(feed,version))console.warn('The number '+version+' does not fit this channel: public versions start at '+FIRST_PUBLIC+', private ones stay below')
   channels.add(JSON.stringify([feed?channelId(feed):null,feed?feed.url===PUBLIC_URL?'public':'private':'none']))
   for(const file of ['launch.mjs','editor/main.mjs','editor/index.html','editor/renderer.js','editor/export.js','editor/settings.js',
     'editor/cycles.mjs','editor/windows-cycles.mjs','editor/cycles.py','editor/cycles_device.py']){

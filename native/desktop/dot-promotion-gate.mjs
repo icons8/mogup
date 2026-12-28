@@ -80,9 +80,11 @@ function predecessor(repo,release,pub){
  const name='editor-'+release.version+'.asar'
  return verifyPublished({release,pub,metadata:JSON.parse(remote(repo,release,name+'.json')),bytes:remote(repo,release,name)})
 }
-// Public versions released as installers only, without a signed package: {version,sha256,size} of the
-// editor-X.Y.Z.asar inside them. An entry is added by a reviewed pull request after that release.
-export const installerReleases=Object.freeze([])
+// Public versions released as installers only, without a signed package: {version,sha256,size} of
+// editor-X.Y.Z.asar, the reference package with the same contents. An entry is added by a reviewed pull request after that release.
+export const installerReleases=Object.freeze([
+ Object.freeze({version:'0.3.0',sha256:'cef38b03f74df8c5bff9720d3dedfe5c09e727db1c49b0348ad42b679cfca340',size:16598323}),
+])
 // Has any published version but the one being checked a signed description?
 const signedBefore=(history,version)=>history.some(x=>x?.draft===false&&(x.prerelease||x.tag_name!=='v'+version)&&(!Array.isArray(x.assets)||x.assets.some(a=>/\.asar\.json$/i.test(a?.name))))
 // The first update of the public channel has no signed predecessor and no channel head to compare with.

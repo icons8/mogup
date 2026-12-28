@@ -1,4 +1,6 @@
 const brandJobs = new WeakMap()
+// Every PDF that is being read for a kit. A kit can take a second one meanwhile, and brandJobs has one text for both.
+const brandReads = new Set()
 function showBrandJobs() {
   const kit=brandKits.find(k=>brandJobs.has(k))
   for(const el of document.querySelectorAll('[data-do=brandKits]')) {
@@ -158,6 +160,7 @@ function saveLogoToLibrary(img, name, title, id, kit) {
     if (!entry.img || entry.img.width !== img.width || entry.img.height !== img.height) continue
     source ||= pixels(img)
     if (pixels(entry.img) !== source) continue
+    if (img.svg) entry.svg ??= img.svg
     // The person gives it as the logo now, whatever it was in this kit.
     if (entry.role && owner?.entries?.includes(entry)) {
       delete entry.role
@@ -169,7 +172,7 @@ function saveLogoToLibrary(img, name, title, id, kit) {
     return id
   }
   if (!id) id=storeBrandImage(img,name)
-  const entry={img,name,thumb:assetThumb(id),uploadId:id}
+  const entry={img,name,thumb:assetThumb(id),uploadId:id,...(img.svg && {svg:img.svg})}
   if (kit===null || kit===undefined) kit=arguments.length>4 && brandKits.find(k=>k.title?.trim().toLowerCase()===title.toLowerCase())
   if (kit) (kit.entries ??= []).unshift(entry)
   else brandKits.push({id:crypto.randomUUID(),title,entries:[entry],colors:[]})
@@ -242,7 +245,7 @@ async function sourceFile(host,file) {
     const scale=Math.min(1,360/Math.max(img.width,img.height))
     const c=surface(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)))
     c.drawImage(img,0,0,c.canvas.width,c.canvas.height)
-    const entries=[{img,name:file.name,thumb:c.canvas.toDataURL()}]
+    const entries=[{img,name:file.name,thumb:c.canvas.toDataURL(),...(img.svg && {svg:img.svg})}]
     if (host.isConnected && dlg.open) reviewBrand(entries,[],file.name,[],null)
     else { brandKits.push({title:file.name,entries,colors:[]}); markDirty() }
   } catch(err){host.querySelector('[role=status]').textContent=tr('brandImport.couldNotReadTheImage')}
@@ -319,8 +322,10 @@ function presentationPalette(pages, printed) {
   const palettes=pages.filter(p=>/^\s*(?:TSVETA|PALITRA|colou?rs)(?:\s|[.:]|$)|(?:FIRMENNYE|DOPOLNITELNYE|OSNOVNYE) TSVETA|TSVETOVAYA PALITRA|colou?r palette/.test(romanize(p.text)))
   const hits=new Map(), found=new Set()
   if(printed.length && !palettes.length) return found
-  for (const {canvas,text} of palettes.length ? palettes : pages) {
-    const colors=paletteRegion(canvas,0,0,canvas.width,canvas.height,true)
+  // The fills of the drawing are exact and leave photos out. Pixels are read only where there is nothing drawn.
+  const drawn=pages.some(p=>p.fills?.length)
+  for (const {canvas,text,fills} of palettes.length ? palettes : pages) {
+    const colors=fills?.length || drawn && !palettes.length ? fills || [] : paletteRegion(canvas,0,0,canvas.width,canvas.height,true)
     colors.slice(0,palettes.length ? 16 : 6).forEach((color,i)=>{
       const channels=color.slice(1).match(/../g).map(c=>parseInt(c,16))
       if(!palettes.length && Math.max(...channels)-Math.min(...channels)<10 && channels[0]>215) return
@@ -345,6 +350,7 @@ function presentationPalette(pages, printed) {
 function pdfCropSource(file) {
   let pending, timer, users=0
   return {
+    file,
     async open() { clearTimeout(timer); users++; try {return await (pending ||= loadPdf(file))} catch(e) {users--;pending=null;throw e} },
     close() { if(!--users) timer=setTimeout(()=>{const doc=pending;pending=null;doc?.then(d=>d.destroy())},2000) }
   }
@@ -357,13 +363,40 @@ async function pdfPage(doc,n,width) {
   await pdfPage.render({canvasContext:context,viewport,isEvalSupported:false}).promise
   const text=(await pdfPage.getTextContent()).items.map(x=>x.str).join(' ')
   pdfPage.cleanup()
-  return {n,text,canvas:context.canvas}
+  // A picture over the limit is left out without an error.
+  const blank=new Uint32Array(context.getImageData(0,0,context.canvas.width,context.canvas.height).data.buffer).every(pixel=>pixel===0xffffffff)
+  return {n,text,blank,canvas:context.canvas}
+}
+// The reader leaves out a picture over the limit in silence. When the file may have one this large, read the page
+// once more in the mode that stops at it. The reason comes only in the message of the worker.
+async function leavesOutPicture({n,cropSource}) {
+  const {file}=cropSource
+  const large=await (cropSource.large??=file.arrayBuffer().then(data=>{
+    const text=new TextDecoder('latin1').decode(data)
+    const most=side=>text.matchAll(RegExp('/'+side+'\\s+(\\d+)(?!\\d|\\s+\\d+\\s+R)','g')).reduce((m,[,size])=>Math.max(m,size),0)
+    return /\/(?:Width|Height)\s+\d+\s+\d+\s+R/.test(text) || most('Width')*most('Height')>64e6
+  }))
+  if(!large) return false
+  const port=new Worker(new URL('assets/pdf.worker.min.mjs',location.href),{type:'module'})
+  let left=false, doc
+  port.addEventListener('message',({data})=>{ left||=/maximum allowed size/.test(data?.reason?.message) })
+  try {
+    doc=await loadPdf(file,port)
+    await (await doc.getPage(n)).getOperatorList()
+    return left
+  } finally { await doc?.destroy(); port.terminate() }
 }
 async function analyzeBrand(pages,role,active,progress) {
   let entries=[],notice='',fonts={}
+  progress(tr('brandImport.readingTheDocumentOnThis'))
+  // A drawing that cannot be read leaves everything else as it is.
+  const drawing=await readPdfBrand(pages,active).catch(()=>null), logos=drawing?.logos || []
+  if(!active())return
+  entries.push(...logos.map(l=>l.entry))
   const printed=pages.flatMap(p=>explicitRGB(p.text))
   const colors=new Set(printed)
   const sampled=presentationPalette(pages,printed)
+  if(!printed.length && !sampled.size) for(const c of logos[0]?.colors || []) sampled.add(c)
   if(role) {
     // Page titles in English and Russian, as in presentationPalette().
     // Analyse labelled identity slides first. Do not send unrelated photos or competitor boards.
@@ -377,8 +410,14 @@ async function analyzeBrand(pages,role,active,progress) {
         const output=await readBrandPages(group,role)
         if(!active())return
         for(const c of output.colors)colors.add(c)
-        for(const entry of output.entries) {
-          if(entries.some(e=>e.thumb===entry.thumb)) entry.img.close()
+        for(const {box,...entry} of output.entries) {
+          const found=samePdfLogo(logos,entry.page,box)?.entry
+          if(found) {
+            // The model names it, the drawing stays.
+            found.name=entry.name
+            delete found.selected
+          }
+          if(found || entries.some(e=>e.thumb===entry.thumb)) entry.img.close()
           else entries.push(entry)
         }
         for (const [key,value] of Object.entries(output.fonts)) if(value) fonts[key]=value
@@ -395,6 +434,8 @@ async function analyzeBrand(pages,role,active,progress) {
       fonts.body ||= family
     }
   }
+  fonts.heading ||= drawing?.fonts.heading || ''
+  fonts.body ||= drawing?.fonts.body || ''
   return {entries,colors,notice,fonts,sampled,contacts:textContacts(pages.map(p=>p.text).join('\n'))}
 }
 // Contacts printed in a brand book. What is not there stays unknown.
@@ -404,12 +445,12 @@ function textContacts(text) {
   const site=text.replaceAll(email || '\0','').match(/\b(?:https?:\/\/|www\.)([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})/i)?.[1].replace(/^www\./i,'')
   return Object.fromEntries(Object.entries({site,email,phone}).filter(([,v])=>v))
 }
-async function loadPdf(file) {
+async function loadPdf(file,strictPort,maxImageSize=64e6) {
   if(file.size>80*1024*1024) throw Error(tr('brandImport.chooseAPdfUpTo'))
   if(location.protocol==='file:') throw Error(tr('brandImport.openTheMogupDesktopApp'))
   const pdf=await import('./assets/pdf.min.mjs')
   pdf.GlobalWorkerOptions.workerSrc=new URL('assets/pdf.worker.min.mjs',location.href).href
-  return pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,disableAutoFetch:true,maxImageSize:32000000}).promise
+  return pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,disableAutoFetch:true,maxImageSize,...(strictPort && {stopAtErrors:true,worker:new pdf.PDFWorker({port:strictPort})})}).promise
 }
 function newPdfKit(file) {
   const kit={title:file.name.replace(/\.pdf$/i,''),pdf:file,selected:null}
@@ -457,24 +498,25 @@ async function openPdf(file,kit=null,destination=null) {
     // Closed meanwhile: a kit that was already there keeps its document.
     if(kit && !active()) return
   }
-  kit ??= sceneOnly ? {} : newPdfKit(file)
-  const before={pdf:kit.pdf,selected:kit.selected,entries:kit.entries}
   try {
     doc=await loadPdf(file)
+    // A document that does not open leaves no empty kit. One that opens is kept, also when the window has closed meanwhile.
+    kit ??= sceneOnly ? {} : newPdfKit(file)
     if(!active()) return doc.destroy()
-    if(!sceneOnly && kit.pdf!==file) { Object.assign(kit,{pdf:file,selected:null}); markDirty() }
+    let importing=false, observer
     dlg.addEventListener('close',function closed(){
       // The browser tells about a closed window with a delay: this may still be about the one before.
       if(active()) return
       dlg.removeEventListener('close',closed)
-      if(brandJobs.has(kit)) return
-      doc.destroy()
-      // Closed without importing: a kit that already had materials keeps the document they came from,
-      // unless another one has taken its place meanwhile.
-      if(before.entries && kit.entries===before.entries && kit.pdf===file) { kit.pdf=before.pdf; kit.selected=before.selected; markDirty() }
+      observer?.disconnect()
+      // An import from this window goes on without it. One from another window has a document of its own.
+      if(!importing) doc.destroy()
     })
     // The choice of pages is the author's. Only a single page has nothing to choose from.
-    if(!kit.selected) { kit.selected=doc.numPages===1 ? [1] : []; if(!sceneOnly)markDirty() }
+    let selected=kit.pdf===file && kit.selected || (doc.numPages===1 ? [1] : [])
+    // A kit that already has materials keeps the document they came from until an import from this one is done.
+    const keepChoice=()=>{ if(!sceneOnly && !kit.entries && !brandJobs.has(kit)) { Object.assign(kit,{pdf:file,selected}); markDirty() } }
+    if(kit.pdf!==file || !kit.selected) keepChoice()
     const role=connections.find(c=>c.provider==='codex' && c.model===roleModel('brand'))
     const canScene=destination!=='brand' && !brief && !kitPage
     const model=role?modelLabel(role.model):''
@@ -503,27 +545,26 @@ async function openPdf(file,kit=null,destination=null) {
       $('#pickPages').textContent=n?tr('brandImport.clearSelection'):sceneOnly?tr('brandImport.selectUpTo12'):tr('brandImport.selectUpTo32')
       if(n>12 && canScene) info.textContent+=' · '+tr('brandImport.chooseUpTo12For')
     }
-    const observer=new IntersectionObserver(async items=>{
+    observer=new IntersectionObserver(async items=>{
       for(const item of items) if(item.isIntersecting && active()){
         observer.unobserve(item.target)
         try {const p=await pdfPage(doc,+item.target.dataset.n,230);item.target.replaceChildren(p.canvas)} catch {}
       }
     },{root:list,rootMargin:'120px'})
-    dlg.addEventListener('close',()=>observer.disconnect(),{once:true})
     for(let n=1;n<=total;n++) {
       const label=document.createElement('label')
-      label.innerHTML='<div data-n="'+n+'"></div><input type="checkbox" value="'+n+'" '+(kit.selected.includes(n)?'checked':'')+'> '+n
+      label.innerHTML='<div data-n="'+n+'"></div><input type="checkbox" value="'+n+'" '+(selected.includes(n)?'checked':'')+'> '+n
       list.append(label)
       observer.observe(label.firstChild)
     }
-    function savePicks() { kit.selected=picks(); if(!sceneOnly)markDirty(); status() }
+    function savePicks() { selected=picks(); keepChoice(); status() }
     list.onchange=savePicks
     $('#pickPages').onclick=()=>{const all=!picks().length;list.querySelectorAll('input').forEach((b,i)=>b.checked=all && i<(sceneOnly?12:32));savePicks()}
     status()
     async function processPages(scene,ai) {
       const numbers=picks()
       if(locked || !numbers.length) return
-      locked=true
+      locked=importing=true
       choose.inert=true
       const progress=text=>{
         if(!scene) {
@@ -551,8 +592,10 @@ async function openPdf(file,kit=null,destination=null) {
         const result=await analyzeBrand(pages,ai?role:null,()=>kitKnown(kit),progress)
         if(!result || !kitKnown(kit))return
         const {entries,colors,notice,fonts,sampled,contacts}=result
-        // A second PDF adds to the kit. What was already there stays first.
-        Object.assign(kit,{entries:[...(kit.entries || []),...entries],colors:[...new Set([...(kit.colors || []),...colors])],notice,
+        if(kit.pdf!==file) kitPages.delete(kit)
+        // A second PDF adds to the kit. What was already there stays first, and the symbol has one place.
+        if(kit.entries?.some(e=>e.role==='symbol')) for(const e of entries) if(e.role==='symbol') delete e.role
+        Object.assign(kit,{pdf:file,selected:numbers,entries:[...(kit.entries || []),...entries],colors:[...new Set([...(kit.colors || []),...colors])],notice,
           fonts:{heading:kit.fonts?.heading || fonts.heading || '',body:kit.fonts?.body || fonts.body || ''},sampled:[...sampled],contacts:{...contacts,...kit.contacts}})
         markDirty(); saveStudio()
         progress(tr('brandImport.readyToReview'))
@@ -567,12 +610,17 @@ async function openPdf(file,kit=null,destination=null) {
         if(!scene) { host.querySelector('[data-do=close]')?.remove(); kit.notice=tr('brandImport.couldNotAnalyzeThePdf'); progress(kit.notice); markDirty() }
         if(active()){info.textContent=tr('brandImport.couldNotAnalyzeThePdf');locked=false;choose.inert=false}
         else toast(tr('brandImport.couldNotAnalyzeTheBrand'))
-      } finally { if(!scene) { brandJobs.delete(kit); showBrandJobs() } if(!active())doc.destroy() }
+      } finally { importing=false; if(!scene) { brandJobs.delete(kit); showBrandJobs() } if(!active())doc.destroy() }
     }
     if(canScene) $('#sceneFromPdf').onclick=()=>processPages(true,false)
     if (!sceneOnly) {
-      $('#kitFromPdf').onclick=()=>processPages(false,!!role)
-      if(role) $('#localKit').onclick=()=>processPages(false,false)
+      const read=async ai=>{
+        const reading={kit}
+        brandReads.add(reading)
+        try { await processPages(false,ai) } finally { brandReads.delete(reading) }
+      }
+      $('#kitFromPdf').onclick=()=>read(!!role)
+      if(role) $('#localKit').onclick=()=>read(false)
     }
   } catch(err){
     info.textContent=err.name==='PasswordException'?tr('importRouter.removeThePdfProtectionFirst'):err.message || tr('brandImport.couldNotReadThePdf')
@@ -645,11 +693,14 @@ async function cropBrand(p,box,name,removeWhite=false) {
       }
     }
   }
-  const img=await createImageBitmap(pixels)
+  return brandEntry(await createImageBitmap(pixels),name,p.n)
+}
+function brandEntry(img,name,page) {
   const k=Math.min(1,220/Math.max(img.width,img.height))
   const thumb=surface(Math.ceil(img.width*k),Math.ceil(img.height*k))
+  thumb.imageSmoothingQuality='high'
   thumb.drawImage(img,0,0,thumb.canvas.width,thumb.canvas.height)
-  return {img,name,thumb:thumb.canvas.toDataURL(),page:p.n}
+  return {img,name,thumb:thumb.canvas.toDataURL(),page}
 }
 async function readBrandPages(group,role) {
   const messages=[
@@ -659,12 +710,15 @@ async function readBrandPages(group,role) {
   const effort=!role.levels || role.levels.includes('low')?'low':role.levels[0]
   const images=group.map(p=>p.canvas.toDataURL('image/jpeg',.88).split(',')[1])
   const text=await postAgent(JSON.stringify({provider:'codex',model:role.model,images,effort,messages}),'/agent',true)
-  const output=JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi,''))
+  let output
+  try { output=JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi,'')) } catch {}
+  // A model may answer with words instead of the list it was asked for.
+  if(!output || typeof output!=='object' || [output.assets,output.colors].some(v=>v && !Array.isArray(v))) throw Error(tr('brandImport.theModelGaveNoList'))
   const entries=[],colors=[]
   for(const a of (output.assets || []).slice(0,64)) {
     if(!Number.isInteger(a?.page) || !group[a.page-1])continue
-    const entry=await cropBrand(group[a.page-1],a.box,String(a.name||tr('brandImport.symbol')).slice(0,80),'auto')
-    if(entry) entries.push(entry)
+    const entry=await cropBrand(group[a.page-1],a.box,String(a.name||english('brandImport.symbol')).slice(0,80),'auto')
+    if(entry) entries.push({...entry,box:a.box})
   }
   for(const rgb of output.colors||[]) {
     if(Array.isArray(rgb) && rgb.length===3 && rgb.every(n=>Number.isInteger(n)&&n>=0&&n<=255)) colors.push(hexRGB(...rgb))
@@ -688,7 +742,7 @@ function reviewBrand(entries,colors,title,pages,notice,fonts={},sampled=new Set(
     '<label class="kitField">'+tr('brandImport.kitName')+'<input id="kitTitle" value="'+esc(kit.title)+'"></label>'+(notice?'<small role="status">'+esc(notice)+'</small>':'')+
     '<h3>'+tr('brandImport.elements')+'</h3><div id="kitEntries"></div><h3>'+tr('flow.brandColors')+'</h3><div id="foundColors"></div>'+
     '<div class="kitFonts"><label class="kitField">'+tr('brandImport.headingFont')+'<input id="brandHeading" value="'+esc(fonts.heading||'')+'" placeholder="'+tr('brandImport.notDetected')+'"></label><label class="kitField">'+tr('brandImport.bodyFont')+'<input id="brandBody" value="'+esc(fonts.body||'')+'" placeholder="'+tr('brandImport.notDetected')+'"></label><small>'+tr('brandImport.interAndRobotoAreIncluded')+'</small></div>'+
-    (pages.length?'<details id="manualCrop" '+(entries.length && !onBoard?'':'open')+'><summary>'+tr('brandImport.selectAFragmentByHand')+'</summary><div class="cropTools"><select>'+pages.map((p,i)=>'<option value="'+i+'">'+tr('brandImport.page',{n:p.n})+'</option>').join('')+'</select><select id="cropKind" aria-label="'+tr('brandImport.whatToSelect')+'"><option value="asset">'+tr('brandImport.symbolOrLettering')+'</option><option value="colors">'+tr('brandImport.colorPalette')+'</option></select><label><input type="checkbox" id="cropWhite"> '+tr('brandImport.removeTheWhiteBackgroundFor')+'</label></div><div id="cropArea"></div><small id="cropFeedback" role="status">'+tr('brandImport.drawAroundAFragmentOr')+'</small></details>':'')+
+    (pages.length?'<details id="manualCrop" '+(entries.length && !onBoard?'':'open')+'><summary>'+tr('brandImport.selectAFragmentByHand')+'</summary><div class="cropTools"><select>'+pages.map((p,i)=>'<option value="'+i+'">'+tr('brandImport.page',{n:p.n})+'</option>').join('')+'</select><select id="cropKind" aria-label="'+tr('brandImport.whatToSelect')+'"><option value="asset">'+tr('brandImport.symbolOrLettering')+'</option><option value="colors">'+tr('brandImport.colorPalette')+'</option></select><label><input type="checkbox" id="cropWhite"> '+tr('brandImport.removeTheWhiteBackgroundFor')+'</label></div><div id="cropArea"></div><small id="cropFeedback" role="status"></small></details>':'')+
     '<div class="kitFoot"><small id="kitSaveStatus" role="status">'+tr('brandImport.savingTheBrandKit')+'</small>'+
     (onBoard && !pickLogo ? btn('close',tr('export.done'),'primary') : '<button class="primary" id="toKit">'+(pickLogo && kit!==kitDraft ? tr('brandImport.applyToCase') : tr('brandImport.addSelected'))+'</button>')+'</div>')
   host.classList.add('kitReview')
@@ -727,7 +781,15 @@ function reviewBrand(entries,colors,title,pages,notice,fonts={},sampled=new Set(
   update()
   if(pages.length) {
     const area=$('#cropArea'),select=$('#manualCrop select')
-    const showPage=()=>area.replaceChildren(pages[select.value].canvas)
+    const showPage=()=>{
+      const page=pages[select.value], {canvas,blank}=page
+      area.replaceChildren(canvas)
+      $('#cropFeedback').textContent=blank?tr('brandImport.nothingWasDrawn'):tr('brandImport.drawAroundAFragmentOr')
+      if(blank || !page.cropSource) return
+      page.leavesOut??=leavesOutPicture(page).catch(()=>false)
+      const note=$('#cropFeedback'), hint=tr('brandImport.drawAroundAFragmentOr')
+      page.leavesOut.then(yes=>{ if(yes && canvas.parentNode===area && note.textContent===hint) note.textContent=tr('brandImport.aPictureWasLeftOut')+' '+hint })
+    }
     select.onchange=showPage
     showPage()
     area.onpointerdown=e=>{
@@ -824,7 +886,7 @@ async function pdfScenes(pages,name,active) {
     const img=await createImageBitmap(p.canvas)
     if(!active())return
     const kind=img.width>img.height?'siteWide':'posterA2'
-    const s=startScene(kind),o=s.items[0]
+    const s=freshScene(kind),o=s.items[0]
     clearSampleText(o)
     const [,w,h]=formats[kind],ratio=img.width/img.height
     Object.assign(o,{scale:Math.min(4.8,3.6*ratio)/w,height:Math.min(3.6,4.8/ratio)/h,

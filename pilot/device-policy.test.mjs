@@ -10,7 +10,7 @@ function editor(platform,cache=new Map(),desktop=true,frame) {
     document:doc,window:{},services:{},page:'overview',esc:x=>x,tr:x=>x,icon:()=>'',localStorage:{
       getItem:k=>cache.get(k)??null,setItem:(k,v)=>cache.set(k,v)},TextDecoderStream,clearTimeout,
     fetch:async(_,req)=>{c.request=JSON.parse(req.body);return new Response(JSON.stringify(frame)+'\n')},
-    $:()=>({removeAttribute(){}})})
+    motionBefore:()=>null,motionAfter(){},$:()=>({removeAttribute(){}})})
   vm.runInContext(settings,c)
   vm.runInContext(final,c)
   return {js:s=>vm.runInContext(s,c),c,cache}

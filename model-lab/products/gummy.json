@@ -1,0 +1,19 @@
+{
+  "id": "gummy",
+  "name": "Gummy candy",
+  "category": "merch",
+  "aliases": ["gummy", "gummies", "gummy candy", "jelly candy", "marmalade"],
+  "source": "https://darkcitymolds.com/products/4ml-square-gummy-mold",
+  "ref": "Dark City Molds, 4 ml square gummy mold",
+  "measured": "Cavity 20.25 × 20.25 × 11 mm, 4 ml.",
+  "estimated": "The 4 mm corners, the 2.4 mm soft edges and the draft of 0.7 mm that lets the candy out of the mold are estimated from photos. Light passes through 5 mm, about half of the piece.",
+  "material": "plastic",
+  "color": "#d54637",
+  "shape": "bar",
+  "size": [20.25, 20.25, 11],
+  "corner": 4,
+  "round": [2.4, 1.2],
+  "draft": 0.7,
+  "opening": [15.45, 15.45],
+  "polymer": 5
+}

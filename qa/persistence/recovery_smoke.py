@@ -44,6 +44,11 @@ def run(root, channel, shots=None):
                 p.evaluate('m => { sessionStorage.fault = m }', mode)
                 p.reload(wait_until='domcontentloaded')
                 assert p.evaluate('studioStarted')
+            def closed():
+                # Closed at once; the picture of the window then fades out.
+                assert not dialog.evaluate('d => d.open')
+                dialog.wait_for(state='hidden', timeout=1000)
+                return True
             def press(action): dialog.locator('[data-save="' + action + '"]').click()
             def shot(name):
                 if not shots: return
@@ -72,7 +77,8 @@ def run(root, channel, shots=None):
 
             # The database does not open: the warning is there before any work and cannot be waved away by Escape.
             boot('open')
-            assert dialog.is_visible() and 'isn’t being saved' in dialog.inner_text()
+            dialog.wait_for(state='visible', timeout=1000)
+            assert 'isn’t being saved' in dialog.inner_text()
             assert dialog.locator('[data-save="consent"]').count() == 0, 'a browser must not offer to replace the database'
             p.keyboard.press('Escape'); p.keyboard.press('Escape')
             assert dialog.is_visible()
@@ -81,7 +87,7 @@ def run(root, channel, shots=None):
             p.wait_for_function("!saveBusy")
             assert 'Still not saving.' in dialog.inner_text()
             press('continue')
-            assert not dialog.is_visible() and notice.is_visible()
+            assert closed() and notice.is_visible()
             shot('browser-continue')
 
             # Work made without saving joins the old projects once the database opens.
@@ -98,7 +104,7 @@ def run(root, channel, shots=None):
             with p.expect_navigation():
                 dialog.locator('[data-save="retry"]').dblclick()
             assert p.evaluate('studioStarted')
-            assert not dialog.is_visible() and not notice.is_visible()
+            assert closed() and not notice.is_visible()
             both = p.evaluate(saved)
             assert both['names'] == old['names'] + ['New project'], both
             widths = dict((str(k), w) for k, w in both['images'])
@@ -145,7 +151,7 @@ def run(root, channel, shots=None):
 
             # After a reload everything saved is there and no warning is shown.
             boot()
-            assert not dialog.is_visible()
+            assert closed()
             assert p.evaluate('projects.length') == len(final['names'])
     print('PASS: healthy / refused open / retry / continue / joined work / failed write / no space / double click / draft / other window / reload')
 

@@ -47,12 +47,12 @@
 .importPreview canvas {width:100%;height:100%;object-fit:contain}
 .importChoices {display:grid;gap:3px;border-top:1px solid var(--line);padding-top:9px}
 .importChoices:empty {display:none}
-.importChoices button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;text-align:left;white-space:normal;padding:10px}
+.importChoices button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;text-align:start;white-space:normal;padding:10px}
 .importChoices button:hover {background:var(--soft)}
 .importChoices button small {display:block;font-weight:400;color:var(--muted);margin-top:2px}
 .importChoices button svg:last-child {color:var(--muted)}
 
-.kitWorking::after {content:'●';color:var(--accent, #7358ea);margin-left:6px}
+.kitWorking::after {content:'●';color:var(--accent, #7358ea);margin-inline-start:6px}
 #brandLibrary .draftRow {margin-bottom:8px}
 #brandLibrary .draftRow small {display:block;color:var(--muted)}
 
@@ -60,7 +60,7 @@
 .shelf:has(.kitStart) { display:grid; align-content:center; min-height:100% }
 .kitStart { display:grid; justify-items:center; gap:18px; width:min(620px,100%); margin:0 auto; padding:32px 0 }
 .kitStart h1 { margin:0 }
-.kitDrop { position:relative; display:grid; align-content:center; justify-items:center; gap:6px; min-width:0; padding:20px; border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent); border-radius:16px; background:none; color:inherit; text-align:center; white-space:normal; cursor:pointer; transition:background .15s,border-color .15s }
+.kitDrop { position:relative; display:grid; align-content:center; justify-items:center; gap:6px; min-width:0; padding:20px; border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent); border-radius:16px; background:none; color:inherit; text-align:center; white-space:normal; cursor:pointer; transition:background var(--motion-fast),border-color var(--motion-fast) }
 .kitDrop:hover, .kitDrop:has(input:focus-visible) { border-color:var(--accent); background:var(--selected) }
 .kitDrop svg { margin-bottom:4px; color:var(--accent-ink) }
 .kitDrop strong { font-size:14px; font-weight:600 }
@@ -105,7 +105,7 @@ div.kitDrop { cursor:default }
 .kitStrip i { flex:1 }
 .kitName { display:flex; justify-content:space-between; align-items:center; gap:12px; min-width:0; padding:12px 14px }
 .kitName small { flex:none; color:var(--muted) }
-.kitCard > .ico, .kitCard > button + button { position:absolute; top:8px; right:8px; background:var(--panel); opacity:0; transition:opacity .15s }
+.kitCard > .ico, .kitCard > button + button { position:absolute; top:8px; right:8px; background:var(--panel); opacity:0; transition:opacity var(--motion-fast) }
 .kitCard:is(:hover,:focus-within) > button + button { opacity:1 }
 .kitHead > .row:first-child { flex:1; min-width:0 }
 .kitHead > .row:last-child { flex:none }
@@ -130,13 +130,14 @@ div.kitDrop { cursor:default }
 .kitPalette > div label { display:flex; align-items:flex-end; height:100%; padding:12px; box-sizing:border-box; cursor:pointer }
 .kitPalette > div span { padding:3px 7px; border-radius:6px; background:#fffffff0; color:var(--ink); font-size:11px; font-variant-numeric:tabular-nums }
 .kitPalette input[type=color] { position:absolute; width:1px; height:1px; opacity:0 }
-.kitPalette > div button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:0; padding:0; border-radius:8px; background:#fffffff0; color:var(--ink); opacity:0; transition:opacity .15s }
+.kitPalette > div button { position:absolute; top:8px; right:8px; width:28px; height:28px; min-height:0; padding:0; border-radius:8px; background:#fffffff0; color:var(--ink); opacity:0; transition:opacity var(--motion-fast) }
 .kitPalette > div:is(:hover,:focus-within) button { opacity:1 }
 /* The cross keeps its white plate under the pointer, so it is seen on any color. */
 .kitPalette > div button:enabled:hover { background:#fff; color:var(--ink) }
 /* A narrow color has a tighter code; one narrower than its code goes without it. */
-@container (max-width:78px) { .kitPalette > div label { padding:10px 4px } .kitPalette > div span { padding-inline:4px } }
-@container (max-width:66px) { .kitPalette > div span { display:none } }
+@container (max-width:94px) { .kitPalette > div label { padding:10px 4px } .kitPalette > div span { padding-inline:4px } }
+@container (max-width:72px) { .kitPalette > div label { padding-inline:2px } .kitPalette > div span { padding-inline:1px } }
+@container (max-width:62px) { .kitPalette > div span { display:none } }
 .kitPalette > div:focus-within { outline:2px solid var(--accent); outline-offset:-2px }
 .kitAddColor { display:flex; align-items:center; justify-content:center; gap:8px; flex:0 0 52px; background:var(--soft); cursor:pointer }
 .kitAddColor:first-child { flex:1 }
@@ -150,7 +151,7 @@ div.kitDrop { cursor:default }
 :is(.kitType,.kitItem) input:focus { border-color:var(--accent) }
 .kitItem { grid-template-rows:minmax(0,1fr) auto; justify-items:center }
 .kitItem img { width:100%; height:100%; box-sizing:border-box; padding:18px 18px 6px; object-fit:contain }
-.kitTools { position:absolute; top:8px; right:8px; display:flex; gap:4px; opacity:0; transition:opacity .15s }
+.kitTools { position:absolute; top:8px; right:8px; display:flex; gap:4px; opacity:0; transition:opacity var(--motion-fast) }
 .kitTile:is(:hover,:focus-within) > .kitTools { opacity:1 }
 .kitTools :is(button,label) { width:30px; height:30px; min-height:0; padding:0; border-radius:8px; background:var(--panel); color:var(--text,inherit) }
 .kitTools button:enabled:hover { background:var(--panel); color:var(--accent-ink) }
@@ -212,7 +213,7 @@ button.kitDrop { height:auto }
 .kitReview #kitEntries > div { gap:12px; padding:0 }
 .kitReview #kitEntries label { gap:12px }
 .kitReview #kitEntries input[type=text] { height:36px; padding:0 12px }
-.kitReview #kitEntries small { flex:none; width:36px; text-align:right }
+.kitReview #kitEntries small { flex:none; width:36px; text-align:end }
 .kitReview #foundColors { gap:8px }
 .kitReview #foundColors label { padding:5px 10px 5px 8px }
 .cropTools { display:grid; grid-template-columns:1fr 1fr; gap:10px }
@@ -269,7 +270,7 @@ button.kitDrop { height:auto }
 .kitCreate .kitBoard > * { min-height:144px }
 .kitCreate .kitBoard > .kitDrop:last-child:nth-child(4n + 1) { min-height:104px; padding:12px }
 .kitCreate .kitBoard > :is(.kitSlot,.kitItem) { height:163px }
-.kitCreate .kitFoot button { margin-left:auto }
+.kitCreate .kitFoot button { margin-inline-start:auto }
 .kitCreate .kitLogo img { max-height:150px }
 .kitCreateHead { display:flex; align-items:center; gap:8px }
 .kitCreate#sourceKit input { box-shadow:none }

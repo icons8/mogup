@@ -1,0 +1,22 @@
+{
+  "id": "posterFrame",
+  "name": "Framed poster 50 × 70",
+  "category": "print",
+  "source": "https://www.ikea.com/in/en/p/roedalm-frame-black-40550104/",
+  "ref": "IKEA RÖDALM frame, 50 × 70 cm",
+  "material": "paper",
+  "color": "#73c3e7",
+  "shape": "card",
+  "style": "frame",
+  "size": [520, 720, 30],
+  "board": 0.2,
+  "printY": 360,
+  "frame": [14, 0.8, 24.4],
+  "stand": "wall",
+  "trimColor": "#1f1d1e",
+  "aliases": ["framed poster", "poster frame", "picture frame", "poster in a frame", "wall art", "art print"],
+  "measured": "The product page gives a frame of 52 × 72 cm, 3 cm deep, for a picture of 50 × 70 cm, with a clear plastic sheet in front.",
+  "estimated": "The 14 mm width of the bar, its fine bevel, the 5 mm step down to the glass and the recessed backing board are estimated. The hooks and the support at the back are not shown.",
+  "opening": [500, 700],
+  "parts": ["Picture", "Frame"]
+}

@@ -25,8 +25,9 @@ export const privateChannel=feed=>['url','channel','pub'].every(k=>typeof feed?.
 // Accepted packages of the two channels stay apart. A package signed with another key, or a higher
 // number from the other channel, would otherwise stop the app at launch.
 export const packageFolder=feed=>feed?.url===PUBLIC_URL ? 'editor-public' : 'editor-v1'
-// Public versions end in .0, private builds between them do not, so a number is never used twice.
-export const channelNumber=(feed,version)=>valid(version) && version.endsWith('.0')===(feed.url===PUBLIC_URL)
+// Public versions start here and private builds stay below, so a number is never used twice.
+export const FIRST_PUBLIC='0.3.0'
+export const channelNumber=(feed,version)=>valid(version) && (compare(version,FIRST_PUBLIC)>=0)===(feed.url===PUBLIC_URL)
 // The public app and a private one stand on the same computer and may be open together. Projects belong to
 // the profile and the port, so after a release neither may change. A build without a channel counts as private.
 // 28174 is below 32768: from there up a system lends ports to any program's outgoing connections.

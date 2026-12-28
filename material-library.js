@@ -10,38 +10,27 @@ const materialProperties = {
   cloth:clothFields.filter(k=>k!=='textileId')
 }
 const materialTiles = new Set(['soft','steel','turned','leaf','ocean','brushed','zinc','chrome','holoPastel','holoSilver','holoDark','holoGrain'].map(k=>'stock.'+k).concat(textileReadyIds.map(k=>'cloth.'+k),baseSwatches,['glass','polymer.scatter','optic.clear','optic.acid','optic.cells','shell.resin','paper.fine20','paper.paperSatin','paper.paperSilk','paper.paperCoated','shell.vinyl','shell.enamel','film.smooth','film.mica']))
-function permitsBaseMetal(o){const role=products[o.kind];return !role?.device&&!printedCarrier(o)&&!['box','book','poster'].includes(o.kind)&&!['fabric','paper'].includes(role?.material)}
-function permitsStudioGlass(o){
-  const p=products[o.kind]
-  return !p?.device && !['box','book','poster'].includes(o.kind) && !['paper','fabric'].includes(p?.material) &&
-    (!formats[o.kind] || p?.shape==='block'&&p.material==='glass')
-}
+// Every material of the library for this part. Its own ones come first, the rest follow as they are; a screen has only its own.
 function finishCards(o,slot) {
   if(!o || slot>1)return []
-  const rows=[], body=slot===0, none=body&&!activePolymer(o)&&!o.glass&&!catalogRecipe(o)&&!selectedShellFinish(o)&&!activeTextileId(o)&&!paperFinishRecipe(o)
-  function add(group,action,label,image,active){rows.push({group,action,label,image:materialTiles.has(image)?image:null,active:!!active})}
-  finishes.slice(0,body&&permitsBaseMetal(o)?4:3).forEach(([label,g,m],i)=>add(i===3?'metal':'base','finish:'+i,builtInName(label),baseSwatches[i],body?none&&o.gloss===g&&o.metal===m:o.shine===g))
-  if(!body)return rows
-  if(canUsePolymer(o))add('base','polymer:scatter',tr('materialLibrary.translucentPolymer'),'polymer.scatter',activePolymer(o))
-  if(catalogEligible(o))for(const [id,r] of Object.entries(finishCatalog))if(catalogEligible(o,id))add(id==='soft'?'base':r.holo?'optics':'metal','catalogFinish:'+id,builtInName(r.name),'stock.'+id,o.catalogFinishId===id)
-  if(canUseFilm(o)){
-    const titles={'shell.resin':tr('materialLibrary.resinCoat'),'shell.enamel':tr('materialLibrary.enamel'),'shell.vinyl':tr('materialLibrary.softVinyl'),'film.smooth':tr('materialLibrary.pearl'),'film.mica':tr('materialLibrary.mica')}
-    for(const id of Object.keys(shellLabRecipes))if(titles[id]&&shellFinishAllowed(o,id)&&(!id.startsWith('film.')||globalThis.MOGUP_ANGLE_COAT_V1===true))add(id.startsWith('film.')?'optics':'base','shellFinish:'+id,titles[id],id,o.surfaceFinishId===id)
-  }
-  if(products[o.kind]?.material==='fabric')for(const id of textileReadyIds) {
-    const r=textilePresets[id];if(r&&textileAvailable(id))add('cloth','textile:'+id,builtInName(r.en),'cloth.'+id,o.textileId===id)
-  }
-  if(paperFinishEligible(o))for(const [id,p] of Object.entries(paperFinishPresets))
-    if(id!=='fine20'||finePaperKinds.includes(o.kind))add('paper','paperFinish:'+id,builtInName(p.name),'paper.'+id,o.paperFinishId===id)
-  if(permitsStudioGlass(o)){
-    add('glass','glass',tr('materialLibrary.glass'),'glass',!!o.glass && !o.bubbleRelief && !['clear','acid'].some(k=>typeof isStudioGlass==='function'&&isStudioGlass(o,k)))
-    for(const [id,label] of [['clear','Polished'],['acid','Frosted'],['cells','Embossed']])
-      add('glass','opticFinish:'+id,builtInName(label),'optic.'+id,id==='cells'?!!o.glass&&!!o.bubbleRelief:!o.bubbleRelief&&typeof isStudioGlass==='function'&&isStudioGlass(o,id))
-  }
-  return rows
+  const c=slot?capItem(o):o, look=o.capLook?.metal
+  const rows=[], none=!activePolymer(c)&&!c.glass&&!catalogRecipe(c)&&!selectedShellFinish(c)&&!activeTextileId(c)&&!paperFinishRecipe(c)
+  function add(family,id,group,action,label,image,active){if(canWear(c,family,id))rows.push({group,action,label,image:materialTiles.has(image)?image:null,active:!!active,own:ownsLook(c,family,id)})}
+  finishes.slice(0,permitsBaseMetal(o,slot)?4:3).forEach(([label,g,m],i)=>add('base','',i===3?'metal':'base','finish:'+i,builtInName(label),baseSwatches[i],none&&c.gloss===g&&(slot?(i<3?look??m:look):metalOf(o)||Math.min(14,o.metal))===m))
+  add('polymer','polymer.scatter','base','polymer:scatter',tr('materialLibrary.translucentPolymer'),'polymer.scatter',activePolymer(c))
+  for(const [id,r] of Object.entries(finishCatalog))add('stock',id,id==='soft'?'base':r.holo?'optics':'metal','catalogFinish:'+id,builtInName(r.name),'stock.'+id,c.catalogFinishId===id)
+  for(const [id,label] of Object.entries(lookLabels))add('shell',id,id.startsWith('film.')?'optics':'base','shellFinish:'+id,label(),id,c.surfaceFinishId===id)
+  for(const id of textileReadyIds)add('cloth',id,'cloth','textile:'+id,builtInName(textilePresets[id].en),'cloth.'+id,c.textileId===id)
+  for(const [id,p] of Object.entries(paperFinishPresets))add('paper',id,'paper','paperFinish:'+id,builtInName(p.name),'paper.'+id,c.paperFinishId===id)
+  const studio=k=>typeof isStudioGlass==='function'&&isStudioGlass(c,k)
+  add('glass','','glass','glass',tr('materialLibrary.glass'),'glass',!!c.glass && !c.bubbleRelief && !['clear','acid'].some(studio))
+  for(const [id,label] of [['clear','Polished'],['acid','Frosted'],['cells','Embossed']])
+    add('glass',id,'glass','opticFinish:'+id,builtInName(label),'optic.'+id,id==='cells'?!!c.glass&&!!c.bubbleRelief:!c.bubbleRelief&&studio(id))
+  return rows.sort((a,b)=>b.own-a.own)
 }
 function materialSnapshot(o,slot){
   if(!o || slot>1)return null
+  if(slot&&capWears(o))return materialSnapshot(capItem(o),0)
   let family='base',id=''
   if(slot===1)family='cap'
   else if(activePolymer(o)){family='polymer';id=o.polymerId}
@@ -52,37 +41,30 @@ function materialSnapshot(o,slot){
   else if(selectedShellFinish(o)){family='shell';id=o.surfaceFinishId}
   const values={}
   for(const k of materialProperties[family])if(Number.isFinite(o[k]))values[k]=o[k]
+  if(family==='base'&&metalSleeps(o)&&!o.foil)values.metal=Math.min(14,o.metal||0)
+  if(slot===1&&Number.isFinite(o.capLook?.metal))values.metal=o.capLook.metal
   return {family,id,values}
 }
 function compatibleMaterial(o,slot,p){
   if(!p||!o||!Object.hasOwn(materialProperties,p.family)||slot>1||!p.values||typeof p.values!=='object')return false
-  if(slot===1)return p.family==='cap'
-  const test={...o,glass:false}
-  switch(p.family){
-    case 'base':return permitsBaseMetal(o)||!(p.values.metal>Math.max(...finishes.slice(0,3).map(r=>r[2])))
-    case 'polymer':return p.id==='polymer.scatter'&&canUsePolymer(o)
-    case 'cap':return false
-    case 'glass':return !!o.glass || finishCards(test,0).some(r=>r.action==='glass')
-    case 'paper':return paperFinishEligible(test)&&(p.id!=='fine20'||finePaperKinds.includes(test.kind))&&Object.hasOwn(paperFinishPresets,p.id)
-    case 'stock':return Object.hasOwn(finishCatalog,p.id)&&catalogEligible(test,p.id)
-    case 'shell':return shellFinishAllowed(test,p.id)&&(!p.id.startsWith('film.')||globalThis.MOGUP_ANGLE_COAT_V1===true)
-    case 'cloth':return products[o.kind]?.material==='fabric'&&textileReadyIds.includes(p.id)&&textileAvailable(p.id)
-  }
-  return false
+  if(p.family==='cap'||p.family==='base')return permitsBaseMetal(o,slot)||!(p.values.metal>14)
+  return p.family==='glass'&&!!o.glass||canWear(slot?capItem(o):o,p.family,p.id)
 }
 function applyMaterialSnapshot(o,slot,p){
   if(!compatibleMaterial(o,slot,p))return false
-  if(slot===0){
-    clearTextile(o);resetShellFinish(o);o.glass=p.family==='glass'
-    if(p.family==='paper')selectPaperFinish(o,p.id)
-    if(p.family==='polymer')choosePolymer(o)
-    if(p.family==='stock')setCatalog(o,p.id)
-    if(p.family==='shell')selectShellFinish(o,p.id)
-    if(p.family==='cloth')selectTextile(o,p.id)
+  const v=k=>Number.isFinite(p.values[k])?p.values[k]:undefined
+  if(p.family==='cap'||p.family==='base'){
+    const gloss=v('shine')??v('gloss')??(slot?o.shine:o.gloss), metal=v('metal')
+    if(slot){
+      o.shine=gloss;delete o.capLook
+      if(metal!==undefined&&(p.family==='cap'||metal>14))o.capLook={metal}
+    }else baseFinish(o,gloss,metal??0)
+    return true
   }
-  for(const k of materialProperties[p.family]){
-    if(Object.hasOwn(p.values,k)&&Number.isFinite(p.values[k]))o[k]=p.values[k];else delete o[k]
-  }
+  const c=slot?capItem(o):o
+  wear(c,p.family,p.id)
+  for(const k of materialProperties[p.family])if(v(k)!==undefined)c[k]=v(k);else delete c[k]
+  if(slot)takeCap(o,c)
   return true
 }
 function ownedMaterials(){
@@ -94,44 +76,19 @@ function saveNamedMaterial(name,look){
   const rows=ownedMaterials();if(rows.length>=100||rows.some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase()))return false
   try{rows.push({key:crypto.randomUUID(),name,look});localStorage.setItem(materialShelfKey,JSON.stringify(rows));return true}catch{return false}
 }
-let shelfExpanded=false,shelfOthers=false,finishCatalogSelection='',shelfContext=null,materialTryOn=false,materialTryEpoch=0
-// A global catalogue, not a list restricted to the currently selected mockup. Only the
-// real target decides whether an action can run; carrier objects are metadata examples.
-function materialIndex(o,slot){
-  const current=finishCards(o,slot), byAction=new Map(current.map(r=>[r.action,{...r,eligible:true}]))
-  // An older project can hold a finish this part no longer offers. It still counts as the one in use.
-  const foreign=slot===0&&!current.some(r=>r.active)
-  for(const kind of ['can','cup','toteCotton','boxTuck','keyHeart']){
-    const worn=foreign?new Set(finishCards({...o,kind},0).filter(r=>r.active).map(r=>r.action)):null
-    for(const r of finishCards({kind,glass:false},0))
-      if(!byAction.has(r.action))byAction.set(r.action,{...r,active:!!worn?.has(r.action),eligible:false})
-  }
-  return [...byAction.values()]
-}
-function tryExtendedFinish(o,key,id){
-  if(key==='paperFinish'){
-    if(!paperFinishEligible(o)||(id==='fine20'&&!finePaperKinds.includes(o.kind))||!Object.hasOwn(paperFinishPresets,id))return false
-    clearTextile(o);resetShellFinish(o);return selectPaperFinish(o,id)
-  }
-  if(key==='opticFinish'&&['clear','acid','cells'].includes(id)&&finishCards(o,0).some(r=>r.action==='opticFinish:'+id)){
-    const was=o.glass;clearTextile(o);resetShellFinish(o);Object.assign(o,{glass:true,metal:0})
-    if(id==='cells'){if(!was)chooseStudioGlass(o,'clear');o.bubbleRelief=true;o.bubbleSize??=7;o.bubbleDepth??=55;return true}
-    // The signed relief is an independent layer. A deliberate optical edit does not destroy its size/depth or user's relief.
-    return chooseStudioGlass(o,id)
-  }
-  return false
-}
+let shelfExpanded=false,finishCatalogSelection='',shelfContext=null,materialTryOn=false,materialTryEpoch=0
+// A finish by the name of its card, for the body.
+const tryExtendedFinish=(o,key,id)=>wearCard(o,0,key,id)
 function materialGallery(o,slot) {
   const groups={all:tr('materialLibrary.all'),base:tr('materialLibrary.coatings'),metal:tr('materialLibrary.metals'),optics:tr('materialLibrary.iridescent'),glass:tr('materialLibrary.glass'),cloth:tr('materialLibrary.textiles'),paper:tr('materialLibrary.paper'),mine:tr('materialLibrary.saved')}
-  const cards=materialIndex(o,slot),fits=cards.filter(r=>r.eligible||r.active),groupsHere=Object.keys(groups).filter(g=>g==='all'||g==='mine'||fits.some(r=>r.group===g))
-  if(shelfContext?.o!==o||shelfContext?.slot!==slot){shelfContext={o,slot};finishCatalogSelection='';shelfExpanded=false;shelfOthers=false}
+  const cards=finishCards(o,slot),groupsHere=Object.keys(groups).filter(g=>g==='all'||g==='mine'||cards.some(r=>r.group===g))
+  if(shelfContext?.o!==o||shelfContext?.slot!==slot){shelfContext={o,slot};finishCatalogSelection='';shelfExpanded=false}
   const group=groupsHere.includes(finishCatalogSelection)?finishCatalogSelection:'all'
   const button=(action,html,css,label,on,disabled=false)=>btn(action,html,css,label,disabled).replace('<button','<button aria-pressed="'+!!on+'"')
   const shortTitles={'stock.steel':tr('materialLibrary.satinSteel'),'stock.turned':tr('materialLibrary.turnedRings'),'stock.brushed':tr('materialLibrary.brushed'),'stock.zinc':tr('materialLibrary.spangledZinc'),'stock.chrome':tr('materialLibrary.chrome'),'stock.soft':tr('materialLibrary.softTouch')}
-  // Keep the four most useful compatible recipes up front. A paper or textile gets
-  // its own fourth swatch instead of a disabled metal coating; never alias action IDs.
-  const quick=cards.filter(r=>r.eligible && r.action.startsWith('finish:'))
-  const extra=cards.find(r=>r.eligible && r.group==='paper') || cards.find(r=>r.eligible && !quick.includes(r))
+  // Four recipes up front. A screen has no metal and gets its next one instead.
+  const quick=cards.filter(r=>r.action.startsWith('finish:'))
+  const extra=cards.find(r=>!quick.includes(r))
   if(quick.length<4 && extra)quick.push(extra)
   const filters='<div class="mcFilters" role="group" aria-label="'+tr('materialLibrary.materialCategories')+'">'+groupsHere.map(k=>button('catalogGroup:'+k,groups[k],k===group?'chosen':'',groups[k],k===group)).join('')+'</div>'
   let content
@@ -140,16 +97,13 @@ function materialGallery(o,slot) {
     content=all.map(x=>{const ok=compatibleMaterial(o,slot,x.look);const on=ok&&JSON.stringify(x.look)===JSON.stringify(materialSnapshot(o,slot))
       return '<div class="mcSaved">'+button('useMaterial:'+x.key,esc(x.name)+(on?' ✓':''),'outline',ok?x.name:tr('materialLibrary.notAvailableForThisPart'),on,!ok)+btn('removeMaterial:'+x.key,'×','ico',tr('materialLibrary.remove')+' '+x.name)+'</div>'}).join('') || '<small>'+tr('materialLibrary.savedFinishesAppearHereColor')+'</small>'
   }else{
-    const grid=(rows,css='')=>'<div class="mcGrid'+css+'">'+rows.map(r=>button(r.action,(r.image?'<span class="mcImg"><img width="144" height="144" loading="lazy" decoding="async" alt="" src="assets/swatch-'+r.image+'-v2.webp">'+(r.active?'<b aria-hidden="true">✓</b>':'')+'</span>':'')+'<span class="mcLabel">'+esc(shortTitles[r.image]||r.label)+'</span>'+(!r.eligible?'<small>'+tr('materialLibrary.otherPart')+'</small>':''),'mcCard'+(r.active?' chosen':''),r.eligible?r.label:r.label+' · '+tr('materialLibrary.notAvailableForThisPart2'),r.active,!r.eligible)).join('')+'</div>'
-    const inGroup=r=>group==='all'||r.group===group, others=cards.filter(r=>!fits.includes(r)&&inGroup(r))
-    content=shelfExpanded?grid(fits.filter(inGroup)):grid(quick,' mcQuick')
-    if(shelfExpanded&&others.length)content+=btn('catalogOthers','<span>'+tr('materialLibrary.forOtherParts')+'</span><small class="groupValue">'+others.length+'</small>'+icon('ChevronDown',16),'mcMore')
-      .replace('<button','<button aria-expanded="'+shelfOthers+'"')+(shelfOthers?grid(others,' mcOthers'):'')
+    const grid=(rows,css='')=>'<div class="mcGrid'+css+'">'+rows.map(r=>button(r.action,(r.image?'<span class="mcImg"><img width="144" height="144" loading="lazy" decoding="async" alt="" src="assets/swatch-'+r.image+'-v2.webp">'+(r.active?'<b aria-hidden="true">✓</b>':'')+'</span>':'')+'<span class="mcLabel">'+esc(shortTitles[r.image]||r.label)+'</span>','mcCard'+(r.active?' chosen':''),r.label,r.active)).join('')+'</div>'
+    content=shelfExpanded?grid(cards.filter(r=>group==='all'||r.group===group)):grid(quick,' mcQuick')
   }
   const more=btn('catalogMore',rowContent('Grid2X2',shelfExpanded?tr('inspector.collapseLibrary'):tr('hdri.more')),'mcMore')
     .replace('<button','<button aria-expanded="'+shelfExpanded+'" aria-controls="materialShelfList"')
   return '<div class="mogupCatalog"><div class="mcHeading"><strong>'+tr('materialLibrary.materialLibrary')+'</strong></div>'+
-    (shelfExpanded?more:'')+'<div id="materialShelfList">'+(shelfExpanded?filters:'')+content+'</div>'+(!shelfExpanded?more:'')+
+    (shelfExpanded?more:'')+'<div id="materialShelfList" data-unfold="shelf">'+(shelfExpanded?filters:'')+content+'</div>'+(!shelfExpanded?more:'')+
     '<div class="mcShelfFoot">'+button('tryMaterial',tr('materialLibrary.preview'),'outline'+(materialTryOn?' chosen':''),'',materialTryOn)+
     btn('nameMaterial','+ '+tr('materialLibrary.save'),'outline')+'</div></div>'
 }
@@ -162,16 +116,7 @@ function previewFinish(key,val,o,slot){
     if(cur!==f||current()!==o||part!==slot||epoch!==materialTryEpoch||dlg.open)return
     const scene=structuredClone(f.s),sample=scene.items[obj]
     if(preset)applyMaterialSnapshot(sample,slot,preset.look)
-    else if(key==='finish'){
-      const [,g,m]=finishes[Number(val)]
-      if(slot)sample.shine=g
-      else {clearTextile(sample);resetShellFinish(sample);Object.assign(sample,{glass:false,metal:m,gloss:g})}
-    }else if(key==='paperFinish'||key==='opticFinish')tryExtendedFinish(sample,key,val)
-    else if(key==='polymer')choosePolymer(sample)
-    else if(key==='catalogFinish')setCatalog(sample,val)
-    else if(key==='shellFinish')selectShellFinish(sample,val)
-    else if(key==='textile')selectTextile(sample,val)
-    else if(key==='glass'){clearTextile(sample);resetShellFinish(sample);Object.assign(sample,{glass:true,metal:0,gloss:95})}
+    else wearCard(sample,slot,key,val)
     const cv=document.createElement('canvas')
     try{
       paint(scene,cv,Math.min(420,Math.max(1,Math.round(420*scene.w/scene.h))),false,false,false,false,true)
@@ -195,10 +140,9 @@ function materialLibraryAction(key,val,o,slot){
     return true
   }
   if(key==='catalogMore'){shelfExpanded=!shelfExpanded;finishCatalogSelection='';inspector();document.querySelector('#panel [data-do="catalogMore"]')?.focus({preventScroll:true});return true}
-  if(key==='catalogOthers'){shelfOthers=!shelfOthers;inspector();document.querySelector('#panel [data-do="catalogOthers"]')?.focus({preventScroll:true});return true}
   if(key==='tryMaterial'){materialTryOn=!materialTryOn;inspector();return true}
   if(materialTryOn&&panel==='material'&&['finish','glass','polymer','catalogFinish','shellFinish','textile','paperFinish','opticFinish','useMaterial'].includes(key)&&previewFinish(key,val,o,slot))return true
-  if((key==='paperFinish'||key==='opticFinish')&&!slot){if(finishCards(o,slot).some(r=>r.action===key+':'+val))change(()=>tryExtendedFinish(o,key,val));return true}
+  if(key==='paperFinish'||key==='opticFinish'){if(finishCards(o,slot).some(r=>r.action===key+':'+val))change(()=>wearCard(o,slot,key,val));return true}
   if(key==='catalogGroup'){finishCatalogSelection=val;inspector();document.querySelector('#panel [data-do="catalogGroup:'+CSS.escape(val)+'"]')?.focus({preventScroll:true});return true}
   if(key==='nameMaterial'){
     modal(tr('materialLibrary.saveFinish'),'<label>'+tr('hdri.name')+'<input id="mcName" type="text" maxlength="60" autocomplete="off"></label><small>'+tr('materialLibrary.onlyFinishSettingsColorArtwork')+'</small>'+btn('saveMaterial',tr('hdri.save'),'primary'),null)

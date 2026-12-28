@@ -3,6 +3,7 @@ import atexit,sys,threading,os,tempfile,subprocess,shutil,socket,uuid,ast,argpar
 from contextlib import contextmanager,nullcontext
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+ThreadingHTTPServer.request_queue_size=128   # the page asks for all its scripts at once; the usual 5 are refused on a busy computer
 from functools import partial
 from playwright.sync_api import sync_playwright
 root=Path(os.getenv('MOGUP_TEST_ROOT',Path(__file__).resolve().parents[2]));out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
@@ -16,10 +17,10 @@ shared_profile=holder.name
 rows=[];errors=[]
 with isolated_browser() as ctx:
  p=ctx.pages[0];p.set_viewport_size({'width':1536,'height':960});ev=p.evaluate;p.on('pageerror',lambda e:errors.append(str(e)));p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+ calls=[];p.on('request',lambda r:calls.append(r.url) if r.url.endswith('/assets/catalog-finish-pack.json') else None)
  p.goto(url);p.wait_for_function('window.studioStarted',timeout=120000);assert ev('window.studioStarted') is True
  ev((root/'qa/atelier/lobe.js').read_text().replace("kind!=='tag'","kind!=='mugCamp'"))
- calls=[];p.on('request',lambda r:calls.append(r.url) if r.url.endswith('/assets/catalog-finish-pack.json') else None)
- assert ev('catalogPack===null')
+ assert ev('catalogPack.length')==2 and len(calls)==1,calls  # the samples need the pack at the start; nothing asks for it again
  def click(key):
   if key.startswith('catalogFinish:'):
    p.locator('#panel [data-do="catalogGroup:'+('base' if key.endswith(':soft') else 'metal')+'"]').click()

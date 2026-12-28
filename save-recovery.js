@@ -19,16 +19,20 @@ function saveStep(name, title, body, buttons, problem = '') {
     '<p role="alert">'+esc(problem)+'</p>'+buttons.join('')+'</div>'
   if (!saveDialog.open) saveDialog.showModal()
 }
+// The database opens, but a file with the projects is gone from it. That is how it looks after its log was cut: no other
+// window is to blame and trying again cannot help.
+const projectsUnreadable = () => !studioLoaded && saveError === 'NotReadableError'
 function saveCause(damaged) {
   if (damaged) return tr('recovery.damaged')
   if (saveError === 'QuotaExceededError') return tr('recovery.noSpace')
   if (saveError === 'copy') return tr('recovery.anotherWindow')
-  if (saveError === 'restore') return tr('recovery.unreadable')
+  if (saveError === 'restore' || projectsUnreadable()) return tr('recovery.unreadable')
   return studioLoaded ? tr('recovery.writeFailed') : tr('recovery.notOpened')
 }
 async function showWarning(problem) {
   // Only the desktop app can look at the files, and only it can set them aside.
-  const damaged = (await window.mogupStorage?.check().catch(()=>null))?.state === 'damaged'
+  const state = (await window.mogupStorage?.check().catch(()=>null))?.state
+  const damaged = state === 'damaged' || (state === 'ok' && projectsUnreadable())
   if (!failure || exitAsking) return
   saveStep('warning', tr('recovery.notSaved'), [saveCause(damaged), tr('recovery.workWillBeLost')], [
     ...(damaged ? [saveButton('consent', tr('recovery.setAsideMore'), 'primary')] : []),
@@ -70,7 +74,7 @@ function renumber(value, images, papers) {
 // Saving was off from the start and the old projects opened now: add this window's work to them.
 async function addToSaved({connection,values}) {
   const saved = values.find(v=>v.projects)
-  const own = [...projects.filter(p=>!(p.brand && !p.opened)), ...(temporaryChanged() ? framesAsDrafts(temporary.owner) : [])]
+  const own = [...projects.filter(p=>!(p.brand && !p.opened)), ...(temporaryToSave() ? framesAsDrafts(temporary.owner) : [])]
   const mine = structuredClone(studioRecord(own))
   const taken = new Set(values.map(v=>v.id)), images = new Map(), papers = new Map()
   let image = values.filter(v=>typeof v.id === 'string').length
@@ -108,8 +112,9 @@ async function addToSaved({connection,values}) {
   }).finally(()=>connection.close())
 }
 // After a full disk Chromium closes the database, and no later write can succeed. Only connects again: the caller saves,
-// and saving itself refuses to write over the changes of another Mogup.
-async function reconnectStudio() {
+// and saving itself refuses to write over the changes of another Mogup. The lighting maps have a database of their own,
+// closed together with this one: without them a new map cannot be added until Mogup is opened again.
+async function reconnectStudio(maps = true) {
   if (!failure || !studioLoaded) return
   if (writing) await studioWrite
   try {
@@ -121,6 +126,7 @@ async function reconnectStudio() {
     })
     db?.close()
     connectStudio(connection)
+    if (maps) await reconnectMaps()
   } catch (error) { saveError = error?.name }
 }
 // Connects again and saves this window. Returns what went wrong, or nothing.
@@ -143,7 +149,7 @@ async function restoreSaving() {
     }
     const saved = snapshot.values.find(v=>v.projects)
     if (saved && !studioLoaded) {
-      if (dirty || temporaryChanged()) await addToSaved(snapshot)
+      if (dirty || temporaryToSave()) await addToSaved(snapshot)
       dirty = false
       temporary = null
       location.reload()
@@ -153,7 +159,7 @@ async function restoreSaving() {
     connectStudio(snapshot.connection)
     studioLoaded = true
     await reopenMaps()
-    if (temporaryChanged()) {
+    if (temporaryToSave()) {
       if (await keepTemporaryFrame('draft')) return stillFailing
       redraw()
     }
@@ -168,7 +174,7 @@ async function restoreSaving() {
   }
 }
 async function startNewStorage() {
-  const open = db || mapDB
+  const unreadable = projectsUnreadable(), open = db || mapDB || unreadable
   clearTimeout(saveTimer)
   if (writing) await studioWrite
   db?.close()
@@ -176,7 +182,7 @@ async function startNewStorage() {
   db = mapDB = null
   // Chromium keeps the files of a closed database open for about two seconds.
   if (open) await new Promise(resolve=>setTimeout(resolve,3000))
-  const moved = await window.mogupStorage.setAside().catch(()=>null)
+  const moved = await window.mogupStorage[unreadable ? 'setAsideUnreadable' : 'setAside']().catch(()=>null)
   if (!moved?.ok) return moved?.error === 'NOT_DAMAGED' ? tr('recovery.notDamaged') : tr('recovery.folderIsBusy')
   asidePath = moved.path
   saveError = ''
@@ -205,7 +211,12 @@ saveDialog.addEventListener('click', async e => {
   if (!action || saveBusy) return
   if (action === 'consent') return showConsent()
   if (action === 'back') return showWarning()
-  if (action === 'close') { asidePath = ''; saveDialog.close(); return saveWarning() }
+  if (action === 'close') {
+    if (saveDialog.dataset.step === 'started') window.mogupStorage.told().catch(()=>{})
+    asidePath = ''
+    saveDialog.close()
+    return saveWarning()
+  }
   if (action === 'reveal') return window.mogupStorage.reveal()
   if (action === 'continue') {
     unsavedAccepted = true

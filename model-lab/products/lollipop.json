@@ -1,0 +1,29 @@
+{
+  "id": "lollipop",
+  "name": "Flat round lollipop",
+  "category": "merch",
+  "aliases": ["lollipop", "lolly", "hard candy", "sucker", "candy on a stick"],
+  "source": "https://www.sweetpromo.eu/promotion-flat-round-lollipop/",
+  "ref": "Sweet Promo, promotion flat round lollipop",
+  "measured": "Candy Ø50 mm, 120 mm long with the stick. Thickness 8 mm from a lollipop of the same kind: https://logofood.eu/products/lollipops",
+  "estimated": "The Ø4 mm paper stick, how far it goes into the candy and the 1.9 mm soft edge are estimated from photos. Light passes through 5 mm.",
+  "material": "plastic",
+  "color": "#faa8b6",
+  "trimColor": "#f4efe4",
+  "shape": "pop",
+  "size": [50, 120, 8],
+  "round": [1.9, 1.9],
+  "stick": {
+    "width": 4,
+    "depth": 4,
+    "out": 70,
+    "inside": 12
+  },
+  "opening": [46.2, 46.2],
+  "printY": 95,
+  "cap": {
+    "plastic": true
+  },
+  "parts": ["Candy", "Stick"],
+  "polymer": 5
+}

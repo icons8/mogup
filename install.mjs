@@ -99,9 +99,16 @@ const reason = output =>
 const ownModules = '$env:PSModulePath = "$PSHOME\\Modules"\n'
 // Windows uses the number of a program that is gone again. A program that is still open can name an earlier owner of the number
 // as its parent, and a newer one a later owner. Only what was made while the installer ran is its own. Without a start, nothing is.
-export const orphans = ownModules + `Get-CimInstance Win32_Process -Filter "ParentProcessId = $env:PARENT_PID" |
+const childrenOf = kill => ownModules + `Get-CimInstance Win32_Process -Filter "ParentProcessId = $env:PARENT_PID" |
   Where-Object { $made = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds(); $env:PARENT_START -and $made -ge $env:PARENT_START -and $made -le $env:PARENT_END } |
-  ForEach-Object { taskkill.exe /T /F /PID $_.ProcessId }`
+  ForEach-Object { taskkill.exe ${kill} /PID $_.ProcessId }`
+export const orphans = childrenOf('/T /F')
+// Without /T: the browser that a sign-in has opened stays.
+export const opened = childrenOf('/F')
+const stopChildren = (script, env, pid, start, end) => new Promise(done => spawn(powershell(env), ['-NoProfile', '-NonInteractive', '-Command', script],
+  { env: { ...env, PARENT_PID: String(pid), PARENT_START: String(start), PARENT_END: String(end) }, windowsHide: true, stdio: 'ignore', timeout: 20000 }).on('error', done).on('close', done))
+// The program that a short-lived parent has started in a window of its own.
+export const stopOpened = (env, pid, start, end) => stopChildren(opened, env, pid, start, end)
 
 // The installer starts other programs, so stop all of them, also when Mogup quits.
 function run(command, args, { env, cwd, signal, wait, windows, started = {} }) {
@@ -114,8 +121,7 @@ function run(command, args, { env, cwd, signal, wait, windows, started = {} }) {
       if (!windows) try { process.kill(-child.pid, name) } catch {}
       else if (!exited) spawnSync(join(env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true })
       // taskkill finds nothing below a program that is gone, but its children still name it as their parent.
-      else swept ||= new Promise(done => spawn(powershell(env), ['-NoProfile', '-NonInteractive', '-Command', orphans],
-        { env: { ...env, PARENT_PID: String(child.pid), PARENT_START: String(start), PARENT_END: String(exited) }, windowsHide: true, stdio: 'ignore', timeout: 20000 }).on('error', done).on('close', done))
+      else swept ||= stopChildren(orphans, env, child.pid, start, exited)
     }
     started.end = () => { kill('SIGKILL'); return swept }
     const stop = code => {

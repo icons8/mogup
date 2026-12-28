@@ -1,8 +1,8 @@
 {
   "id": "folderPFI",
-  "name": "Open two-pocket folder",
+  "name": "Pocket folder",
   "category": "office",
-  "aliases": ["open folder", "presentation folder", "pocket folder", "blue folder"],
+  "aliases": ["open two-pocket folder", "open folder", "presentation folder", "folder with pockets", "blue folder"],
   "source": "https://printfactoryink.com/wp-content/uploads/2022/02/PFI-folder-template-and-guidelines.pdf",
   "ref": "Print Factory Ink, PFI Folder Template and Guidelines, 9″ × 12″, p. 1",
   "measured": "Closed folder size 9″ × 12″ (228.6 × 304.8 mm). Two pockets 4″ (101.6 mm) high. The safe margin and the bleed are ⅛″ (3.175 mm) each.",

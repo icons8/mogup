@@ -20,14 +20,17 @@ const flowNets = new WeakMap()
 function flowKind(o, layers = Object.values(o?.layers || {})) {
   if (o?.kind === 'box' || o?.kind === 'book') return true // The built-in ones are not in the catalogue.
   const spec = products[retiredModels[o?.kind] || o?.kind]
+  // An envelope and a sticker are not one flat sheet to wrap artwork around.
+  if (spec?.shape === 'card' && spec.board) return false
   // A card is flat for everything except the artwork a person wrapped around it.
   if (spec?.shape === 'card') return layers.some(t => t.along) && !sheetBent(o)
-  // A pillow pack and a pouch are curved film without one flat side.
-  return !!spec && !spec.open && ['box', 'folder', 'book'].includes(spec.shape) && !['pillow', 'pouch'].includes(spec.style)
+  // A pillow pack and a pouch are curved film without one flat side. The walls of a paper bag bulge and the pages of an open brochure rise to the spine.
+  return !!spec && !spec.open && ['box', 'folder', 'book'].includes(spec.shape) && !['pillow', 'pouch', 'carrier', 'spread', 'magazine'].includes(spec.style)
 }
 // Sides of the model: {n, off, ex, ey, L, R, U, D, flat, tris, atlas, edges}. Only printable shells take part, not trims.
 function flowNet(m, layers) {
   if (!m || !flowKind(m.item || {kind: m.name}, layers)) return null
+  if (foldOf(m)) m = Object.assign(flatParts(m), {name: m.name})
   const card = products[retiredModels[m.name] || m.name]?.shape === 'card'
   // A stack of cards. The sheets of a new one repeat its top sheet.
   if (card && m.children.length > 1 && !paperStack(m.item)) return null
@@ -45,7 +48,7 @@ function flowNet(m, layers) {
     const groups = Array.isArray(child.material) ? geo.groups : [{start: 0, count}]
     for (const g of groups) {
       const material = Array.isArray(child.material) ? child.material[g.materialIndex] : child.material, slot = material?.slot
-      if (![0, 3, 4, card ? 5 : 0].includes(slot) || material.renderSlot) continue // The pages of the notebook lie inside its cover.
+      if (![0, 3, 4, card ? 5 : 0].includes(slot) || material.renderSlot && material.renderSlot !== baseSlot) continue // The pages of the notebook lie inside its cover.
       for (let i = g.start; i < g.start+g.count; i += 3) {
         const ids = [at(i), at(i+1), at(i+2)], v = ids.map(j => P[j]), ns = ids.map(j => N[j])
         const cross = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])), area = cross.length()/2
@@ -119,7 +122,9 @@ function flowNet(m, layers) {
       }
     }
     // Print coordinates of the main artwork, when this side carries it.
-    const printed = s.tris.filter(t => t.slot === 0 && t.uv).sort((a, b) => b.area-a.area)[0]
+    // A lid that opens is cut off with a strip of the front on its rounded edge. That strip does not measure the top or the bottom.
+    const front = s.tris.filter(t => t.slot === 0 && t.uv && !s.round?.includes(t)).sort((a, b) => b.area-a.area)
+    const printed = front.reduce((sum, t) => sum+t.area, 0) > s.flat*.01 && front[0]
     if (printed) s.atlas = mapFrom(printed.v.map(p => ({x: p.dot(s.ex), y: p.dot(s.ey)})),
       printed.uv.map(([u, v]) => ({x: (u-.5)*2048/printScale(kind), y: window.top+(1-v)*window.height})))
     s.edges = []
@@ -294,22 +299,43 @@ function flowWindow(ctx, t, period) {
   ctx.clip()
 }
 function flowPatch(m, side, printed) {
+  const flat = flowSheet(m, side, printed), fold = foldOf(m), key = side.id+(printed ? 'whole' : 'rest')
+  if (!flat || !fold) return flat
+  // The same sheet of artwork on the folded cover.
+  if (!fold.patches.has(key)) fold.patches.set(key, {...flat, geo: foldGeometry(flat.geo, fold.frame, i => flat.parts[i])})
+  return fold.patches.get(key)
+}
+// Where a point of the model lies when its side is laid flat, as in the net.
+function flowFlat(m, side, p) {
+  if (!foldOf(m)) return p
+  const {child, v} = side.tris.reduce((a, b) => b.area > a.area ? b : a)
+  return p.applyMatrix4(unfoldFrame(m, child, v[0].x, v[0].y))
+}
+function flowSheet(m, side, printed) {
   const key = printed ? 'whole' : 'rest'
   if (side[key] !== undefined) return side[key]
-  const net = flowNet(m), w = side.R-side.L, h = side.D-side.U, xyz = [], normals = [], uvs = [], indices = []
+  const net = flowNet(m), w = side.R-side.L, h = side.D-side.U, xyz = [], normals = [], uvs = [], indices = [], parts = []
   for (const t of side.tris) {
     if (!printed && t.slot === 0) continue
     // Keep the winding of the lit side.
     const cross = t.v[1].clone().sub(t.v[0]).cross(t.v[2].clone().sub(t.v[0])), order = cross.dot(t.n) < 0 ? [0, 2, 1] : [0, 1, 2]
-    for (const i of order) {
+    const spots = t.v.map(net.spot), seam = spots.map(q => !printed && net.printed.has(q))
+    const corner = (i, height) => {
+      const up = net.lift.get(spots[i]).clone().normalize()
       indices.push(xyz.length/3)
-      // Next to the main artwork, which lies in the surface itself, the sheet starts at the same height.
-      const spot = net.spot(t.v[i]), up = net.lift.get(spot).clone().normalize()
-      const rise = !printed && net.printed.has(spot) ? 0 : .001/Math.max(.4, up.dot(t.n))
-      xyz.push(...t.v[i].clone().addScaledVector(up, rise).toArray())
+      parts.push(t.child)
+      xyz.push(...t.v[i].clone().addScaledVector(up, height/Math.max(.4, up.dot(t.n))).toArray())
       normals.push(...t.ns[i].toArray())
       uvs.push((t.v[i].dot(side.ex)-side.L)/w, 1-(t.v[i].dot(side.ey)-side.U)/h)
     }
+    // Next to the main artwork, which lies in the surface itself, the sheet steps up at once:
+    // a gentle slope from that height is lost in the depth buffer and lets the paper through.
+    const step = .0004
+    for (const i of order) corner(i, seam[i] ? step : .001)
+    order.forEach((i, n) => {
+      const j = order[(n+1)%3]
+      if (seam[i] && seam[j]) for (const [k, height] of [[i, 0], [j, 0], [j, step], [i, 0], [j, step], [i, step]]) corner(k, height)
+    })
   }
   if (!indices.length) return side[key] = null
   const geo = m.children[0].geometry.clone(), attribute = geo.attributes.position.constructor
@@ -319,7 +345,7 @@ function flowPatch(m, side, printed) {
   geo.setAttribute('normal', new attribute(new Float32Array(normals), 3))
   geo.setAttribute('uv', new attribute(new Float32Array(uvs), 2))
   geo.setIndex(indices)
-  return side[key] = {geo, indices, uvs, w, h, left: side.L, top: side.U}
+  return side[key] = {geo, indices, uvs, w, h, left: side.L, top: side.U, parts}
 }
 // Back to the front face, from a side it was dragged or wrapped to. True when it was not in front.
 function bringToFront(t) {
@@ -427,7 +453,8 @@ function flowPointer(d, hit, ray) {
   }
   if (!P) {
     // Over a seam or beside the object the pointer keeps moving in the plane of the side it left.
-    const eye = d.m.worldToLocal(ray.origin.clone()), to = d.m.worldToLocal(ray.origin.clone().add(ray.direction)).sub(eye)
+    const [eye, to] = [ray.origin.clone(), ray.origin.clone().add(ray.direction)].map(p => flowFlat(d.m, d.side, d.m.worldToLocal(p)))
+    to.sub(eye)
     const slope = to.dot(d.side.n), away = (d.side.off-eye.dot(d.side.n))/slope
     if (!(Math.abs(slope) > 1e-3*to.length()) || !(away > 0)) return
     P = eye.addScaledVector(to, away)
@@ -447,7 +474,7 @@ function flowBeside(d, hit, ray) {
   return d.m.worldToLocal(ray.origin.clone())
 }
 // A side turned away from the camera, or seen as a hairline.
-const flowHidden = (d, side) => !!d.eye && side !== d.side && d.eye.dot(side.n)-side.off < .05*d.eye.length()
+const flowHidden = (d, side) => !!d.eye && side !== d.side && flowFlat(d.m, side, d.eye.clone()).dot(side.n)-side.off < .05*d.eye.length()
 // Keep a point on its side, just inside the rim. Edges in "open" may be crossed.
 function flowHold(d, side, q, open = []) {
   const rim = Math.min(d.net.scale*.02, .3*Math.min(side.R-side.L, side.D-side.U))

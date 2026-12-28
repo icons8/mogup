@@ -23,15 +23,17 @@ with isolated_browser() as ctx:
   assert v['mode']=='' and not v['tracing'];(out/(name+'.png')).write_bytes(base64.b64decode(v.pop('raw').split(',')[1]));rows.append([name,v]);return v
  for k in ['cup','can']:
   ev("""([k,look])=>{setRT('');viewQuality='eco';const s=startScene(k,null,440,400);s.look=look;s.ground='#dfe4eb';s.bg=6;s.angle=-28;s.elev=15;s.zoom=1.1;Object.assign(s.items[0],{color:'#1452dc',art:false,caption:'',logo:''});beginProject(s);run('tab:material');draw(false,false)}""",[k,os.getenv('MOGUP_LAB_LOOK','studio')])
-  a=snap(k+'-before');click('shellFinish:shell.enamel');b=snap(k+'-enamel');click('shellFinish:shell.vinyl');c=snap(k+'-vinyl')
+  # A new part shows its four usual finishes first, the coatings are in the opened library.
+  assert p.locator('#panel #materialShelfList .mcCard').count()==4 and p.locator('#panel [data-do^="shellFinish:"]').count()==0
+  a=snap(k+'-before');click('catalogMore');click('shellFinish:shell.enamel');b=snap(k+'-enamel');click('shellFinish:shell.vinyl');c=snap(k+'-vinyl')
   for shot,expected in [(b,(.21,.88,.09)),(c,(.35,.32,.19))]:
    assert all(abs(shot['surface'][key]-want)<1e-5 for key,want in zip(('rough','coat','coatRough'),expected))
   assert b['id']=='shell.enamel' and c['id']=='shell.vinyl' and a['color']==b['color']==c['color']
   slider=p.locator('[data-bind=finishCoatRoughPct]').last; assert slider.count()>0
   slider.evaluate("(el)=>{el.value=42;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}");ev("draw(false,false)")
-  assert ev("Math.abs(models[0].gpu.surfaces[0].coatRough-.42)<1e-5 && Math.abs(finalModel(models[0],440).surfaces[0].coatRough-.42)<1e-5")
+  assert ev("Math.abs(models[0].gpu.surfaces[0].coatRough-.42)<1e-5 && Math.abs(finalScene(cur.s,440,2).items[0].surfaces[0].coatRough-.42)<1e-5")
   # The actual Blender material builder can read this emitted transport, not a hand-authored stub.
-  payload=ev("()=>finalModel(models[0],440).surfaces[0]");(out/(k+'-export.json')).write_text(json.dumps(payload))
+  payload=ev("()=>finalScene(cur.s,440,2).items[0].surfaces[0]");(out/(k+'-export.json')).write_text(json.dumps(payload))
   assert ev("current().finishBasePct===35&&current().finishCoatPct===32&&current().color==='#1452dc'")
  p.locator('[data-bind=finishBasePct]').last.evaluate("(el)=>{el.value=58;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}")
  ev("markDirty();saveStudio()");p.wait_for_function('!dirty && !writing',timeout=25000)

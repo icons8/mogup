@@ -5,7 +5,7 @@ function roleModel(role) {
   try { return localStorage.getItem('mogup-'+role) || defaultRoles[role] } catch { return defaultRoles[role] }
 }
 function settingsEntry() {
-  return btn('settings',icon('Settings',18)+'<span>'+tr('settings.settings')+'</span>','settingsEntry'+(updateState.status==='ready'?' updateReady':''),tr('settings.settings'))
+  return btn('settings',icon('Settings',18)+'<span>'+tr('settings.settings')+'</span>'+translationEntry(),'settingsEntry'+(updateState.status==='ready'?' updateReady':''),tr('settings.settings'))
 }
 // Machine-local execution preference. A Mac always uses Auto; leave any
 // unrelated/stored preferences untouched. The worker enforces platform policy.
@@ -52,7 +52,7 @@ function settings(tab='models') {
   clearTimeout(updateTimer)
   if($('#modelMenu')) modelMenu(false)
   const tabs={models:tr('settings.models'),connections:tr('settings.connections'),render:tr('settings.rendering'),updates:tr('settings.updates')}
-  const nav='<div class="seg preferenceTabs">'+Object.entries(tabs).map(([id,title])=>btn('settings:'+id,title,id===tab?'on':'')).join('')+'</div>'
+  const nav='<div class="seg preferenceTabs">'+Object.entries(tabs).map(([id,title])=>btn('settings:'+id,'<span>'+title+'</span>',id===tab?'on':'',title)).join('')+'</div>'
   if(tab==='connections') return addProvider(nav)
   const codex=connections.filter(c=>c.provider==='codex')
   function field(role,label) {
@@ -79,17 +79,15 @@ function settings(tab='models') {
       '<input type="checkbox" role="switch" data-role="realtime" '+(rtMode?'checked':'')+'>'))
   const renderSettings=quality+cyclesDeviceSettings()
   const version=services.version
-  const mockups=Object.keys(products).length
-  const languages=Object.keys(dictionaries).length<2?'':preference(tr('settings.interfaceLanguage'),'','<select id="interfaceLanguage" data-tab="'+tab+'">'+
-    Object.entries(dictionaries).map(([code,{name}])=>'<option value="'+code+'"'+(language===code?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select>')
-  const updates=languages+'<div class="preference"><span><strong>Mogup'+(version?' '+esc(version):'')+'</strong>'+
+  const mockups=shelfSamples().length
+  const updates=(tab==='updates'?languageRow():'')+'<div class="preference"><span><strong>Mogup'+(version?' '+esc(version):'')+'</strong>'+
     '<small id="updateResult" role="status">'+(version?'':tr('settings.updateChecksAreAvailableIn'))+'</small></span>'+
     (version?'<button class="outline" id="checkVersion">'+tr('settings.checkForUpdates')+'</button><button class="primary" id="installUpdate" hidden>'+tr('settings.restartAndUpdate')+'</button>'+
       '<a class="primary" id="newVersion" hidden href="'+releasesPage+'" target="_blank" rel="noopener">'+tr('settings.downloadNewVersion')+'</a>':'')+'</div>'+
     (version?'<a class="releaseNotes" href="'+releasesPage+'" target="_blank" rel="noopener">'+tr('settings.releaseNotes')+'</a>':'')+
     '<div class="preference"><span><strong>'+tr('settings.mockups')+'</strong><small id="modelsResult" role="status">'+tr('settings.mockupsInMogup',{count:mockups})+'</small></span>'+
     (version?'<button class="outline" id="checkModels">'+tr('settings.checkNewModels')+'</button>':'')+'</div>'
-  modal(tr('settings.settings'),nav+'<div id="preferences">'+(tab==='updates'?updates:tab==='render'?renderSettings:roles)+'</div>',null)
+  modal(tr('settings.settings'),nav+'<div id="preferences" data-unfold="settings" data-motion="tab:'+tab+'">'+(tab==='updates'?updates:tab==='render'?renderSettings:roles)+'</div>',null)
   $('#preferences').onchange=e=>{
     const role=e.target.dataset.role,value=e.target.value
     if(role==='cycles-device') return setCyclesPreference(value)
@@ -183,17 +181,3 @@ function startUpdateIndicator() {
 }
 startUpdateIndicator()
 
-document.addEventListener('change', e => {
-  if (e.target.id !== 'interfaceLanguage') return
-  const tab = e.target.dataset.tab
-  const form = $('#apiForm')
-  const draft = form && Object.fromEntries(new FormData(form))
-  setLanguage(e.target.value)
-  redraw()
-  showModel()
-  settings(tab)
-  if (draft) for (const [name, value] of Object.entries(draft)) {
-    const input = $('#apiForm')?.elements.namedItem(name)
-    if (input) input.value = value
-  }
-})

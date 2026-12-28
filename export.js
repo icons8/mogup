@@ -100,6 +100,7 @@ async function pngSize(blob) {
 const zipPart = 2e9
 
 function exportShot(request) {
+  if (!request && boardShown()) return exportBoard()
   const editor = page === 'editor'
   const folio = !editor && project.folio
   const list = frames().filter((f) => !folio || f.show)
@@ -155,8 +156,10 @@ function exportShot(request) {
       <div class="spread">
         <div class="stack">
           <small role="status"></small>
+          <small id="exportBlender" hidden>${blenderLink()}</small>
           <progress hidden aria-label="${tr('export.exportingFrames')}"></progress>
         </div>
+        <button data-do="saveAndRestart" class="outline" id="exportRestart" hidden>${tr('app.saveAndRestart')}</button>
         <button data-do="close" class="outline" id="exportDone" hidden>${tr('export.done')}</button>
         <button data-export="cancel" class="outline" hidden>${tr('export.cancel')}</button>
         <button data-export="start" class="primary"></button>
@@ -171,11 +174,24 @@ function exportShot(request) {
   const progress = root.querySelector('progress')
   const start = root.querySelector('[data-export=start]')
   const done = $('#exportDone')
+  const restart = $('#exportRestart')
   const longSide = $('#exportLong')
   const cancel = root.querySelector('[data-export=cancel]')
-  let format = request?.format || 'png', filename, selected, job, showSent
+  let format = request?.format || 'png', filename, selected, job, showSent, noBlender = false, checks = 0
   const cancelled = () => job.signal.aborted || !dlg.open || !root.isConnected
-  dlg.addEventListener('close', () => job?.abort(), { once:true })
+  // Without Blender ray tracing cannot start. Say it before Download is pressed, and look again when the person comes back.
+  async function checkBlender() {
+    if (request || !rt.checked) return
+    const check = ++checks, missing = await blenderMissing()
+    if (check !== checks || !rt.checked || missing === noBlender || start.hidden || !root.isConnected) return
+    noBlender = missing
+    update()
+  }
+  addEventListener('focus', checkBlender)
+  dlg.addEventListener('close', () => {
+    removeEventListener('focus', checkBlender)
+    job?.abort()
+  }, { once:true })
 
   function fontNotice() {
     const note = $('#exportFontNotice')
@@ -211,9 +227,10 @@ function exportShot(request) {
     fontNotice()
     const needBg = format === 'jpg' && checked.some(({ shot }) => shot.bg === null && !activeTreatment(shot))
     root.querySelector('#exportAlphaGlass').hidden = format !== 'alpha' || !checked.some(({shot})=>shot.items.some(o=>o.glass&&!o.hidden))
-    const catcher = format === 'alpha' && !rt.checked
-    root.querySelector('#exportCatcherRow').hidden = !catcher
+    root.querySelector('#exportCatcherRow').hidden = format !== 'alpha' || rt.checked && !checked.some(({shot}) => plusDarker(shot))
     const cutout = format === 'alpha' && checked.some(({shot}) => activeTreatment(shot))
+    const needBlender = noBlender && rt.checked && checked.some(({ shot }) => !activeTreatment(shot))
+    root.querySelector('#exportBlender').hidden = !needBlender
     const ext = format === 'jpg' ? '.jpg' : '.png'
     const digits = Math.max(2, String(count).length)
     selected = checked.map(({ shot, name }, i) => ({
@@ -222,16 +239,19 @@ function exportShot(request) {
       name: (count > 1 ? String(i + 1).padStart(digits, '0') + ' - ' : '') + exportName(name) + ext,
     }))
     filename = count > 1 ? exportName(project.name) + '.zip' : selected[0]?.name
+    const before = motionBefore(controls)
     for (const button of controls.querySelectorAll('.seg button')) {
       const on = 'long' in button.dataset ? button.dataset.long === longSide.value : button.dataset.export === format
       button.classList.toggle('on', on)
       button.setAttribute('aria-pressed', on)
     }
+    motionAfter(controls, before)
     status.textContent = badLong || tooLarge ? rt.checked ? tr('export.rtSizeLimit', { limit }) : tr('export.sizeLimit', { limit }) :
+      needBlender ? tr('export.rayTracingNeedsBlender') :
       needBg ? tr('export.jpgRequiresABackgroundOn') :
       cutout ? tr('export.frameTreatmentsAreNotIncluded') : filename || tr('export.selectAtLeastOneFrame')
     start.textContent = tr('export.download',{count}) + (count > 1 ? ' · ZIP' : '')
-    start.disabled = !count || needBg || badLong || !!tooLarge
+    start.disabled = !count || needBg || badLong || !!tooLarge || needBlender
   }
 
   async function download() {
@@ -251,7 +271,7 @@ function exportShot(request) {
       let blob, sheet = canvas
       const traced = rt.checked && !activeTreatment(shot)
       if (traced) {
-        const data = finalScene(shot, shot.w, 32, format === 'alpha')
+        const data = finalScene(shot, shot.w, 32, format === 'alpha', false, root.querySelector('#exportCatcher').checked)
         data.singlePass = true
         const result = await renderCycles(data, job.signal, msg => {
           if (msg.status) status.textContent = label + ' · ' + msg.status
@@ -304,6 +324,7 @@ function exportShot(request) {
       bytes = 0
     }
     try {
+      await draftBeforeRender()
       if (fontJobs(selected.map(entry => entry.shot), true).length) status.textContent = tr('fonts.waiting')
       await Promise.race([fontsReady(selected.map(entry => entry.shot)), new Promise(done => job.signal.addEventListener('abort', done, { once: true }))])
       if (cancelled()) return
@@ -320,6 +341,7 @@ function exportShot(request) {
           if (cancelled()) return
           const lost = render.unavailable(true)
           if (lost) error = Error(tr('export.graphicsStopped'))
+          noBlender = error.cause === 'blender'
           if (selected.length === 1) throw error
           console.error(error)
           // Without graphics the frames that follow would be blank too.
@@ -338,7 +360,7 @@ function exportShot(request) {
       if (files.length) await save(true)
       if (cancelled()) return
       const missing = failed.length ? tr('export.framesNotSaved', { names: failed.map(f => f.name).join(', '), reason: failed.at(-1).reason }) : ''
-      if (!saved.length) throw Error(missing)
+      if (!saved.length) throw Error(missing, { cause: noBlender ? 'blender' : undefined })
       const names = saved.map(file => file.name).join(', ') + (missing && ' · ' + missing)
       showSent = () => {
         const parts = [[true, tr('export.saved')], [undefined, tr('export.sentToDownloads')], [false, tr('export.notSaved')]].flatMap(([kept, text]) => {
@@ -355,10 +377,13 @@ function exportShot(request) {
       if (cancelled()) return
       if (request) throw error
       console.error(error)
-      status.textContent = error.message || tr('export.couldNotFinishTheExport')
+      noBlender = error.cause === 'blender'
+      if (noBlender) update()
+      else status.textContent = error.message || tr('export.couldNotFinishTheExport')
     } finally {
       activeExports--
       controls.disabled = start.hidden = false
+      restart.hidden = !render.unavailable(true)
       cancel.hidden = progress.hidden = true
       if (job.signal.aborted) status.textContent = tr('export.exportCanceled')
       // Hundreds of megabytes of full-size layers would otherwise stay until the next export.
@@ -369,7 +394,11 @@ function exportShot(request) {
     }
   }
 
-  root.onchange = longSide.oninput = update
+  longSide.oninput = update
+  root.onchange = () => {
+    update()
+    checkBlender()
+  }
   root.onclick = (event) => {
     const size = event.target.closest('[data-long]')
     if (size) {
@@ -392,5 +421,6 @@ function exportShot(request) {
   if (request?.frames) boxes.forEach((box,i)=>box.checked=request.frames.includes(list[i]))
   update()
   if (request && !start.disabled) return download()
+  checkBlender()
   if (editor) boxes[list.indexOf(cur)].scrollIntoView({ block: 'nearest' })
 }

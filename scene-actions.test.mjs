@@ -11,7 +11,7 @@ const {actions, ru} = Function('tr', `${read('romanize.js')}\n${read('russian-re
 const plan = (name, args, query = 'change it', point = null) => actions.check([{name, args}], query, point)
 
 test('every command is described to the assistant and has a closed schema', () => {
-  assert.equal(actions.tools.length, 15)
+  assert.equal(actions.tools.length, 18)
   for (const {name, description, inputSchema} of actions.tools) {
     assert(description && inputSchema.additionalProperties === false, name)
     assert(actions.instructions.includes(name + ' {'), name)
@@ -83,6 +83,14 @@ test('the same words work in Russian', () => {
   assert(actions.asked('save', ru('SOHRANI KADR V CHERNOVIKI')))
   assert(!actions.asked('save', ru('SDELAJ SVET MYAGCHE')))
   assert(!actions.asked('discard', ru('OTKROJ NOVYJ KADR')))
+})
+test('a board is exported by the words of the person, in both languages', () => {
+  for (const text of ['put these mockups on a board and save it as a PDF', ru('SOBERI SETKU IZ ETIH MOKAPOV, KVADRAT, TEMNYJ FON, SOHRANI V PDF')])
+    assert.equal(plan('scene_export_board', {format: 'pdf'}, text).length, 1, text)
+  assert.throws(() => plan('scene_export_board', {format: 'pdf'}, ru('SOBERI SETKU, NE SOHRANYAJ V FAJL')), /exportOnRequest/)
+  assert.throws(() => plan('scene_export_board', {format: 'pdf'}, 'make a board, do not save the file'), /exportOnRequest/)
+  assert.throws(() => plan('scene_set_board', {swap: [1]}), /checkTheParameters/)
+  assert.throws(() => plan('scene_set_board', {format: 'square'}, 'x', {x: 1}), /clearThePointToChange/)
 })
 test('discarding runs alone, and a point limits commands to one object', () => {
   assert.throws(() => actions.check([{name: 'scene_discard_frame'}, {name: 'scene_history', args: {action: 'undo'}}], 'discard the frame'), /runThisCommandAlone/)

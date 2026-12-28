@@ -1,0 +1,31 @@
+{
+  "id": "pouchFlat",
+  "name": "Foil bag with a swing tag",
+  "category": "package",
+  "aliases": ["foil pouch", "flat bottom foil bag", "silver bag", "foil bag with tag", "tea pouch", "flat bottom pouch"],
+  "source": "https://cdn.vp-packaging.com/pdf/coffee/PDF-COF-XX-020-250g-coffee-beans-w100xh240gusset66flat-bottom-bag.pdf",
+  "ref": "Vivo · 200 g silver foil flat bottom bag with a zipper, 120 × 220 + 60 mm; VP Packaging dieline XX-020",
+  "measured": "Shop page: 120 × 220 mm, side gusset 60 mm. Factory dieline of a flat bottom bag 100 × 240 + 66 mm: seams 8 mm, tear line 23 mm below the top, zip between 32 and 38 mm, lower line at 46 mm.",
+  "estimated": "Taken from photos: the filled shape, corners of 9 and 6 mm, the cards of the tag: 30 × 104 mm and 40 × 38 mm on one eyelet. Film and cards 0.6 mm. The page for artwork is 188 mm wide: the bag is in its middle, the long card of the tag in the left margin.",
+  "shape": "box",
+  "style": "pouch",
+  "make": "flatBag",
+  "size": [141.1, 217.6, 63],
+  "opening": [188, 220],
+  "printY": 110,
+  "board": 0.6,
+  "film": { "wide": 120, "deep": 60, "seal": 8, "neck": 170, "puff": 3, "crumple": 1, "wave": 1.1 },
+  "corners": [6, 9],
+  "ridges": [[174, 0.5, 1.1], [183, 1, 0.9], [188, 1, 0.9], [197, 0.45, 0.7]],
+  "tag": {
+    "at": [-51, 206], "turn": -0.07, "eyelet": 2.2,
+    "label": [30, 104, 2, -23, 7],
+    "badge": { "turn": 0.3, "outline": [[-10, 6], [-20, -13], [-10, -32], [10, -32], [20, -13], [10, 6]] }
+  },
+  "material": "paper",
+  "foil": true,
+  "color": "#faa8b6",
+  "trimColor": "#d54637",
+  "detailColor": "#c9cbce",
+  "parts": ["Bag", "Badge", "Eyelet"]
+}

@@ -9,9 +9,9 @@ vm.runInContext(script,ctx)
 const eval_=s=>vm.runInContext(s,ctx)
 const names=['workbench','rakecloth','sculptedge']
 const sample={look:'white',cameraRoll:1,px:.1,ground:'#c0c7c5',items:[{kind:'bottle',x:0,z:0,scale:1,height:1},{kind:'bottle',x:1.6,z:.5,scale:1,height:.8}]}
-test('unchanged white default and no preset source mutates camera/items; returning to white removes the bulb pair',()=>{
+test('a new frame opens with Product studio and no preset source mutates camera/items; returning to white removes the bulb pair',()=>{
  const s=structuredClone(sample),items=JSON.stringify(s.items),old=JSON.stringify(ctx.lightPreset(s))
- assert.equal(eval_('defaultLightPreset'),'white');assert.deepEqual([...ctx.threePointRows(s)],[])
+ assert.equal(eval_('defaultLightPreset'),'atelier');assert.deepEqual([...ctx.threePointRows(s)],[])
  for(const v of names){ctx.applyLightPreset(s,v);assert.equal(ctx.lightPreset(s).map,'roomtone');assert.equal(ctx.threePointRows(s).length,2)}
  ctx.applyLightPreset(s,'white');assert.equal(JSON.stringify(ctx.lightPreset(s)),old);assert.equal(JSON.stringify(s.items),items);assert.equal(s.ground,sample.ground);assert.equal(s.px,.1);assert.equal(s.cameraRoll,1);assert.equal(ctx.threePointRows(s).length,0)
 })

@@ -1,0 +1,21 @@
+{
+  "id": "magazineOpen",
+  "name": "Open magazine A4",
+  "category": "print",
+  "aliases": ["open magazine", "magazine spread", "a4 spread", "double page spread", "open catalogue"],
+  "source": "https://www.lepcolourprinters.com.au/wp-content/uploads/2017/02/LEP17_A4Magazine-Burst-Bound-1.pdf",
+  "ref": "LEP Colour Printers · A4 magazine template, burst bound",
+  "measured": "The page is 210 × 297 mm, so the open spread is 420 × 297 mm. The spine is glued and has no staples.",
+  "estimated": "The sheet is 0.14 mm thick and seven leaves stand for the whole block. The 9 mm arch of the pages next to the fold and the fan at the outer edges are estimated.",
+  "shape": "book",
+  "style": "magazine",
+  "size": [418.5, 297, 11],
+  "opening": [420, 297],
+  "board": 0.14,
+  "bend": {"leaves": 7, "pitch": 0.3, "arch": 9, "peak": 0.24},
+  "material": "paper",
+  "color": "#fdf9f2",
+  "detailColor": "#f96a2c",
+  "parts": ["Pages", "Block", "Cover"],
+  "logo": {"x": 407, "scale": 0.72}
+}

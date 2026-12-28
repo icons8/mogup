@@ -40,6 +40,23 @@ def switch(page, out=None, name=''):
     if out: page.screenshot(path=f'{out}/switch-{name}-focus.png')
 
 
+def names_beside_the_card(page, out=None, name=''):
+    """While the card of a render is shown, the name of a mode covers no control and nothing covers it."""
+    ready(page)
+    page.evaluate("beginProject(startScene('box'));document.querySelectorAll('.noRT').forEach(e=>e.classList.remove('noRT'));paintRTControls();showRenderStatus({title:'Cycles',done:8,total:8,lines:['METAL']})")
+    page.wait_for_timeout(300)
+    for i, label in enumerate(NAMES):
+        page.locator('#rtModes > button').nth(i).hover()
+        tip, taken, view = page.evaluate("""i=>{const e=document.querySelectorAll('#rtModes > button')[i],s=getComputedStyle(e,'::after'),box=e.offsetParent.getBoundingClientRect(),c=getComputedStyle(e.offsetParent),
+            n=k=>parseFloat(s[k]),w=n('width')+(s.boxSizing==='border-box'?0:n('paddingLeft')+n('paddingRight')),h=n('height')+(s.boxSizing==='border-box'?0:n('paddingTop')+n('paddingBottom')),
+            right=box.right-parseFloat(c.borderRightWidth)-n('right'),top=box.top+parseFloat(c.borderTopWidth)+n('top')+(s.translate==='none'?0:-h/2),r=q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}
+            return [[right-w,top,right,top+h],['#axis','#rtModes','#rtSetup','#context .dock'].map(r),r('#viewport')]}""", i)
+        if out: page.screenshot(path=f'{out}/card-{name}-{i+1}.png')
+        assert tip[0] >= view[0] and tip[2] <= view[2], (label, tip, view)
+        for box in taken:
+            assert tip[2] <= box[0] or box[2] <= tip[0] or tip[3] <= box[1] or box[3] <= tip[1], (label, tip, box)
+
+
 def card(page):
     """The card of a running render never covers the plus at the outline, and the plus stays on the canvas."""
     ready(page)
@@ -57,7 +74,8 @@ def card(page):
 
 def strainer(page, out=None):
     ready(page)
-    page.evaluate("beginProject(startScene('flaskStrainer'));current().ring='#ff0000';for(const k of layerKeys(current()))current()[k]='';selected='';redraw()")
+    # Empty and on a green ground: tea or a pink ground of the library would pass for the red strainer.
+    page.evaluate("beginProject(startScene('flaskStrainer'));cur.s.ground='#116751';current().liquid=false;current().ring='#ff0000';for(const k of layerKeys(current()))current()[k]='';selected='';redraw()")
     page.wait_for_timeout(2000)
     shot = Image.open(io.BytesIO(page.locator('#photo').screenshot())).convert('RGB')
     w, h = shot.size
@@ -65,7 +83,7 @@ def strainer(page, out=None):
     body = shot.crop((int(w*.35), int(h*.40), int(w*.65), int(h*.70)))
     red = sum(r > g + 25 and r > b + 25 for r, g, b in body.getdata()) / (body.width*body.height)
     print('strainer', round(red, 3), flush=True)
-    assert red > .02, 'the strainer is not visible in 3D'
+    assert .02 < red < .5, 'the strainer is not visible in 3D'
     if out:
         page.evaluate("beginProject(startScene('flaskStrainer'));redraw()"); page.wait_for_timeout(2000); page.screenshot(path=f'{out}/strainer-3d.png')
 
@@ -76,6 +94,8 @@ if __name__ == '__main__':
         b = p.chromium.launch(channel='chrome')
         for width, theme in [(1440, 'light'), (800, 'dark')] + ([(1440, 'dark'), (800, 'light')] if out else []):
             page = b.new_page(viewport={'width': width, 'height': 900}, color_scheme=theme); switch(page, out, f'{width}-{theme}'); page.close()
+        for width, theme in ((1440, 'light'), (1440, 'dark'), (390, 'light'), (390, 'dark')):
+            page = b.new_page(viewport={'width': width, 'height': 900}, color_scheme=theme); names_beside_the_card(page, out, f'{width}-{theme}'); page.close()
         for width in (1440, 1280, 1024, 800):
             page = b.new_page(viewport={'width': width, 'height': 900}); card(page); page.close()
         page = b.new_page(viewport={'width': 1440, 'height': 900}); strainer(page, out)

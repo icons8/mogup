@@ -6,15 +6,16 @@ const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const code = [
   ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
+  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject'].map(n => grab('studio.js', n)),
   ...['canPlaceOnFace', 'anchorPoint', 'anchorUV'].map(n => grab('surface-decals.js', n)),
-  grab('editing.js', 'printPointer'),
-  `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
+  grab('editing.js', 'printPointer'), grab('editing.js', 'printMesh'), grab('editing.js', 'printedPoint'), grab('editing.js', 'surfaceWorld'),
+  `const bound = (n, a, b) => Math.min(b, Math.max(a, n))
+  const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device
   const camera = new T.PerspectiveCamera(32, 1.25, .1, 100), photo = {clientWidth: 1000, clientHeight: 800}`,
   read('surface-flow.js'), read('surface-move.js'),
-  'return {T, products, buildObject, printPointer, anchorPoint, anchorUV, carryPart, carryAnchor, partView, takesArtwork, holdOnPart, camera, photo}',
+  'return {T, products, buildObject, printPointer, anchorPoint, anchorUV, carryPart, carryAnchor, partView, takesArtwork, holdOnPart, holdOnRound, surfaceWorld, printPeriod, printDelta, printWindow, camera, photo}',
 ].join('\n')
 const L = Function('window', code)(globalThis), {T, camera, photo} = L
 
@@ -135,6 +136,53 @@ test('over the part the artwork follows the pointer exactly', () => {
       }
     }
   }
+})
+
+test('beside a round object the artwork stays at the outline, in view, and comes back under the pointer', () => {
+  let walls = 0, exact = 0, least = 1
+  for (const kind of kinds) for (const elev of [4, 25]) {
+    look(elev)
+    const {m} = build(kind), period = L.printPeriod(kind), area = L.printWindow(kind)
+    if (!period || !m.children[0].geometry.userData.profile) continue
+    const at = (x, y) => m.localToWorld(m.worldToLocal(L.surfaceWorld(m, x, y)))
+    const eye = m.worldToLocal(camera.position.clone()), front = Math.atan2(eye.x, eye.z)*period/2/Math.PI
+    const ray = p => { const r = new T.Raycaster(); r.setFromCamera({x: 2*p.x/photo.clientWidth-1, y: 1-2*p.y/photo.clientHeight}, camera); return r.ray }
+    // The middle of the wall, taken a little away from the middle of the artwork.
+    const from = {x: front+period*.03, y: area.top+area.height*.5}, p = screen(at(from.x, from.y))
+    if (pick(m, p)?.slot !== 0) continue
+    walls++
+    // On the wall it counts the same place as the pointer does. The artwork is held so that no limit is reached.
+    for (const [u, v] of [[-.2, 0], [-.15, .1], [-.05, -.1], [.1, .05], [.15, 0], [.2, -.05]]) {
+      const to = {x: front+u*period, y: from.y+v*area.height}, q = screen(at(to.x, to.y)), hit = pick(m, q)
+      if (hit?.slot !== 0 || at(to.x, to.y).distanceTo(m.localToWorld(new T.Vector3(...hit.localPoint))) > .05) continue
+      const by = L.holdOnRound(m, {x: front-(to.x-from.x), y: 0}, from, ray(q))
+      exact++
+      assert.ok(Math.abs(L.printDelta(by.x-to.x+from.x, period)) < period*.02 && Math.abs(by.y-to.y+from.y) < area.height*.03, `${kind} ${elev} ${u} ${v}: ${by.x} ${by.y} ${to.x-from.x} ${to.y-from.y}`)
+    }
+    for (const way of [-1, 1]) {
+      let rim = 0
+      while (pick(m, {x: p.x+way*rim, y: p.y})) rim += 2
+      const a = {x: front, y: from.y}, go = past => L.holdOnRound(m, a, from, ray({x: p.x+way*(rim+past), y: p.y})), first = go(2)
+      for (const past of [2, 30, 200, 300]) {
+        const by = go(past), x = a.x+by.x, turn = L.printDelta(x-front, period)/period*360
+        assert.ok(turn*way > 40 && turn*way < 75, `${kind} ${elev} ${way} ${past}: ${turn} degrees`)
+        assert.ok(Math.abs(by.x-first.x) < period*.01, `${kind}: it moves on beside the object`)
+        // Artwork a quarter of the way round.
+        let seen = 0
+        for (let i = -5; i <= 5; i++) {
+          const s = L.surfaceWorld(m, x+i/40*period, from.y), hit = pick(m, screen(s))
+          if (hit && s.distanceTo(m.localToWorld(new T.Vector3(...hit.localPoint))) < .1) seen++
+        }
+        least = Math.min(least, seen/11)
+        assert.ok(seen/11 > .5, `${kind} ${elev} ${way}: ${seen} of 11 in view`)
+      }
+      // Artwork most of the way round, taken near its end, does not jump to the other side.
+      const wide = {x: front+way*period*.4, y: from.y}, by = L.holdOnRound(m, wide, from, ray({x: p.x+way*(rim+30), y: p.y}))
+      assert.ok(L.printDelta(wide.x+by.x-front, period)*way > 0, `${kind}: it jumps to the other side`)
+    }
+  }
+  if (process.env.SHOW) console.log({walls, exact, least})
+  assert.ok(walls > 20 && exact > 80, `${walls} ${exact}`)
 })
 
 test('near the middle of a part the artwork stands in the middle, Alt keeps it under the pointer', () => {

@@ -117,7 +117,7 @@ test('the window says what became of a model in the save dialog', async () => {
   const saved = await get('chair')
   assert.equal(status(), 'export.sentToDownloads \u00b7 chair.glb')
   downloadDone(saved, true)
-  assert.equal(status(), 'haven.inDownloadsMb chair.glb 5.0')
+  assert.equal(status(), 'haven.savedMb chair.glb 5.0')
   downloadDone(await get('chair'), false)
   assert.equal(status(), 'export.notSaved \u00b7 chair.glb')
 

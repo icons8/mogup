@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
-const root=path.resolve(__dirname,'../..'),v=vm.createContext({console,Float32Array,Uint8Array,AbortController,TextEncoder});
+const root=path.resolve(__dirname,'../..'),v=vm.createContext({console,tr:require('../english.cjs').tr,Float32Array,Uint8Array,AbortController,TextEncoder});
 for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','products.js','surface-wrap.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),v);
 const out=vm.runInContext(`(()=>{const out={};function wall(loop,closed=true){
  const p=[];for(let i=0;i<loop.length-(closed?0:1);i++){const [x,z]=loop[i],[u,w]=loop[(i+1)%loop.length];p.push(x,-1,z,u,-1,w,x,1,z,x,1,z,u,-1,w,u,1,w)}
@@ -19,5 +19,5 @@ const copy=vm.runInContext(`(()=>{const o={logo:'png',layers:{logo:{x:20,y:3,sx:
 assert.deepEqual({...copy},{w:840,h:160,c:'#112233',srcChild:2,duplicateChild:7,id:'png',x:36});console.log('Duplication retains physical size across stock-logo vs extra-image dimensions, color and independent editable anchor.');
 
 const press=vm.runInContext(`(()=>{const o={kind:'boxTuck',logo:'ink',layers:{logo:{press:{v:1,depth:.15,fill:0},anchor:{wrap:{}}}}};const snapshot=JSON.stringify(o);
- return [wrapPressConflict(o,'logo'),wrapWarning(o,'logo',{}).includes('embossing'),snapshot===JSON.stringify(o),wrapPressConflict({layers:{logo:{press:{v:1,depth:0,fill:1}}}},'logo')]})()`,v);
+ return [wrapPressConflict(o,'logo'),wrapWarning(o,'logo',{}).includes('Embossing'),snapshot===JSON.stringify(o),wrapPressConflict({layers:{logo:{press:{v:1,depth:0,fill:1}}}},'logo')]})()`,v);
 assert.deepEqual([...press],[true,true,true,false]);console.log('Existing blind/ink emboss is preserved and a cross-edge transition is refused, not silently flattened.');

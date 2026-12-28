@@ -5,6 +5,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {openBrokerRecordStore,migrateLegacyRecord} from './broker-store.mjs'
+// The store is made for macOS: owner, access rights and links that are not followed. Windows has none of these.
+const mac={skip:process.platform==='win32' && 'a store of macOS'}
 const sha=x=>createHash('sha256').update(x).digest('hex')
 const sub=(over={})=>({id:'fixture_task',url:'https://example.invalid/cb',signingKey:Buffer.alloc(32,1).toString('base64'),pairingHash:sha('fixture_pair'),expires:Date.now()+3600000,verifiedAt:Date.now(),previousSigningKey:null,previousUntil:null,...over})
 async function setup(t){
@@ -29,7 +31,7 @@ async function setup(t){
  await migrateLegacyRecord(f.opt)
  return f
 }
-for(const fault of ['lost','late'])test(`unfinished revocation (${fault} write) is completed at the next start, then a new pairing is stored`,async t=>{
+for(const fault of ['lost','late'])test(`unfinished revocation (${fault} write) is completed at the next start, then a new pairing is stored`,mac,async t=>{
  const f=await setup(t),a=await openBrokerRecordStore(f.opt)
  f.fault=fault;await assert.rejects(a.saveSubscription(null));assert.ok(f.has('broker-revoked-v1'))
  f.fault=null
@@ -40,25 +42,25 @@ for(const fault of ['lost','late'])test(`unfinished revocation (${fault} write) 
  const c=await openBrokerRecordStore(f.opt)
  assert.equal(c.load().subscription.id,'second_task');assert.equal(c.load().activeFrameConsent,false)
 })
-test('unfinished consent withdrawal is read as a full revocation, never as the old permission',async t=>{
+test('unfinished consent withdrawal is read as a full revocation, never as the old permission',mac,async t=>{
  const f=await setup(t),a=await openBrokerRecordStore(f.opt)
  f.fault='lost';await assert.rejects(a.saveActiveFrameConsent(false));f.fault=null
  const b=await openBrokerRecordStore(f.opt)
  assert.equal(b.load().subscription,null);assert.equal(b.load().activeFrameConsent,false)
 })
-test('while the storage still does not answer the mark stays and the store does not open',async t=>{
+test('while the storage still does not answer the mark stays and the store does not open',mac,async t=>{
  const f=await setup(t),a=await openBrokerRecordStore(f.opt)
  f.fault='lost';await assert.rejects(a.saveSubscription(null))
  for(const fault of ['offline','lost']){f.fault=fault;await assert.rejects(openBrokerRecordStore(f.opt));assert.ok(f.has('broker-revoked-v1'))}
 })
-test('the running helper recovers without a restart: revocation first, new pairing second',async t=>{
+test('the running helper recovers without a restart: revocation first, new pairing second',mac,async t=>{
  const f=await setup(t),a=await openBrokerRecordStore(f.opt)
  f.fault='lost';await assert.rejects(a.saveSubscription(null))
  assert.equal(a.load().subscription,null);assert.equal(a.load().activeFrameConsent,false)
  f.fault=null;await a.saveSubscription(sub({id:'second_task'}))
  assert.equal(f.get().subscription.id,'second_task');assert.equal(f.get().activeFrameConsent,false);assert.ok(!f.has('broker-revoked-v1'))
 })
-test('a finished disconnect or an expired lease opens unpaired after a restart instead of refusing to start',async t=>{
+test('a finished disconnect or an expired lease opens unpaired after a restart instead of refusing to start',mac,async t=>{
  const f=await setup(t),a=await openBrokerRecordStore(f.opt)
  await a.saveSubscription(null)
  assert.equal((await openBrokerRecordStore(f.opt)).load().subscription,null)
@@ -66,7 +68,7 @@ test('a finished disconnect or an expired lease opens unpaired after a restart i
  const b=await openBrokerRecordStore(f.opt)
  assert.equal(b.load().subscription,null);assert.equal(b.load().activeFrameConsent,false);assert.equal(f.get().subscription,null)
 })
-test('recovery never accepts another device, another tunnel or an inconsistent set of marks',async t=>{
+test('recovery never accepts another device, another tunnel or an inconsistent set of marks',mac,async t=>{
  for(const change of [{deviceId:'device_other'},{ownerBinding:'private-tunnel:'+sha('other')}]){
   const f=await setup(t),a=await openBrokerRecordStore(f.opt)
   f.fault='lost';await assert.rejects(a.saveSubscription(null));f.fault=null

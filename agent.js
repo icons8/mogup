@@ -26,18 +26,30 @@ const noImagesReason = (c = connections[modelIndex]) => ['local','dot'].includes
 const brandHint = () => tr('agent.finishEditingTheBrandKit')
 
 if (location.hostname === '127.0.0.1') {
-  fetch('/agent')
-    .then((r) => r.json())
+  readServices()
     .then(loadModels)
     .catch(() => toast(tr('agent.couldNotConnectLocalMode')))
+}
+// The server forgets Claude Code when Mogup quits. The page keeps that the person connected it, until Disconnect.
+const claudeKept = 'mogup-claude'
+function keepClaude(on) {
+  try { on ? localStorage.setItem(claudeKept, 'on') : localStorage.removeItem(claudeKept) } catch {}
+}
+function claudeIsKept() {
+  try { return !!localStorage.getItem(claudeKept) } catch { return false }
+}
+async function readServices() {
+  const r = await fetch('/agent')
+  if (!r.ok) throw Error()
+  const config = await r.json(), {provider} = accounts.claude
+  if (!claudeIsKept() || config.accounts?.[provider]!=='off') return config
+  return askConnections('/connections', {profile:provider, resume:true}).catch(()=>config)
 }
 // Codex and Claude Code can take a minute to say whether they are signed in. Ask again until they do: the models appear by themselves.
 let checkTimer
 async function awaitChecks() {
   try {
-    const r = await fetch('/agent')
-    if (!r.ok) throw Error()
-    const config = await r.json(), shown = Object.keys(accounts).map(accountState).join()
+    const config = await readServices(), shown = Object.keys(accounts).map(accountState).join()
     if (pending) return
     // Nothing new: leave the fields the person may be typing in alone.
     if (JSON.stringify(config)===JSON.stringify(services)) return
@@ -49,6 +61,7 @@ async function awaitChecks() {
 function loadModels(config, login = false) {
   const prev = connections[modelIndex], late = services.checking
   services = config
+  if (config.selected===accounts.claude.provider) keepClaude(true)
   clearTimeout(checkTimer)
   if (config.checking) checkTimer = setTimeout(awaitChecks, 3000)
   if (typeof startUpdateIndicator==='function') startUpdateIndicator()
@@ -170,11 +183,18 @@ function modelMenu(open) {
 }
 function isModelRequest(text) {
   if (russianRequests.includes(text)) return russianRequests.wantsModel(text)
+  // "Put these mockups on a board": the board view of the case. "Make a box for the board" is still a new thing.
+  if (!/\b(?:make|create|build|construct|model|design|i need|i want|generate) (?:me )?an? (?:(?!(?:on|in|for|from|with|to|board|grid)\b)[a-z-]+ ){0,5}(?:glass|cup|tumbler|bottle|jar|folder|box|mug|card|envelope|sticker|brochure|booklet|book|notebook|badge|chest|cabinet|nightstand|crate)(?!s| (?:board|grid)\b)/i.test(text) &&
+      /\b(?:grid|board) (?:of|from|with|out of)\b|\b(?:on|to|from|off|in|into|the) (?:the |an? )?(?:grid|board)\b/i.test(text)) return false
   if (/\b(?:technical drawing|blueprint|die-?line|flat pattern)s?\b|\bprojections? of\b/i.test(text)) return true
-  if (/background|backdrop|gloss|colou?r|\bview\b|angle|shadow|light|dark|\btext\b|lettering|logo|artwork/i.test(text) &&
+  // "Make a red box 200 × 150 mm with my logo": a new thing with its size, whatever its color.
+  if (/^(?:please )?(?:make|create|build|i (?:need|want)) (?:me )?an? (?:(?!(?:on|in|for|with) )[a-z-]+ ){0,4}(?:bottle|jar|folder|box|envelope|sticker|brochure|booklet|book|notebook|badge|chest|cabinet|nightstand|crate)\b.*\d\s*(?:mm|cm)?\s*[x×*]\s*\d/i.test(text)) return true
+  if (/background|backdrop|gloss|colou?r|\bview\b|(?<![ti])angle|shadow|light(?!ly)|dark|\btext\b|lettering|logo|artwork/i.test(text) &&
       !/mock-?up|\bmodel\b|new (?:object|item|frame)/i.test(text)) return false
   return /mock-?up|\b(?:make|create|build|construct|assemble|model)\b|\badd (?:an? )?(?:new )?(?:object|item|frame)\b/i.test(text) ||
-    /^(?:i (?:need|want|would like)|need|want|generate) .*\b(?:glass|cup|tumbler|bottle|folder|box|mug|business card)/i.test(text)
+    /^(?:i (?:need|want|would like)|need|want|generate) .*\b(?:glass|cup|tumbler|bottle|jar|folder|box|mug|business card|envelope|sticker|brochure|booklet|book|notebook|badge)/i.test(text) ||
+    // "An envelope 162 × 114 mm": a thing with its size and no verb.
+    /^(?!(?:change|set|put|move|turn|rotate|resize|scale|open|close|crop|fit|export|place|tilt|replace|remove)\b)(?:[a-z-]+ ){0,3}(?:bottle|jar|folder|box|envelope|sticker|brochure|booklet|book|notebook|badge|chest|cabinet|nightstand|crate)\b.*\d\s*(?:mm|cm)?\s*[x×*]\s*\d/i.test(text)
 }
 // The server turns web search on only for these providers, and only for model requests.
 const searchesWeb = provider => provider === 'codex'
@@ -266,7 +286,9 @@ function accountField(id) {
   const hint = lines => '<p class="serviceHint">'+lines.filter(Boolean).join('<br>')+'</p>'
   if (state==='connected') {
     const lines = [claude && tr('agent.mogupRunsClaudeCode'), !connections.some(c=>c.imageGeneration) && tr('agent.forImagesConnect')].filter(Boolean)
-    return serviceRow(name, '<b>'+tr('agent.connected')+'</b> · '+gives, disconnectButton(provider)) + (lines.length ? hint(lines) : '')
+    // After a start only the program says so, and it accepts a sign-in that the account no longer does.
+    const sure = !services.unproven?.includes(provider)
+    return serviceRow(name, '<b>'+(sure ? tr('agent.connected') : tr('agent.signedIn'))+'</b> · '+(sure ? gives : tr('agent.checkedWithTheFirstMessage')),disconnectButton(provider)) + (lines.length ? hint(lines) : '')
   }
   const step = {missing:0, outdated:0, installing:0, installError:0, off:2, checking:-1}[state] ?? 1
   const steps = '<ol class="setupSteps">'+[tr('agent.install'),tr('agent.signIn'),tr('agent.ready')].map((text,i)=>
@@ -328,6 +350,13 @@ async function askConnections(path, data, signal) {
   if (!r.ok) throw Error(config.error)
   return config
 }
+// Without the mark first, a check at the same moment could connect Claude Code again. A refusal puts it back.
+async function removeConnection(id) {
+  const kept = id===accounts.claude.provider && claudeIsKept()
+  if (kept) keepClaude(false)
+  try { return await askConnections('/connections', {remove:id}) }
+  catch (e) { if (kept) keepClaude(true); throw e }
+}
 const waitPath = {install:'/install', signIn:'/login'}
 // Both waits happen outside Mogup and may outlive this window. A step that worked shows the next one by itself.
 async function waitFor(kind, id) {
@@ -351,8 +380,10 @@ async function waitFor(kind, id) {
   if (worked && accountState(id)==='connected') {
     // Ready: the model is chosen in the chat and the cursor stands in its field.
     rememberModel()
-    if (repaintConnections?.shown()) dlg.close()
+    const shown = repaintConnections?.shown()
     toast(tr('agent.nameIsConnected',{name:accounts[id].name}))
+    if (shown && returnToLanguage()) return
+    if (shown) dlg.close()
     return $('#question')?.focus()
   }
   if (repaintConnections?.shown() && openService===id) repaintConnections(failed)
@@ -369,7 +400,7 @@ function cancelWait() {
 function addProvider(nav='') {
   if (location.protocol === 'file:') return setupAgent()
   const tile = (id,name) => '<button type="button" data-service="'+id+'" aria-expanded="false" aria-controls="serviceField"><span class="logo"><b style="--logo:url('+serviceLogos.path+serviceLogos[id]+')"></b></span>'+name+'</button>'
-  modal(nav?tr('settings.settings'):tr('settings.connections'), nav+'<div id="providerSetup"><div class="services">'+
+  modal(nav?tr('settings.settings'):tr('settings.connections'), nav+(nav?connectForLanguage():'')+'<div id="providerSetup" data-unfold="settings" data-motion="tab:connections"><div class="services">'+
     tile('gpt','GPT')+tile('claude','Claude')+tile('gemini','Gemini')+tile('other',tr('agent.other'))+
     '</div><section id="serviceField" hidden><div></div><small role="alert"></small>'+
     (dotConnections.length ? '<div data-part="dot">'+serviceRow('Dot', tr('agent.dotIsYourAgent'), '<button class="outline" data-dot>'+tr('agent.setUp')+'</button>')+'</div>' : '')+'</section></div>', null)
@@ -377,7 +408,7 @@ function addProvider(nav='') {
   const problem = text => field.querySelector('[role=alert]').textContent = text
   let watching
   function show(id) {
-    const from = field.hidden ? 0 : field.offsetHeight
+    const from = field.hidden ? 0 : field.offsetHeight, before = motionBefore(field)
     openService = id
     for (const b of box.querySelectorAll('[data-service]')) {
       const on = attachedServices(b.dataset.service).length>0
@@ -388,13 +419,14 @@ function addProvider(nav='') {
     }
     field.hidden = !id
     problem(accounts[id] && accountState(id)==='installError' ? installFailed?.text || services.installError?.[id] || tr('agent.couldNotInstall') : '')
+    field.firstElementChild.dataset.motion = 'service:'+id
     field.firstElementChild.innerHTML = id && serviceField(id)
     field.querySelector('[data-part=dot]')?.toggleAttribute('hidden', id!=='gpt')
+    motionAfter(field, before)
     // A wait that began before this window opened: ask the server until it ends.
     clearTimeout(watching)
     if (accounts[id] && !pending && ['installing','signingIn'].includes(accountState(id))) watching = setTimeout(refreshStatus, 3000)
-    if (from !== field.offsetHeight && !matchMedia('(prefers-reduced-motion:reduce)').matches)
-      field.animate([{height:from+'px'},{height:field.offsetHeight+'px'}], {duration:180, easing:'cubic-bezier(.23,1,.32,1)'})
+    unfoldFrom(field, from)
   }
   repaintConnections = (text='') => {
     if (!box.isConnected || !dlg.open) return
@@ -409,9 +441,7 @@ function addProvider(nav='') {
     if (!box.isConnected || !accounts[openService] || pending || button?.disabled) return
     if (button) button.disabled = true
     try {
-      const r = await fetch('/agent')
-      if (!r.ok) throw Error()
-      const config = await r.json()
+      const config = await readServices()
       if (!box.isConnected) return
       loadModels(config)
       if (accounts[openService]) show(openService)
@@ -430,9 +460,11 @@ function addProvider(nav='') {
     button.dataset.busy = ''
     button.textContent = data.remove ? tr('agent.disconnecting') : tr('agent.connecting')
     try {
-      loadModels({...await askConnections('/connections', data), removed: !!data.remove})
+      const config = await (data.remove ? removeConnection(data.remove) : askConnections('/connections', data))
+      loadModels({...config, removed: !!data.remove})
       rememberModel()
-      if (box.isConnected && !nav && !data.remove) dlg.close()
+      if (box.isConnected && nav && !data.remove && returnToLanguage()) {}
+      else if (box.isConnected && !nav && !data.remove) dlg.close()
       else repaintConnections()
       toast(data.remove ? tr('agent.connectionRemoved') : tr('agent.added')+' · '+connectionLabel(connections[modelIndex]))
     } catch (e) { if (box.isConnected) problem(e instanceof TypeError ? tr('agent.couldNotReachTheService') : e.message) }
@@ -535,7 +567,7 @@ function showChatPoint() {
   $('#viewport').toggleAttribute('data-chat-marking', placingChatPoint)
   $('#chatPoint').hidden = !placingChatPoint && !point
   const label = placingChatPoint ? tr('agent.pickAPointInThe2')
-    : visible ? (point.selection ? point.label : tr('agent.point')+' · ' + point.label)
+    : visible ? (point.selection ? pointName(point.label) : tr('agent.point')+' · ' + pointName(point.label))
     : point ? tr('agent.theFrameHasChangedPick2') : ''
   if ($('#chatPointLabel').textContent !== label) $('#chatPointLabel').textContent = label
   marker.hidden = !visible || !!point.selection
@@ -550,12 +582,14 @@ function cancelChatPoint() {
   showChatPoint()
   return true
 }
+const pointName = label => label.replace(/^(\d+\. )?(.*)$/s, (all, number = '', name) => number + builtInName(name))
 function commentSelection() {
   if (!composer) return focusCreate()
-  const target=current(), layer=selected, material=target.layers[layer]?.sticker ? 1 : part
-  const name=target.displayName || kindName(target.kind)
-  const surface=builtInName(parts[target.kind][material])
-  const detail=layer==='object' ? '' : ' · '+layerName(target,layer)
+  const target=current(), layer=selected, material=target.layers[layer]?.sticker ? hasStrap(target) ? 3 : 1 : part
+  // The label also goes to the model, so it is in English and is translated when it is shown.
+  const name=target.displayName || englishName(kinds[target.kind])
+  const surface=englishName(partsOf(target)[material])
+  const detail=layer==='object' ? '' : ' · '+inEnglish(()=>layerName(target,layer))
   chatOwner.point={
     x: Math.round(1000*frameBox.x/photo.clientWidth)/10,
     y: Math.round(1000*frameBox.y/photo.clientHeight)/10,
@@ -578,7 +612,7 @@ function placeChatPoint(e) {
     x: Math.round(1000 * (e.clientX - r.left) / r.width) / 10,
     y: Math.round(1000 * (e.clientY - r.top) / r.height) / 10,
     target, material, layer: hit?.layer, scene: cur.s, stamp: JSON.stringify(cur.s),
-    label: target ? (hit.index + 1) + '. ' + kinds[target.kind] + ' · ' + parts[target.kind][material] : tr('shoot.background'),
+    label: target ? (hit.index + 1) + '. ' + kinds[target.kind] + ' · ' + partsOf(target)[material] : english('shoot.background'),
   }
   placingChatPoint = false
   showChatPoint()
@@ -774,7 +808,7 @@ function conversation(open) {
       : '<small>'+esc(file.name)+'</small>').join('')
     return '<div class="chatMessage"><p class="' + m.role + '">' +
       (attachments ? '<span class="chatPhotos">'+attachments+'</span>' : '') +
-      (m.point ? '<small>'+tr('agent.point')+' · ' + esc(m.point) + '</small>' : '') + (m.source ? esc(m.text).replace(esc(m.source), link => '<a href="'+link+'" target="_blank" rel="noreferrer">'+link+'</a>') : esc(attachments ? m.input.text : m.text)) + '</p>' +
+      (m.point ? '<small>'+tr('agent.point')+' · ' + esc(pointName(m.point)) + '</small>' : '') + (m.source ? esc(m.text).replace(esc(m.source), link => '<a href="'+link+'" target="_blank" rel="noreferrer">'+link+'</a>') : esc(attachments ? m.input.text : m.text)) + '</p>' +
       (m.role === 'user' && m.input ? (edit
         ? '<textarea data-chat-text="' + i + '" aria-label="'+tr('agent.editMessage')+'">' + esc(entries.editing.text) + '</textarea><button type="button" data-chat-submit="' + i + '">'+tr('agent.send')+'</button><button type="button" data-chat-cancel="' + i + '">'+tr('hdri.cancel')+'</button>'
         : '<button type="button" data-chat-edit="' + i + '" aria-label="'+tr('agent.editMessage')+'"' + (locked ? ' disabled' : '') + '>'+tr('flow.edit')+'</button>') : '') +
@@ -873,13 +907,38 @@ function conversation(open) {
   }
   messages.scrollTop = followTail ? messages.scrollHeight : oldTop
 }
+// "Open the drawer and close the doors" as {Drawer: 100, Doors: 0}. Null when no part is named, empty when it is not clear where to.
+function askedParts(q, controls) {
+  const has = (text, word) => new RegExp('(?<![a-z\\d])' + word.toLowerCase().replace(/(?<=..)s$/, '') + '(?:s|es)?(?![a-z\\d])').test(text)
+  const named = text => {
+    const whole = controls.filter(c => c.name.split(' ').every(word => has(text, word)))
+    return whole.length ? whole : controls.filter(c => has(text, c.name.split(' ').filter(word => !/^\d+$/.test(word)).at(-1) ?? c.name))
+  }
+  if (!named(q).length) return null
+  const parts = {}
+  let go, since = []
+  if (/\b(?:not|don't|never|except|without)\b/.test(q)) return parts
+  for (const clause of q.split(/[,;]|\b(?:and|but|then)\b/)) {
+    const number = clause.match(/(\d{1,3})\s*(%|°|deg)/), share = number && +number[1]
+    const place = number ? c => Math.min(c.max, number[2] === '%' ? share * c.max / 100 : share)
+      : /\b(?:half|halfway|partly|partially|slightly|ajar)\b/.test(clause) ? c => Math.round(c.max / 2)
+      : /\b(?:clos|shut|push)|\bslide\b.*\b(?:in|back)\b/.test(clause) ? () => 0 : /\b(?:open|pull|slide|extend)/.test(clause) ? c => c.max : null
+    // "Open the drawer and the doors halfway" is about both.
+    if (/\b(?:clos|shut|push|open|pull|slide|extend)/.test(clause)) since = []
+    since.push(...named(clause))
+    if (place) go = place
+    if (go) for (const c of since) parts[c.name] = go(c)
+  }
+  if (/\bonly\b/.test(q) && Object.values(parts).some(Boolean)) for (const {name} of controls) parts[name] ??= 0
+  return parts
+}
 function localIdea(text, point) {
   const q = englishRequest(text).toLowerCase(),
     patch = {}
   const color = parseColor(q)
   const ground = /background|backdrop|(?<!(?:no|without|without an?|without the|on the) )\bfloor\b/.test(q)
   if (color) {
-    const key = point?.target ? (ground ? 'ground' : ['color', 'cap', 'ring'][point.material])
+    const key = point?.target ? (ground ? 'ground' : partColor(point.material))
       : point || ground || /\bsurface\b/.test(q) ? 'ground' : 'color'
     patch[key] = color
   }
@@ -890,6 +949,40 @@ function localIdea(text, point) {
     else if (!angle && /\b(?:clos|shut)/.test(q)) patch.lidAngle=0
     else if (!angle && /\bopen/.test(q)) patch.lidAngle=90
   }
+  const opens = openingOf(point ? point.target : current()), parts = opens?.controls && askedParts(q, opens.controls)
+  // "Close to" and "close-up" are about the camera.
+  if (parts) Object.assign(patch, Object.keys(parts).length && {openParts: parts})
+  else if (opens &&/\b(?:un)?fold|\bun(?:cap|cork|screw)\b|\b(?:open|shut|ajar|lid|cap|cork|stopper|cover)\b|\bclosed?\b(?![ -]?(?:to|up)\b)/.test(q)) {
+    const {max, half, unit} = opens, angle=q.match(/(\d{1,3})\s*(%|°|deg)/)
+    const value = angle && (angle[2]==='%' && unit!=='%' ? angle[1]*max/100 : +angle[1])
+    if (angle && value<=max) patch.fold=value
+    else if (!angle && /\b(?:half|halfway|partly|partially|slightly|ajar)\b/.test(q)) patch.fold=half
+    else if (!angle && /\b(?:open|unfold|uncap|uncork|unscrew)|\b(?:remove|lift|take)(?: off)? (?:the |its )?(?:lid|cap|cork|stopper)\b/.test(q)) patch.fold=max
+    else if (!angle && /\b(?:close|shut|fold(?!er))|\b(?:lid|cap|cork|stopper) (?:back )?on\b/.test(q)) patch.fold=0
+  }
+  if (opens?.sheet && /\b(?:sheet|letter(?! ?spacing))\b/.test(q) && /\b(?:pull|push|slide|take|tuck|put|hide|remove|out)\b/.test(q)) {
+    const share=q.match(/(\d{1,3})\s*%/)
+    if (share && +share[1]<=100) patch.pull=+share[1]
+    else if (/\b(?:hide|remove)\b|\b(?:push|slide|tuck|put)\b.*\b(?:back|in|inside)\b/.test(q)) patch.pull=0
+    else if (/\b(?:half|halfway|partly|partially|slightly)\b/.test(q)) patch.pull=50
+    else if (/\b(?:out|pull|slide)\b/.test(q)) patch.pull=100
+    // The place of the sheet sets the flap.
+    if (patch.pull>0) delete patch.fold
+  }
+  // The edge of a sticker goes from flat to folded back.
+  if (opens?.names === 'peel' && /\b(?:un)?peel|\bcurl|\bflat(?:ten)?\b|\b(?:corner|edge)\b.*\b(?:lift|back|down)\b|\b(?:lift|fold|bend)\b.*\b(?:corner|edge)\b/.test(q)) {
+    const share = q.match(/(\d{1,3})\s*%/)
+    if (share && +share[1]<=100) patch.fold=+share[1]
+    else if (!share) patch.fold = /\b(?:unpeel|flat(?:ten)?|down|remove|without|no)\b/.test(q) ? 0 :
+      /\b(?:back|fully|completely|strong(?:ly)?|more|all the way)\b/.test(q) ? opens.max : opens.half
+  }
+  if (canStrap((point ? point.target : current())?.kind) && /\b(?:strap|lanyard|neck ribbon)\b/.test(q)) {
+    if (color && !ground) {
+      delete patch.color
+      patch.strapColor = color
+    } else patch.strap = !/\b(?:off|disable|remove|without|no|hide|delete|take away)\b/.test(q)
+  }
+  if (/\bglare\b/.test(q) && litScreen((point ? point.target : current())?.kind)) patch.glare = !/\b(?:off|disable|remove|without|no|hide|delete|take away)\b/.test(q)
   const sheet = point ? point.target : current()
   const wave = /\bwav(?:es?|y)\b/.test(q) && !/background|backdrop|\bsea\b|ocean/.test(q)
   if (sheetBends(sheet) && (wave || /\b(?:bend|bent|curv|curl|roll|unroll|twist|flat|straight|unbend|spiral)/.test(q))) {
@@ -920,35 +1013,42 @@ function localIdea(text, point) {
       : tr('agent.localModeCanChangeThe'),
   }
 }
-const editorPatchInstructions = `Additional patch fields: finishMap (none/ribs/paper), optics (off/soft/detail), transparent boolean, background index from backgrounds, px/py camera pan in frame units -1..1, glass, frost, reflections (boolean); glassBlur, refraction, through, bump, normalMap, spot, shine 0..100; ior 100..210 (IOR times 100); reflect, density 0..200; wallScale, baseScale 30..180; repeatMap 30..200; cameraRoll -180..180, fov 15..85, blur 0..40, lightCard 0..200, bankWidth 5..180, slit 10..160, bounce 0..100. hidden is object visibility; height 0.01..16; width and heightPx are frame pixels 240..3000 integer; overlayOpacity 0..100, overlayX/Y -0.5..0.5, overlayScale 0.05..4, overlayHidden boolean, overlayTint #RRGGBB, overlayBlend source-over/multiply/screen/overlay. layer: {key, text, font, color, x, y, scaleX, scaleY, angle, locked} edits an existing artwork layer by key from the object context; x/y are percent, scales 0.12..10, angle -180..180, text up to 72 characters, font from ${printFonts.join(', ')} or the exact name of any font of Google Fonts. {key,remove:true} deletes a layer. {createText:"...",font,color,x,y,scaleX,scaleY,angle,locked} creates a text layer. Never set text/font/color on image layers. Dispersion is unavailable.`
+const editorPatchInstructions = `Additional patch fields: finishMap (none/ribs/paper), optics (off/soft/detail), transparent boolean, background index from backgrounds, px/py camera pan in frame units -1..1, glass, frost, reflections (boolean); glassBlur, refraction, through, bump, normalMap, spot, shine 0..100; ior 100..210 (IOR times 100); reflect, density 0..200; wallScale, baseScale 30..180; repeatMap 30..200; cameraRoll -180..180, projection perspective/orthographic (parallel edges stay parallel; isometric in the drawing sense is orthographic), fov 15..85 (perspective only), blur 0..40, lightCard 0..200, bankWidth 5..180, slit 10..160, bounce 0..100. hidden is object visibility; height 0.01..16; width and heightPx are frame pixels 240..3000 integer; overlayOpacity 0..100, overlayX/Y -0.5..0.5, overlayScale 0.05..4, overlayHidden boolean, overlayTint #RRGGBB, overlayBlend source-over/multiply/screen/overlay. layer: {key, text, font, color, x, y, scaleX, scaleY, angle, locked} edits an existing artwork layer by key from the object context; x/y are percent, scales 0.12..10, angle -180..180, text up to 72 characters, font from ${printFonts.join(', ')} or the exact name of any font of Google Fonts. {key,remove:true} deletes a layer. {createText:"...",font,color,x,y,scaleX,scaleY,angle,locked} creates a text layer. Never set text/font/color on image layers. liquid boolean fills a cup, bottle or vial that is already glass; liquidLevel 0..100, liquidColor #RRGGBB, liquidDispersion 0..100 (rainbow edges, 0 by default).`
 function checkedPatch(input) {
   const patch = {}
   if (!input || typeof input !== 'object') return patch
-  for (const k of ['color', 'ground','cap','ring','overlayTint'])
+  for (const k of ['color', 'ground','cap','ring','strapColor','liquidColor','overlayTint'])
     if (typeof input[k] === 'string' && /^#[\da-f]{6}$/i.test(input[k])) patch[k] = input[k]
   for (const [k, min, max] of [
-    ['width',240,3000], ['heightPx',240,3000], ['height',.01,16], ['overlayOpacity',0,100], ['overlayX',-.5,.5], ['overlayY',-.5,.5], ['overlayScale',.05,4], ['angle', -180, 180], ['cameraRoll',-180,180], ['fov',15,85], ['blur',0,40], ['lightCard',0,200], ['bankWidth',5,180], ['slit',10,160], ['bounce',0,100], ['glassBlur',0,100], ['refraction',0,100], ['ior',100,210], ['reflect',0,200], ['through',0,100], ['density',0,200], ['wallScale',30,180], ['baseScale',30,180], ['bump',0,100], ['normalMap',0,100], ['repeatMap',30,200], ['spot',0,100], ['shine',0,100],
+    ['width',240,3000], ['heightPx',240,3000], ['height',.01,16], ['overlayOpacity',0,100], ['overlayX',-.5,.5], ['overlayY',-.5,.5], ['overlayScale',.05,4], ['angle', -180, 180], ['cameraRoll',-180,180], ['fov',15,85], ['blur',0,40], ['lightCard',0,200], ['bankWidth',5,180], ['slit',10,160], ['bounce',0,100], ['glassBlur',0,100], ['refraction',0,100], ['ior',100,210], ['reflect',0,200], ['through',0,100], ['density',0,200], ['liquidLevel',0,100], ['liquidDispersion',0,100], ['wallScale',30,180], ['baseScale',30,180], ['bump',0,100], ['normalMap',0,100], ['repeatMap',30,200], ['spot',0,100], ['shine',0,100],
     ['elev', -89.9, 89.9], ['px',-1,1], ['py',-1,1],
     ['gloss', 0, 100], ['metal',0,100], ['power',10,200], ['iblPower',0,250], ['iblAngle',-180,180], ['kelvin',2500,10000], ['softness',0,100], ['shadowSharpness',0,100], ['shadowFade',0,100], ['direction',-180,180],
     ['roll',-180,180], ['pitch',-180,180], ['zoom',.02,3], ['scale',.01,16],
     ['overlayAngle',-180,180], ['logoX',0,100], ['logoY',0,100], ['logoAngle',-180,180], ['logoScale',.1,4],
     ['bendX',-270,270], ['bendY',-270,270], ['waveX',-100,100], ['waveY',-100,100],
     ['cameraX',-4,4], ['cameraY',-4,4], ['cameraZ',-4,4],
-    ['yaw', -180, 180], ['lidAngle', 0, 135],
+    ['yaw', -180, 180], ['lidAngle', 0, 135], ['fold', 0, 180], ['pull', 0, 100],
     ['x', -40, 40],
     ['y', -40, 40],
     ['z', -40, 40],
   ])
     if (Number.isFinite(input[k]) && input[k] >= min && input[k] <= max && (!['width','heightPx'].includes(k) || Number.isInteger(input[k]))) patch[k] = input[k]
+  if (input.openParts && typeof input.openParts==='object' && !Array.isArray(input.openParts)) {
+    // The names are checked against the object when the patch is applied.
+    const parts=Object.entries(input.openParts)
+    if (parts.length && parts.length<=4 && parts.every(([name,v])=>name.length<=24 && (['closed','partly','open'].includes(v) || Number.isFinite(v) && v>=0 && v<=180))) patch.openParts=Object.fromEntries(parts)
+  }
   if (typeof input.text==='string')patch.text=input.text.slice(0,180)
-  if (Number.isInteger(input.logo) && project?.brandAssets?.[input.logo-1])patch.logo=input.logo
-  if (typeof input.hdri==='string' && (input.hdri==='original'||Object.hasOwn(studioMaps,input.hdri))) patch.hdri=input.hdri
+  const logo=typeof input.logo==='string' ? logoNumber(project?.brandAssets,input.logo) : input.logo, map=typeof input.hdri==='string' && mapId(input.hdri)
+  if (Number.isInteger(logo) && project?.brandAssets?.[logo-1])patch.logo=logo
+  if (map && (map==='original'||Object.hasOwn(studioMaps,map))) patch.hdri=map
   if (typeof input.look==='string' && (['soft','sun'].includes(input.look) || Object.hasOwn(looks,input.look)))patch.look=input.look
   if (input.overlay==='none'||(typeof input.overlay==='string' && Object.hasOwn(effects,input.overlay)))patch.overlay=input.overlay
   if (['soft','detail','off'].includes(input.optics)) patch.optics=input.optics
+  if (['perspective','orthographic'].includes(input.projection)) patch.projection=input.projection
   if (['none','ribs','paper'].includes(input.finishMap)) patch.finishMap=input.finishMap
   if (Number.isInteger(input.background) && input.background>=0 && input.background<8) patch.background=input.background
-  for (const k of ['glass','frost','reflections','hidden','overlayHidden','transparent']) if (typeof input[k] === 'boolean') patch[k]=input[k]
+  for (const k of ['glass','frost','reflections','hidden','overlayHidden','transparent','strap','liquid','glare']) if (typeof input[k] === 'boolean') patch[k]=input[k]
   if (['source-over','multiply','screen','overlay'].includes(input.overlayBlend)) patch.overlayBlend=input.overlayBlend
   if (typeof input.bendReverse === 'boolean') patch.bendReverse = input.bendReverse
   if (typeof input.tintShadows === 'boolean') patch.tintShadows = input.tintShadows
@@ -1067,11 +1167,12 @@ function showAttachments() {
   $('#attach').classList.toggle('on', !!media.length)
   $('#attach').disabled = !!preparing
   sendState()
+  const before = motionBefore($('#attachments'))
   $('#attachments').innerHTML =
     media
       .map(
         ({ name, frames, pdf }) =>
-          '<button title="'+tr('agent.remove',{name:esc(name)}) +
+          '<button data-motion="file:'+motionId(frames)+'" title="'+tr('agent.remove',{name:esc(name)}) +
           '" aria-label="'+tr('agent.remove',{name:esc(name)}) +
           '">' +
           (pdf?'PDF · '+esc(name)+' · '+tr('agent.brandKitWithChatgpt'):'') +
@@ -1081,6 +1182,7 @@ function showAttachments() {
           '</button>',
       )
       .join('') + (preparing ? '<small>'+tr('agent.preparingAttachments')+'</small>' : '')
+  motionAfter($('#attachments'), before)
   $('#attachments')
     .querySelectorAll('button')
     .forEach((b, i) => {
@@ -1092,17 +1194,29 @@ function showAttachments() {
     })
 }
 // Settings → Connections at the step this connection needs now. The request stays in the field.
+// Returns true when nothing is needed: Claude Code was still being checked after the start.
 async function signInAgain(provider) {
   openService = Object.keys(accounts).find(id=>accounts[id].provider===provider)
-  try { loadModels(await (await fetch('/agent')).json()) } catch {}
+  try { loadModels(await readServices()) } catch {}
+  if (connections[modelIndex].provider===provider && !connections[modelIndex].signIn) return true
   settings('connections')
 }
-async function postAgent(body, path = '/agent', media = false) {
+// Some models put a few words before or after the JSON they were asked for.
+function agentJSON(raw) {
+  try { return JSON.parse(raw.replace(/^\x60\x60\x60(?:json)?|\x60\x60\x60$/g, '')) } catch (error) {
+    const found = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+    // An example in an ordinary answer is not a command.
+    if (typeof found.reply === 'string' || typeof found.execute === 'boolean') return found
+    throw error
+  }
+}
+async function postAgent(body, path = '/agent', media = false, signal) {
   const headers = { 'Content-Type': body.type || 'application/json' }
   if (media) headers['X-Mogup-Media'] = '1'
-  const r = await fetch(path, { method: 'POST', body, headers })
+  const r = await fetch(path, { method: 'POST', body, headers, signal })
   const result = await r.json()
-  if (!r.ok) throw Object.assign(Error(result.error), { status: r.status })
+  if (!r.ok) throw Object.assign(Error(result.error), { status: r.status, until: result.until })
+  if (path === '/agent') services.unproven = services.unproven?.filter(id => id !== JSON.parse(body).provider)
   return result.text
 }
 function showChatQueue(messages, entries) {
@@ -1113,7 +1227,7 @@ function showChatQueue(messages, entries) {
     list.map((item, i) => '<div>' + (item.edit != null
       ? '<textarea data-queue-text="' + i + '" aria-label="'+tr('agent.queuedMessage')+'">' + esc(item.edit) +
         '</textarea><button type="button" data-queue-save="' + i + '">'+tr('hdri.save')+'</button><button type="button" data-queue-cancel="' + i + '">'+tr('hdri.cancel')+'</button>'
-      : '<span>' + esc([item.text, ...item.media.map(m => m.name), item.point?.label].filter(Boolean).join(' · ')) +
+      : '<span>' + esc([item.text, ...item.media.map(m => m.name), item.point && pointName(item.point.label)].filter(Boolean).join(' · ')) +
         '</span><button type="button" data-queue-edit="' + i + '">'+tr('flow.edit')+'</button><button type="button" data-queue-remove="' + i + '">'+tr('hdri.delete')+'</button>') + '</div>').join('') +
     (entries.paused && !editing && !entries.at(-1)?.waiting ? '<button type="button" class="outline" data-queue-resume>'+tr('agent.resumeQueue')+'</button>' : '')
   queue.oninput = e => { list[e.target.dataset.queueText].edit = e.target.value }
@@ -1176,7 +1290,9 @@ async function askAgent(e, queued, revision) {
   const { provider, model } = connections[modelIndex]
   if (connections[modelIndex].signIn) {
     if (queued) entries.paused = true
-    return signInAgain(provider)
+    // The person may have gone on typing meanwhile: send only what was sent.
+    if (await signInAgain(provider) && !queued && !revision && chatOwner===owner && $('#question').value.trim()===query) return askAgent()
+    return
   }
   if (provider==='dot') return window.mogupDotSend?.({query,owner,entries,editing,media,revision,queued,point,visit:frameVisit})
   if(provider!=='local'&&editing&&!media.length&&!queued&&!revision&&!point&&!entries.at(-1)?.waiting&&window.mogupGeneration?.target(query)&&
@@ -1188,7 +1304,7 @@ async function askAgent(e, queued, revision) {
       return
     }
     let id
-    try{id=window.mogupGeneration.authorize(query,frameVisit)}catch(e){return toast(e.message)}
+    try{id=window.mogupGeneration.authorize(query,frameVisit,'app',true)}catch(e){return toast(e.message)}
     const binding={document:crypto.randomUUID(),revision:1,visit:frameVisit}
     entries.push({role:'user',text:query})
     const answer={role:'assistant',waiting:true,text:tr('agent.mogupGeneratingTheImage')};entries.push(answer)
@@ -1197,11 +1313,12 @@ async function askAgent(e, queued, revision) {
       for(;;){
         const receipt=window.mogupGeneration.step(id,binding)
         if(!receipt.ok)throw Error(receipt.error)
-        if(receipt.applied){answer.text=tr('agent.mogupTheImageIsApplied');break}
+        if(receipt.saved){answer.text='Mogup · '+receipt.saved;break}
+        if(receipt.applied){answer.text=[tr('agent.mogupTheImageIsApplied'),receipt.hint].filter(Boolean).join(' · ');break}
         await new Promise(resolve=>setTimeout(resolve,700))
       }
     }catch(e){answer.text=tr('agent.mogupTheImageWasNot')+' '+e.message}
-    finally{window.mogupGeneration.dismiss(id);answer.waiting=false;markDirty();if(chatOwner===owner){conversation(true);sendState()}}
+    finally{window.mogupGeneration.dismiss(id);answer.waiting=false;saveLater();if(chatOwner===owner){conversation(true);sendState()}}
     return
   }
   if (provider==='codex' && shooting && !entries.at(-1)?.waiting)return toast(tr('agent.generationIsInProgressYour'))
@@ -1261,7 +1378,7 @@ async function askAgent(e, queued, revision) {
   const asked = englishRequest(query)
   // A picture of the object itself also needs a source, unless it is artwork for a ready model.
   const pictured = media.length && !/logo|artwork|sticker|screen|print|label|background|design|brand|\b(?:with|on) (?:an?|the|this|my)\b/i.test(asked)
-  const modelDesign = !point && !brief?.editing && provider!=='local' && (answersSource || isModelRequest(query)) && (answersSource || pictured || !promptKinds(query).length || /https:\/\/|\d\s*_?(?:mm|[cs]m|inch(?:es)?)\b|die-?line|drawing|blueprint|projection|flat pattern|\bmodel (?:an?|the|me|this)\b/i.test(asked))
+  const modelDesign = !point && !brief?.editing && provider!=='local' && (answersSource || isModelRequest(query)) && (answersSource || pictured || !promptKinds(query).length || /https:\/\/|\d\s*_?(?:mm|[cs]m|inch(?:es)?)\b|\d\s*(?:[x×*]|\bby\b|\bon\b)\s*\d|die-?line|drawing|blueprint|projection|flat pattern|\bmodel (?:an?|the|me|this)\b/i.test(asked))
   const designer = modelDesign && provider==='codex' && roleModel('design') ? connections.find(c=>c.provider==='codex' && c.model===roleModel('design')) : null
   const reply = { role: 'assistant', text: modelDesign?tr('agent.comparingTheShapeAndSize'):tr('agent.thinking'), waiting: true }
   entries.push(reply)
@@ -1290,6 +1407,8 @@ async function askAgent(e, queued, revision) {
         reply.create = query
       } else if (creating && createFromPrompt(query, matches)) {
         reply.text = tr('agent.applied')
+        // The new frame has a chat of its own: the answer goes there too.
+        executing = caseExecution = true
       } else if (creating) {
         reply.text = tr('agent.couldNotFindTheObject')
       } else result = localIdea(query, point)
@@ -1301,7 +1420,7 @@ async function askAgent(e, queued, revision) {
       if(!point && pdf && /brand|palette|identity|colou?rs|\bparse\b|analy[sz]e|extract|guide/i.test(asked)) {
         imported=await prepareChatPdf(pdf,active,update)
         completed.push(imported)
-        if(!/mock-?up|\bframes?\b|laptop|macbook|generat|export|\bscreen|\bmugs?\b|\b(?:a|the) can\b|bottle|business card/i.test(asked)){reply.text=imported;return}
+        if(!/mock-?up|\bframes?\b|laptop|macbook|generat|export|\bscreen|\bmugs?\b|\b(?:a|the) can\b|bottle|business card|\bb[- ]?cards?\b/i.test(asked)){reply.text=imported;return}
       }
       const images = (modelDesign ? sourceMedia : media).flatMap((m) => m.frames)
       const drawing = modelDesign && sourceMedia.find(m=>m.pdf)?.pdf
@@ -1315,7 +1434,7 @@ async function askAgent(e, queued, revision) {
       }
       if (sourceMedia !== media && images.length) received += ' The person attached the images earlier in this request.'
       const state=mogupContext(point)
-      const casesStamp=agentCaseStamp()
+      const casesStamp=agentCaseStamp(), names=namesStamp()
       const visit=frameVisit
       const destination=page==='editor'?cur:null
       const system=mogupInstructions+scenePlanInstructions+' '+editorPatchInstructions+casePlanInstructions+(modelDesign?' '+modelGuide+(searchesWeb(provider)?'':' You have no web search here. Do not return a draft unless the person gave the dimensions.'):'')+received+' '+imported+' Current state '+state
@@ -1324,7 +1443,8 @@ async function askAgent(e, queued, revision) {
       let remaining=128*1024-1024-new Blob([JSON.stringify([system,messages])]).size
       if (remaining<0) throw Error(tr('agent.theMessageAndTheScene'))
       for (let i=entries.length-3;i>0 && !entries[i].endContext;i-=2) {
-        const pair=entries.slice(i-1,i+1).map(m=>({role:m.role,content:m.text}))
+        const [asked,answer]=entries.slice(i-1,i+1)
+        const pair=[{role:asked.role,content:asked.text},{role:answer.role,content:hideNames(answer.sent ?? answer.text,asked.input?.media)}]
         remaining-=new Blob([JSON.stringify(pair)]).size
         if (remaining<0) break
         messages.unshift(...pair)
@@ -1336,7 +1456,7 @@ async function askAgent(e, queued, revision) {
         !!images.length,
       )
       try {
-        result = JSON.parse(raw.replace(/^\x60\x60\x60(?:json)?|\x60\x60\x60$/g, ''))
+        result = agentJSON(raw)
       } catch {
         result = { reply: raw }
       }
@@ -1360,13 +1480,13 @@ async function askAgent(e, queued, revision) {
         update(designNote(sourced.design,sourced.from))
       }
       if(result?.execute===true) {
-        const unchanged=()=>frameVisit===visit && !drag && !gesture && owner===chatOwner && entries===thread() && !dlg.open && (!destination || destination===cur) && state===mogupContext(point) && (!(result.casePlan || result.frame!=null || result.brand) || casesStamp===agentCaseStamp()) && (!editing || imported || active())
+        const unchanged=()=>frameVisit===visit && !drag && !gesture && owner===chatOwner && entries===thread() && !dlg.open && (!destination || destination===cur) && state===mogupContext(point) && names===namesStamp() && (!(result.casePlan || result.frame!=null || result.brand) || casesStamp===agentCaseStamp()) && (!editing || imported || active())
         if(!unchanged()) {
           failed=true
           reply.text=tr('agent.theFrameOrTheSelection')
           return
         }
-        const frameError=result.casePlan && caseFrameError(result.casePlan)
+        const frameError=result.casePlan && inEnglish(()=>caseFrameError(result.casePlan))
         if(frameError) {
           const originalCase=result.casePlan
           update(tr('agent.refiningTheFramePlan'))
@@ -1374,17 +1494,17 @@ async function askAgent(e, queued, revision) {
           if(new Blob([JSON.stringify(retryMessages)]).size>127*1024) throw Error(tr('agent.thePlanIsTooLong'))
           const corrected=await postAgent(JSON.stringify({provider,model:designer?.model || model,messages:retryMessages,images:[],modelDesign,effort:usingCodex() ? (designer?.levels && !designer.levels.includes(input.effort) ? designer.levels[0] : input.effort) : undefined}),'/agent',false)
           if(!unchanged()) throw Error(tr('agent.theFrameOrTheSelection'))
-          try {result=JSON.parse(corrected.replace(/^\x60\x60\x60(?:json)?|\x60\x60\x60$/g,''))} catch {throw Error(tr('agent.couldNotValidateTheFrame'))}
+          try {result=agentJSON(corrected)} catch {throw Error(tr('agent.couldNotValidateTheFrame'))}
           if(result?.execute!==true || !result.casePlan || caseFrameError(result.casePlan) || !sameCaseIntent(originalCase,result.casePlan)) throw Error(tr('agent.couldNotValidateTheFrame'))
         }
         executing=true
         // The answer follows the person to the frame that the command opened.
-        caseExecution=!!result.casePlan || !!result.tools?.some?.(t=>['scene_frame','scene_save_frame','scene_discard_frame'].includes(t?.name)) || result.frame!==undefined
+        caseExecution=!!result.casePlan || !!result.tools?.some?.(t=>['scene_frame','scene_save_frame','scene_discard_frame','scene_set_board','scene_board_picture','scene_export_board'].includes(t?.name)) || result.frame!==undefined
         const session={active:unchanged,evidence,request:connections[modelIndex].textOnly?null:{provider,model,effort:provider==='codex'?input.effort:undefined}}
         const summary=await agentWorkflow(result,query,media,update,completed,point,session)
         reply.text=(sourced ? designNote(sourced.design,sourced.from)+'\n' : '')+(summary || tr('agent.specifyTheActionAndThe'))+(result.tools?.length && typeof result.later==='string' && result.later.trim() ? '\n'+result.later.trim().slice(0,300) : '')
         if(summary && page==='editor' && (!editing || frame===cur.s || result.create || result.generate)) {
-          toast((completed.at(-1)||summary)+' · '+tr('agent.detailsInTheChat'))
+          toast((completed.findLast(text=>text!==tr('agentScene.thisModelCannotSee'))||summary)+' · '+tr('agent.detailsInTheChat'))
         }
         return
       }
@@ -1417,7 +1537,7 @@ async function askAgent(e, queued, revision) {
       reply.text +=
         '\n' +
         Object.entries(patch)
-          .map(([k, v]) => labels[k] + ' ' + (k === 'tintShadows' || k === 'bendReverse' ? (v ? tr('agent.on') : tr('agent.off')) : k === 'floating' ? (v ? tr('agent.noFloor') : tr('agent.onTheFloor')) : v))
+          .map(([k, v]) => labels[k] + ' ' + (k === 'tintShadows' || k === 'bendReverse' ? (v ? tr('agent.on') : tr('agent.off')) : k === 'floating' ? (v ? tr('agent.noFloor') : tr('agent.onTheFloor')) : k === 'openParts' ? Object.entries(v).map(part => part.join(' ')).join(', ') : v))
           .join(' · ')
       if (patch.ground || patch.floating !== undefined) reply.text += ' · '+tr('agent.studioBackground')
       Object.assign(reply, { patch, target, frame, stamp, pinned: !!point })
@@ -1452,12 +1572,15 @@ async function askAgent(e, queued, revision) {
     }
   } finally {
     reply.waiting = false
+    // What the next request says about this answer, while the names it mentions are still here.
+    const sent = hideNames(reply.text, media)
+    if (sent !== reply.text) reply.sent = sent
     if (entries.queue?.length) {
       const changed = editing && !executing && (current() !== target || JSON.stringify(cur.s) !== stamp)
       if (failed || changed || owner !== chatOwner || entries !== thread()) entries.paused = true
     }
-    if(executing && chatOwner!==owner && (!editing || caseExecution || sourced) && page==='editor' && connections[modelIndex]?.model===model && connections[modelIndex]?.provider===provider) {
-      thread().push({role:'user',text:query},{role:'assistant',text:reply.text,source:reply.source})
+    if(executing && chatOwner!==owner && (!editing || caseExecution || sourced) && (page==='editor' || boardShown()) && connections[modelIndex]?.model===model && connections[modelIndex]?.provider===provider) {
+      thread().push({role:'user',text:query},{role:'assistant',text:reply.text,source:reply.source,...(reply.sent && {sent:reply.sent})})
       sendState()
       // The source and the dimensions must be in sight next to the new model.
       if(sourced) conversation(true)

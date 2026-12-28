@@ -1,0 +1,16 @@
+{
+  "id": "card5x7",
+  "name": "Postcard 127 × 178",
+  "category": "print",
+  "aliases": ["postcard", "greeting card", "invitation", "5x7 card", "a7 card", "invitation card"],
+  "source": "https://envelope10.com/blog/a7-envelope-size",
+  "ref": "Envelope10 · A7 envelope and the 5 × 7 in card",
+  "measured": "The card is 5 × 7 in, 127 × 178 mm. It fits an A7 envelope.",
+  "estimated": "One sheet of card 0.38 mm thick with square corners.",
+  "material": "paper",
+  "color": "#faa8b6",
+  "shape": "card",
+  "size": [127, 178, 0.38],
+  "radius": 0,
+  "count": 1
+}

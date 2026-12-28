@@ -4,16 +4,16 @@ import {EventEmitter} from 'node:events'
 import {attachExitQuestion} from './exit-question.mjs'
 
 const origin='http://127.0.0.1:1', tick=()=>new Promise(setImmediate)
-function stand(t,{ready=true}={}) {
+function stand(t,{ready=true,again=()=>false}={}) {
   mock.timers.enable({apis:['setTimeout']})
   t.after(()=>mock.timers.reset())
   const log=[], ipcMain=new EventEmitter, mainFrame={}
   const web=Object.assign(new EventEmitter,{mainFrame,crashed:false,url:origin+'/',isDestroyed:()=>false,isCrashed:()=>web.crashed,getURL:()=>web.url,
-    send:(name,ending)=>log.push(ending?'save':'asked')})
+    send:(name,ending,again)=>log.push(ending?'save':again?'asked to restart':'asked')})
   const win=Object.assign(new EventEmitter,{webContents:web,isDestroyed:()=>false})
   const boxes=[], dialog={showMessageBox:(_win,options)=>new Promise(resolve=>{
-    boxes.push(resolve); log.push('box'); options.signal.addEventListener('abort',()=>{log.push('box gone');resolve({response:0})}) })}
-  const exit=attachExitQuestion({win,ipcMain,dialog,origin,ready:()=>ready,show(){},leave:shutdown=>{log.push(shutdown?'left for good':'left')},stay:()=>{log.push('stayed')}})
+    boxes.push(resolve); log.push(options.noLink?options.buttons[1]==='Restart' && options.message==='Restart Mogup?'?'restart box':'box':'box in two languages'); options.signal.addEventListener('abort',()=>{log.push('box gone');resolve({response:0})}) })}
+  const exit=attachExitQuestion({win,ipcMain,dialog,origin,ready:()=>ready,again,show(){},leave:shutdown=>{log.push(shutdown?'left for good':'left')},stay:()=>{log.push('stayed')}})
   return {log,web,win,exit,ipcMain,
     // The cross of the window. True: it stays open.
     cross(){let kept=false;win.emit('close',{preventDefault(){kept=true}});return kept},
@@ -63,6 +63,19 @@ test('a page that has crashed, before the question and during it',async t=>{
   await s.choose(0);s.web.crashed=false
   s.cross();s.say('shown');s.web.emit('render-process-gone');await s.choose(1)
   assert.deepEqual(s.log,['box','stayed','asked','box','left'])
+})
+test('Stay in the system box counts also when the page answers late and then crashes; a new cross asks again',async t=>{
+  const s=stand(t)
+  s.cross();await s.wait(4000);await s.choose(0);s.say('shown');s.web.emit('render-process-gone');await tick()
+  assert.deepEqual(s.log,['asked','box','stayed']);assert.equal(s.exit.asked(),false)
+  s.cross();s.say('shown');s.web.emit('render-process-gone');await tick()
+  assert.deepEqual(s.log.slice(3),['asked','box'])
+})
+test('before a new start the question is about a restart, and an ordinary one after Cancel',async t=>{
+  let restart=true
+  const s=stand(t,{again:()=>restart})
+  s.exit.ask();await s.wait(4000);await s.choose(0);restart=false;s.cross()
+  assert.deepEqual(s.log,['asked to restart','restart box','stayed','asked'])
 })
 test('nothing is asked before the window is shown',t=>{
   const s=stand(t,{ready:false})

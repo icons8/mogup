@@ -83,7 +83,7 @@ function wrapGeometry(child,parentAnchor){
 // Explicit opt-in; limit this pilot to one rigid closed component, never the stack or loose lid.
 function canSurfaceWrap(o){return !!o && (['box','card','bottle','can','cup'].includes(products[o.kind]?.shape)||['can','cup','bottle'].includes(o.kind)) && !sheetBent(o)}
 function wrapPressConflict(o,key){
- const f=o?.layers?.[key]?.press;return f?.v===1 && (!!Number(f.depth) || (f.fill??1)!==1)
+ const f=o?.layers?.[key]?.press;return f?.v===1 && (!!Number(f.depth) && !f.thin || (f.fill??1)!==1)
 }
 function chooseWrap(o,key,axis='y'){
  if(!canSurfaceWrap(o)||!canPlaceOnFace(o,key))return;
@@ -96,7 +96,7 @@ function chooseWrap(o,key,axis='y'){
    if(done)return;
    const config={...a,wrap:{v:axis==='x'?2:1,axis,face:hit.faceId}},shape=done===undefined&&wrapGeometry(child,config);
    if(!shape || !shape.chart.accepts(hit.faceId)){toast(tr('surfaceWrap.chooseASideWallOf'));return}
-   change(()=>{let t=o.layers[key];if(axis==='x')t.angle=-90;setFace(o,t,{anchor:config});delete t.sticker})
+   change(()=>{let t=o.layers[key];if(axis==='x')turnLayer(o.kind,t,-90);setFace(o,t,{anchor:config});delete t.sticker})
  }};if(placingLayer)toast(tr('surfaceWrap.clickAFaceOfThe'));redraw()
 }
 

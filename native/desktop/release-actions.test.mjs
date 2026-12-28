@@ -69,9 +69,10 @@ test('a request is taken only from main of the public repository, with a channel
     [{pub:''},/channel is off/],[{pub:'AAAA'},/INVALID_PUBLIC/],[{version:'1.2'},/look like/],[{version:'1.2.0; id'},/look like/],[{version:'1.2.0\n'},/look like/],
     [{packages:[version,version,'1.1.0']},/must hold version/],[{sums:''},/list/]])
     assert.throws(()=>checkRequest({...good,...over}),reason)
+  const numbered=number=>checkRequest({...good,version:number,sums:text(sums).replace(EDITOR,packageName(number)),packages:[number,number,number]})
+  for(const number of ['0.3.0','0.3.1','0.3.10','1.0.0','1.2.3']) assert.equal(numbered(number)[packageName(number)],sums[EDITOR])
   // Numbers of private builds are refused even when everything else matches them.
-  for(const number of ['1.2.3','1.2.10','0.2.67'])
-    assert.throws(()=>checkRequest({...good,version:number,sums:text(sums).replace(EDITOR,packageName(number)),packages:[number,number,number]}),/Public versions end in \.0/)
+  for(const number of ['0.2.67','0.2.999999']) assert.throws(()=>numbered(number),/Public versions start at 0\.3\.0/)
 })
 
 test('nothing is signed or published unless both environments ask a second person',async t=>{

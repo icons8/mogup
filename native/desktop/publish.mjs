@@ -4,7 +4,7 @@ import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {homedir,tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
-import {authentic,channelId,channelNumber,message,digest} from './releases.mjs'
+import {authentic,channelId,channelNumber,message,digest,FIRST_PUBLIC} from './releases.mjs'
 import {assertOrdinaryPromotion} from './dot-promotion-gate.mjs'
 import {names,publishInstallers} from './install-feed.mjs'
 import {publisherConfig} from './publisher-config.mjs'
@@ -14,7 +14,7 @@ if(args.length||!['sign','release','mirror'].includes(mode)||!/^\d+\.\d+\.\d+$/.
 const {repository:repo,downloads}=publisherConfig(['repository','downloads'])
 const tag='v'+version
 const feed=JSON.parse(await readFile(join(home,'release-channel.json')))
-if(!channelNumber(feed,version))throw Error('Versions that end in .0 are public and are not released to the private channel')
+if(!channelNumber(feed,version))throw Error('The number '+version+' belongs to the other channel: public versions start at '+FIRST_PUBLIC+', private ones stay below')
 const file='editor-'+version+'.asar'
 const gh=(...args)=>execFileSync('gh',[...args,'--repo',repo],{encoding:'utf8',timeout:600000})
 const editor='dist/'+file

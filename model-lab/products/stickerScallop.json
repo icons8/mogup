@@ -1,0 +1,30 @@
+{
+  "id": "stickerScallop",
+  "name": "Scalloped sticker",
+  "category": "print",
+  "aliases": ["scalloped sticker", "scallop sticker", "scalloped label", "wavy circle sticker"],
+  "source": "https://www.onlinelabels.com/products/ol1027wx",
+  "ref": "OnlineLabels · OL1027, 2.5 inch scalloped label",
+  "measured": "Template sheet: 2.5 in (63.5 mm) across the scallops.",
+  "estimated": "14 scallops with a radius of 7 mm: the sheet states only the width. The paper is 0.16 mm thick in the model. The peeled corner and its bend are in proportion to the round sticker.",
+  "shape": "card",
+  "style": "sticker",
+  "size": [63.5, 62.4, 9.1],
+  "opening": [63.5, 63.5],
+  "board": 0.16,
+  "cut": {
+    "petals": [14, 7]
+  },
+  "peel": {
+    "from": 19.0,
+    "radius": 4.9,
+    "angle": 45
+  },
+  "material": "paper",
+  "color": "#ffffff",
+  "trimColor": "#dcd8cc",
+  "parts": ["Sticker", "Back"],
+  "logo": {
+    "scale": 0.8
+  }
+}

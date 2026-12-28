@@ -180,7 +180,7 @@ with isolated_browser() as ctx:
         data=ev("()=>{const d=finalScene(cur.s,cur.s.w,32,false,true);d.flatPlate=!d.alpha&&!d.plate;d.singlePass=true;return d}")
         folder=out/name;folder.mkdir(exist_ok=True)
         (folder/'shot.json').write_text(json.dumps(data))
-        check(name+' identifies preview transform',data.get('display',{}).get('previewTone')=='ACES_LEGACY')
+        check(name+' identifies preview transform',data.get('display',{}).get('previewTone')=='PBR_NEUTRAL')
         scenes.append((name,folder))
         if not opt.no_ui_screenshots: p.screenshot(path=str(out/(name+'-ui.png')),timeout=120000)
     if not opt.capture_only and ev('editableCyclesDevice()'):

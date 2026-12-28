@@ -60,6 +60,7 @@ function finishAtlas(o) {
   }
   return {w,h,data}
 }
+const neutralScene=s=>s.colorView==='neutral' || !!s.neutralTone
 function studioSettings(s) {
   const light=lightPreset(s)
   const axis=new T.Vector3(...lightDirection(s)).normalize().multiplyScalar(-1)
@@ -77,6 +78,7 @@ function studioSettings(s) {
     if(lo<hi)stripe=[normal.x,normal.z,(lo+hi)*.5,(hi-lo)*(s.slit??72)*.005]
   }
   return {
+    fresh:neutralScene(s), mirror:neutralScene(s) ? glareSource(s,axis,power) : null,
     stripe,axis:axis.toArray(), color:sceneLightColor(s),
     ...(light.points?{studioPoints:threePointRows(s)}:{}),
     key:light.key*power/56000, fill:light.ambient*(s.iblPower??100)/3030000,
@@ -84,6 +86,76 @@ function studioSettings(s) {
     floor:new T.Color(s.reflector || s.ground || '#eeeeee').toArray(),
     bounce:(s.bounce??light.bounce??0)/100, beam:s.look==='beam', gain:(s.lightCard??light.card??(light.width ? 100 : 0))/100*power,
   }
+}
+
+// The brightest place of a light map, or nothing when the map is even all over.
+const brightPlaces=new WeakMap()
+function brightPlace(map) {
+  if(!map) return null
+  if(!brightPlaces.has(map)) {
+    const data=typeof map.ktx==='string'?unpack(map.ktx):map.ktx, words=new Uint32Array(data.slice().buffer,0,data.byteLength>>2)
+    const part=(v,m)=>((v>>m&31?1:0)+(v&(1<<m)-1)/(1<<m))*2**(Math.max(1,v>>m&31)-15)
+    // The faces 16 pixels wide are already soft: a single hot pixel is no lamp.
+    let start=17, side=words[9], sum=0, weight=0, best=0, found=null
+    while(side>16) { start+=6*side*side+1; side>>=1 }
+    if(words[4]===0x8c3a) for(let i=0;i<6*side*side;i++) {
+      const v=words[start+i], light=part(v&2047,6)*.2126+part(v>>>11&2047,6)*.7152+part(v>>>22,5)*.0722
+      const x=(i%side+.5)/side*2-1, y=1-(Math.floor(i/side)%side+.5)/side*2, w=(1+x*x+y*y)**-1.5
+      sum+=light*w; weight+=w
+      if(light>best) { best=light; found=[[1,y,-x],[-1,y,x],[x,1,-y],[x,-1,y],[x,y,1],[-x,y,-1]][Math.floor(i/side/side)] }
+    }
+    brightPlaces.set(map,best>1.5*sum/weight ? found : null)
+  }
+  return brightPlaces.get(map)
+}
+// Where the softboxes of a glossy face stand: one at the key light, or at the brightest place of the map that lights alone.
+// They are in reflections only. Editor: assets/glare.glsl, Cycles: glare in pilot/cycles.py.
+function glareSource(s,axis,power) {
+  let from=axis.toArray()
+  if(power<.02) {
+    const place=(s.iblPower??100)>0 && brightPlace(studioMaps[environmentId(s)])
+    if(!place) return null
+    const a=(s.iblAngle||0)*rad
+    from=[place[0]*Math.cos(a)+place[2]*Math.sin(a),place[1],place[2]*Math.cos(a)-place[0]*Math.sin(a)]
+  }
+  return from
+}
+const varnished=o=>!!o.coatBand && o.paperFinishId==='paperCoated' && !!paperFinishRecipe(o)
+// Degrees the softboxes stand aside for one thing, so that at first they are beside its big words and not on them.
+const glareTurn={badgeEvent:-2,badgeClip:2,phone:-3,laptop:2}
+// The softboxes close into a full circle. A narrow thing sees a small part of it, so they stand closer there.
+function glareFrame(o,rig) {
+  if(glazedSign(o.kind)) return {from:rig.axis,sign:true}
+  const device=products[o.kind]?.device ?? o.kind
+  return {from:rig.mirror,aside:(glareTurn[device]||0)*rad,step:({watch:10,phone:10,badgeEvent:10}[device] || 15)*rad}
+}
+function softboxGlare(o,rig) {
+  const {from,sign,aside,step}=glareFrame(o,rig), [x,y,z]=from || []
+  if(!rig.fresh || !from || !(sign || glossyBadge(o.kind) || screenGlare(o,true) || varnished(o))) return null
+  const turn=Math.atan2(x,z), up=Math.max(.2,Math.abs(y))
+  if(sign) return [turn,0,1,1]
+  return [turn-.5774*Math.asin(y/Math.hypot(x,y,z))+aside,(x*.866+z*.5)/up+aside,step,0]
+}
+
+// What the glass of a screen reflects in an old project. Editor: assets/display.mat, Cycles: screen_gloss and screen_streak in pilot/cycles.py.
+const litScreens=['phone','tablet','laptop','monitor','watch']
+const litScreen=kind=>litScreens.includes(products[kind]?.device ?? kind)
+const glossyScreen=kind=>litScreen(kind) || glossyBadge(kind) || glazedSign(kind)
+// A device wears the glare until the person takes it off. A project made before has the plain film and no answer yet.
+const screenGlare=(o,fresh)=>litScreen(o.kind) && (o.glare ?? !!fresh)
+function screenGloss(o,rig) {
+  const {kind}=o
+  // The glossy faces of a new project have softboxes instead, see glare.
+  if(rig.fresh || !glossyScreen(kind)) return null
+  if(!glazedSign(kind)) {
+    // One straight diagonal band, only where the person asked for it. A badge has no film at all.
+    if(!screenGlare(o,false)) return null
+    const [w,h]=products[kind]?.opening || (kind==='laptop'?[16,10]:[9,19.5])
+    return {streak:w/h,place:[.2,.181,1]}
+  }
+  // A street poster reflects tall softboxes around the set, counted from the key light.
+  return {panel:[Math.atan2(rig.axis[0],rig.axis[2]),18/(2*Math.PI),.075+.04*Math.min(1,rig.width),.003+.012*rig.softness**2],
+    light:rig.color.map(c=>c*1.8*Math.min(1.2,Math.max(.6,Math.sqrt(rig.key))))}
 }
 
 // Project both edges of the real flag onto the floor. Perspective keeps the

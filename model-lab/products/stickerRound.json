@@ -1,0 +1,29 @@
+{
+  "id": "stickerRound",
+  "name": "Round sticker 60",
+  "category": "print",
+  "aliases": ["round sticker", "round label", "circle sticker", "peeling sticker"],
+  "source": "https://www.flexilabels.co.uk/60-mm-diameter-round-die-cut-stickers",
+  "ref": "Flexi Labels · 60 mm round die cut sticker",
+  "measured": "Diameter 60 mm. Paper sticker 0.12 mm thick (https://www.fastlabels.co.uk/custom-stickers/die-cut-stickers.html).",
+  "estimated": "The model is 0.16 mm thick. The peeled edge starts 11 mm from the center and bends with a radius of 6.5 mm. The size is that of the peeled sticker.",
+  "shape": "card",
+  "style": "sticker",
+  "size": [58, 58, 14],
+  "opening": [60, 60],
+  "board": 0.16,
+  "peel": {
+    "from": 11,
+    "radius": 6.5,
+    "angle": 45
+  },
+  "material": "paper",
+  "color": "#ffffff",
+  "trimColor": "#dcd8cc",
+  "parts": ["Sticker", "Back"],
+  "logo": {
+    "x": -70,
+    "y": 640,
+    "scale": 0.95
+  }
+}

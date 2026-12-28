@@ -64,7 +64,7 @@ async function computer(t,feed=PUBLIC,own='0.3.0') {
     const paths={appData:${JSON.stringify(root)},userData:${JSON.stringify(join(root,'profile'))}}
     globalThis.electron={dialog:{showErrorBox:(title,text)=>{log.push(title+': '+text)}},net:{request,fetch},
       app:{commandLine:{getSwitchValue:()=>'',hasSwitch:()=>true,appendSwitch(){}},getVersion:()=>${JSON.stringify(own)},getPath:name=>paths[name],setName(){},setPath(){},
-        relaunch:options=>log.push({again:options?.args??process.argv.slice(1)}),exit:end,quit:end,requestSingleInstanceLock:()=>true,whenReady:async()=>{}}}
+        relaunch:options=>log.push({again:options?.args??process.argv.slice(1)}),exit:end,quit:end,requestSingleInstanceLock:()=>!broken.lock,whenReady:async()=>{}}}
     // The app takes its arguments from the second one on, here they come after the name of this file.
     process.argv.splice(1,1)
     const start=version=>'data:text/javascript,export const start=()=>started('+JSON.stringify(version)+')'
@@ -75,6 +75,7 @@ async function computer(t,feed=PUBLIC,own='0.3.0') {
     }})
     await import('./launch.mjs')`)
   return {
+    profile:join(root,'profile'),
     put:async(version,mark,bytes=body(version))=>{
       await writeFile(join(dir,version+'.asar'),bytes); await writeFile(join(dir,version+'.json'),signed(version))
       if(mark)await writeFile(join(dir,version+'.'+mark),'')
@@ -93,6 +94,18 @@ async function computer(t,feed=PUBLIC,own='0.3.0') {
     },
   }
 }
+
+test('a profile folder that cannot be written is named, and a second copy closes without a word',{skip:process.platform==='win32'||process.getuid?.()===0},async t=>{
+  const c=await computer(t), files=(await readdir(c.profile)).sort()
+  assert.deepEqual(c.open({broken:{lock:true}}),[])
+  assert.deepEqual((await readdir(c.profile)).sort(),files)
+  await chmod(c.profile,0o500)
+  const [message,...more]=c.open({broken:{lock:true}})
+  await chmod(c.profile,0o700)
+  assert.deepEqual(more,[])
+  assert(message.startsWith('Could not open Mogup: Mogup cannot write to its folder (EACCES):\n'+c.profile+'\n'),message)
+  assert.match(message,/Your projects are in this folder and stay there/)
+})
 
 test('a first launch that was cut off does not refuse a good version',async t=>{
   const c=await computer(t)

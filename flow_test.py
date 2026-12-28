@@ -106,7 +106,7 @@ def run(page):
     assert page.input_value('#question')=='Text before leaving'
     assert evaluate("$('#question').offsetHeight<=22 && innerHeight-$('#chat').getBoundingClientRect().bottom<=20")
     click('collapseLibrary')
-    for subject in ('a bank card', 'a phone case'):
+    for subject in ('a parrot', 'a phone case'):
         request('Make a mockup of ' + subject)
         assert evaluate("page==='projects' && projects.length===1")
         page.keyboard.press("Escape")
@@ -146,6 +146,7 @@ def run(page):
     assert evaluate("projects.length===2 && frames()[2].s.items[0].kind==='cup' && frames()[2].s.items[0].logo===project.mark")
     if evaluate('page==="editor"'):
         click('board')
+    click('grid')
     click('frame:0')
     initial = evaluate('[cur.s.bg,cur.s.ground,cur.s.mode,environmentId(cur.s)]')
     click('popup:light')
@@ -153,13 +154,16 @@ def run(page):
     assert page.locator('.mapTile').count() >= 12
     click('hdri:apply:stripe')
     assert evaluate('[cur.s.bg,cur.s.ground,cur.s.mode,cur.s.hdri]') == initial[:3]+['stripe']
-    click('hdri:off')
-    assert evaluate('cur.s.iblPower===0')
+    start = evaluate('cur.s.iblAngle')
+    # The chosen map lights alone, and one click brings the preset back.
+    assert evaluate('sceneKeyPower(cur.s)===0')
+    page.locator('.mapCurrentRow + button').click()
+    assert evaluate('!cur.s.hdri && sceneKeyPower(cur.s)>0')
     assert evaluate('[cur.s.bg,cur.s.ground,cur.s.mode]') == initial[:3]
     click('undo')
-    assert evaluate('cur.s.iblPower!==0')
+    assert evaluate('cur.s.hdri==="stripe" && sceneKeyPower(cur.s)===0')
     click('tab:light')
-    handle = page.locator('.mapLight').bounding_box()
+    handle = page.locator('.mapLight:not(.leaving)').bounding_box()
     x, y = handle['x']+handle['width']/2, handle['y']+handle['height']/2
     page.mouse.move(x, y)
     page.mouse.down()
@@ -167,7 +171,7 @@ def run(page):
     page.mouse.up()
     assert evaluate('cur.s.iblAngle>0 && cur.s.iblPower>100')
     click('undo')
-    assert evaluate('cur.s.hdri==="stripe" && cur.s.iblAngle==null')
+    assert evaluate('cur.s.hdri==="stripe" && cur.s.iblAngle') == start
     click('undo')
     assert evaluate('environmentId(cur.s)') == initial[-1]
     evaluate("createImageBitmap(new ImageData(8,6)).then(img=>{ uploads.set('fixture',img); cur.s.treatment={id:'fixture',mix:100,key:shootKey(cur.s)} })")
@@ -217,6 +221,7 @@ def run(page):
     click('project:1')
     assert evaluate("project.name==='Studio 19' && project.last===frames()[1] && uploads.get(frames()[0].s.items[0].logo).filename==='custom.png' && frames()[0].history.length===2 && frames()[0].selected===1")
     if evaluate('page==="board"'):
+        click('grid')
         click('frame:1')
     path = export('alpha')
     with Image.open(path) as png:
@@ -236,6 +241,7 @@ def run(page):
     click('pickScene:c3')
     click('pickScene:mcan')
     click('finishCase')
+    click('grid')
     click('frame:0')
     click('tab:item')
     upload('pages', [artwork('first.png', '#1144ff'), artwork('second.png', '#88ff00')])
@@ -279,11 +285,11 @@ def run(page):
     page.mouse.down()
     page.mouse.move(handle['x']+95,handle['y']+12,steps=5)
     page.mouse.up()
-    assert evaluate('cur.s.overlay.angle')==56
+    assert evaluate('cur.s.overlay.angle')==60
     click('undo')
     assert evaluate('!cur.s.overlay.angle')
     click('redo')
-    assert evaluate('cur.s.overlay.angle')==56
+    assert evaluate('cur.s.overlay.angle')==60
     click('showOverlay')
     assert evaluate('cur.s.overlay.hidden')
     click('showOverlay')
@@ -474,6 +480,8 @@ def projection_test(page):
       uploads.set('square',await createImageBitmap(ink.canvas))
       cur.s={...startScene('mugGlass','square'),angle:0,elev:0}
       obj=0
+      // The checks below count red pixels to find the print. Amber tea in the mug is as red.
+      current().liquid=false
       Object.assign(current().layers.logo,{y:576,sx:8.7,sy:8.7})
       draw()
       const m=models[0],r=photo.getBoundingClientRect(),k=productScale(products.mugGlass)
@@ -597,15 +605,16 @@ def projection_test(page):
       return count>100
     }""")
 
-    # Harmonized hard shadows retain half the original floor colour.
+    # A shadow takes the same share of black from every colour. Old projects retain half the original floor colour.
     ev("""()=>{
       beginProject(startScene('can'))
+      applyLightPreset(cur.s,'sun')
       Object.assign(cur.s,{look:'sun',hdri:'rim',softness:0,shadowFade:0,ground:'#92dbc0',elev:32,angle:10,zoom:.83})
       panel='scene'; redraw()
     }""")
     assert ev("""()=>{
-      function sample(ground,mode,tintShadows) {
-        const s={...cur.s,ground,mode,tintShadows}, c=surface(520,390)
+      function sample(ground,mode,tintShadows,oldShadow) {
+        const s={...cur.s,ground,mode,tintShadows,oldShadow}, c=surface(520,390)
         c.fillStyle=ground
         c.fillRect(0,0,520,390)
         floorShadows(c,520,390,s)
@@ -622,12 +631,16 @@ def projection_test(page):
       }
       for (const mode of ['studio','photo']) {
         for(const hex of ['#eeeeee','#f4a383','#92dbc0','#1b5180']) {
-          const actual=sample(hex,mode,true)
+          const actual=sample(hex,mode,true,true)
           const base=hex.slice(1).match(/../g).map(part=>parseInt(part,16))
           const expected=base.map(d=>Math.round(.5*d+.5*Math.max(0,.8*d-39)))
           if(actual.some((v,i)=>Math.abs(v-expected[i])>2))return false
           const legacy=sample(hex,mode,false)
           if(actual.some((v,i)=>v<=legacy[i]+2))return false
+          const [r,g,b]=base, room=Math.min(1,2.3*(.2126*r+.7152*g+.0722*b)/255)
+          const fresh=sample(hex,mode,true)
+          // Black at 40 percent, a little less of it in red than in blue: the shadow stays warm and clean.
+          if(fresh.some((v,i)=>Math.abs(v-Math.max(0,base[i]-[.74,.785,.835][i]*.4*255*room))>2))return false
         }
         const off=sample('#eeeeee',mode,false)
         if(off.some((v,i)=>Math.abs(v-[95,98,105][i])>2))return false
@@ -676,7 +689,7 @@ def projection_test(page):
       customImages.set(-42,plate.canvas)
       function render(tintShadows,floating=false) {
         const out=surface(520,390)
-        paint({...cur.s,mode:'photo',bg:-42,tintShadows,floating},out.canvas,520,false,true)
+        paint({...cur.s,mode:'photo',bg:-42,tintShadows,floating,oldShadow:true},out.canvas,520,false,true)
         return out.getImageData(0,0,520,390).data
       }
       const off=render(false),on=render(true),base=render(true,true)
@@ -715,7 +728,7 @@ def projection_test(page):
         assert ev("$('.viewCard.on').dataset.do") == f'view:{index}'
     for index in [0,4,3,1,2,12,8]:
         preset_click(index)
-    assert ev("Array.from(document.querySelectorAll('.positionChart input'),e=>e.value)") == ['45°','35.3°']
+    assert ev("Array.from(document.querySelectorAll('.positionChart input'),e=>e.value)") == ['45°','35°']
     page.locator('[data-do=saveCam]').click()
     preset_click(0)
     page.locator('.popover.camera > .viewCards [data-do^="saved:"]').click()
@@ -726,7 +739,7 @@ def projection_test(page):
     page.mouse.down()
     page.mouse.move(x+26,y+13,steps=6)
     assert ev("!$('.viewCard.on') && $('.viewStatus').textContent.includes('Free')")
-    assert ev("Array.from(document.querySelectorAll('.positionChart input'),e=>e.value)") == ['19°','48.3°']
+    assert ev("Array.from(document.querySelectorAll('.positionChart input'),e=>e.value)") == ['19°','48°']
     page.mouse.up()
     assert ev("currentView({angle:-180,elev:0})===4 && currentView({angle:360,elev:0})===0")
     page.locator('.popover.camera [data-do="popup:camera"]').click()
@@ -852,7 +865,8 @@ def chat_queue_test(page):
     page.wait_for_function('thread().at(-1)?.waiting')
     assert page.is_hidden('#toggle') and page.is_visible('#conversation')
     page.click('#collapseChat')
-    assert page.is_hidden('#conversation') and page.is_visible('#toggle')
+    page.wait_for_selector('#conversation', state='hidden')
+    assert page.is_visible('#toggle')
     page.click('#toggle')
     assert page.is_visible('#conversation')
     send('Which background fits?')
@@ -940,7 +954,7 @@ def chat_queue_test(page):
     wait()
     assert page.evaluate("current().color.toUpperCase()==='#FF8833' && expanded")
     page.click('#collapseChat')
-    assert page.is_hidden('#conversation')
+    page.wait_for_selector('#conversation', state='hidden')
     page.click('#toggle')
     assert page.is_visible('#conversation')
     page.click('#resetChat')
@@ -1020,7 +1034,9 @@ def chat_reset_test(page):
     page.wait_for_function('!dirty && !writing && !failure')
     page.reload()
     page.click(f'[data-do="project:{index}"]')
-    if page.evaluate("page==='board'"): page.locator('[data-do="frame:0"]:visible').first.click()
+    if page.evaluate("page==='board'"):
+        page.click('[data-do=grid]')
+        page.locator('[data-do="frame:0"]:visible').first.click()
     page.click('[data-do="tab:shoot"]')
     assert not page.locator('#useBackdrop').count()
     page.click('[data-do=shootNow]')
@@ -1112,6 +1128,7 @@ def shoot_test(page):
     click('pickScene:c0')
     click('pickScene:mcan')
     click('finishCase')
+    click('grid')
     click('frame:0')
     inspector = page.get_by_role('navigation', name='Inspector')
     assert inspector.get_by_role('button', name='Object', exact=True).is_visible()
@@ -1207,6 +1224,7 @@ def shoot_test(page):
     click('plus')
     zoom = ev('cur.s.zoom')
     click('shootOpen')
+    page.wait_for_function("!document.querySelector('.leaving .takeStripList')")
     assert page.locator('#takeStrip .takeStripList button').count() == 2
     page.evaluate("Promise.all(document.querySelector('#takeStrip').getAnimations().map(a=>a.finished))")
     for width in [1050,1280]:
@@ -1312,6 +1330,7 @@ def shoot_test(page):
     assert ev('cur.s.items.length===2 && !activeTreatment(cur.s) && cur.history.length===9')
     click('useTake:1')
     click('board')
+    click('grid')
     click('frame:1')
     click('shootOpen')
     click('shootOpen:new')
@@ -1325,7 +1344,7 @@ def shoot_test(page):
     assert page.locator('#takeStrip .takeWorkingImage img').is_visible()
     assert 'Generating the background' in page.locator('.takeWorkingStatus').inner_text()
     click('shootOpen')
-    assert not page.locator('.takeWorking').count()
+    page.wait_for_selector('.takeWorking', state='detached')
     click('shootOpen')
     assert page.locator('.takeWorking').is_visible()
     assert 'Don’t close Mogup' in page.locator('.shootSubmit').inner_text()
@@ -1335,13 +1354,16 @@ def shoot_test(page):
     ready()
     assert not page.locator('#takePreview').is_visible()
     assert page.locator('#takeStrip [data-do="galleryTake:1"]').is_visible()
-    assert ev('cur.s.mode!=="generate" && cur.s.items.length===2')
-    assert ev('cur.selected===1 && !cur.show')
+    # The image is on the canvas. The frame with the new cup is one Undo away and among the versions.
+    assert ev('cur.s.mode==="generate" && cur.s.items.length===1 && !cur.show')
+    assert ev('cur.history.at(-1).label==="Before restoring" && cur.history.at(-1).s.items.length===2')
     click('home')
     click('myCases')
     click('projectShoot:1:1')
     assert ev("panel==='shoot' && cur===project.frames[1]")
     assert ev("cur.shootMode==='frame'")
+    click('undo')
+    assert ev('cur.s.mode!=="generate" && cur.s.items.length===2')
     click('useTake:1')
     assert ev('cur.s.mode==="generate" && cur.s.items.length===1')
     click('backTo3d')
@@ -1349,16 +1371,18 @@ def shoot_test(page):
     click('undo')
     click('undo')
     assert ev('cur.s.mode==="studio" && cur.s.items.length===2')
-    # A response during a drag, or on a different frame, waits in the menu without replacing edits.
+    # A response waits for the end of a drag. On a different frame it goes into its own one.
     page.fill('#idea', 'Delayed result')
     for state in ['drag', 'away', 'returned']:
         click('tab:shoot')
         click('shootMode:background')
         before = ev('JSON.stringify(cur.s)')
+        takes = ev('cur.history.length')
         with page.expect_request('**/shoot'):
             click('shootNow')
         if state != 'drag':
             click('board')
+            click('grid')
             click('frame:0')
             other = ev('JSON.stringify(cur.s)')
             if state == 'returned':
@@ -1367,18 +1391,18 @@ def shoot_test(page):
         else:
             ev('drag={moved:false}')
         delayed.pop().fulfill(content_type='image/png', body=artwork('late.png', '#661155')['buffer'])
+        if state == 'drag':
+            page.wait_for_function('count => cur.history.length > count', arg=takes)
+            page.wait_for_timeout(700)
+            assert ev('JSON.stringify(cur.s)')==before
+            ev('drag=null')
         page.wait_for_function('!project.frames[1].rendering')
         if state == 'away':
             assert ev('JSON.stringify(cur.s)')==other
             click('board')
             click('frame:1')
-        elif state == 'drag':
-            ev('drag=null')
-        assert ev('JSON.stringify(cur.s)')==before
         assert not page.locator('#takePreview').is_visible()
-        if not page.locator('#takeStrip').is_visible(): click('shootOpen')
-        page.locator('#takeStrip .takeStripList button').first.click()
-        assert ev('cur.s.mode==="generate"')
+        assert ev('cur.s.mode==="generate" && cur.picked===cur.history.length-1')
         click('undo')
         assert ev('JSON.stringify(cur.s)')==before
     before = ev('current().z')
@@ -1501,7 +1525,7 @@ def shoot_test(page):
     index=ev('projects.indexOf(project)')
     page.reload()
     click('project:'+str(index))
-    if ev("page==='board'"): click('frame:0')
+    if ev("page==='board'"): click('grid'); click('frame:0')
     assert ev("current().kind===designs[0].id && products[current().kind].profile.at(-1)[1]===124")
     click('object:0')
     click('tab:material')
@@ -1516,7 +1540,7 @@ def shoot_test(page):
     assert ev("promptKinds('a box for business cards')[0]==='box' && promptKinds('billboard')[0]==='board6'")
     assert ev("!clearCreation('folder 228.6×304.8',promptKinds('folder 228.6×304.8'))")
     assert ev("promptKinds('latte cup')[0]==='cupLatte' && promptKinds('business card 85×55')[0]==='cardEuro'")
-    assert ev("promptKinds('create a folder 90×50')[0]==='folderPFI' && !clearCreation('folder 90×50',['folderPFI'])")
+    assert ev("promptKinds('create a folder 90×50')[0]==='folderClosed' && !clearCreation('folder 90×50',['folderClosed'])")
     assert page.locator('.transformAxes [data-axis]').count()==6
     page.keyboard.press('r')
     assert page.locator('.transformAxes [data-handle=spin]').count()==3
@@ -1568,7 +1592,7 @@ def ev_laptop(page):
     }""")
 
 def library_test(page):
-    """Keep style IDs across cases and verify all five spec-based laptop screens."""
+    """Keep style IDs across cases and verify all six spec-based laptop screens."""
     page.set_default_timeout(18000)
     page.goto(Path(__file__).resolve().with_name('index.html').as_uri())
     def click(action):
@@ -1599,7 +1623,17 @@ def library_test(page):
     assert page.locator('.packExamples img:visible').count()==2
     saved()
     print('Style restored and reused in a second case')
-    for kind in ['laptopAir','laptopAir15','laptopPro14','laptopPro16','laptopThinkPad']:
+    click('home')
+    click('category:3')
+    click('folder:ampoule')
+    names = page.locator('.products.singles .product span').all_inner_texts()
+    assert {'Glass vial', 'Frosted vial', 'Ribbed vial', 'Dropper bottle', 'Heavy dropper'} == set(names) and len(names) == 5, names
+    assert page.locator('[data-do="folder:ampoule"] small').inner_text() == '5'
+    assert not page.evaluate("samples.some(s => products[s.items[0].kind]?.dropper && productFolder(s.items[0].kind) !== 'ampoule')")
+    # Every built-in enamel mug is glossy, on its card, as a new project and in the sets.
+    mugs = page.evaluate("[...samples, ...sets, startScene('mugCamp')].flatMap(s => s.items).filter(o => o.kind === 'mugCamp').map(o => o.surfaceFinishId)")
+    assert len(mugs) > 2 and set(mugs) == {'shell.enamel'}, mugs
+    for kind in ['laptopAir','laptopAir15','laptopPro14','laptopPro16','laptopSurface','laptopThinkPad']:
         click('home')
         click('category:5')
         click('folder:laptop')
@@ -1622,7 +1656,7 @@ def library_test(page):
         saved()
         print('Artwork applied',kind)
     page.reload()
-    click('project:7')
+    click('project:8')
     assert page.evaluate("projects.slice(3).every(p=>uploads.get(p.frames[0].s.items[0].pages[0]).filename===p.frames[0].s.items[0].kind+'.png')")
     page.close()
 
@@ -1966,6 +2000,21 @@ def own_axes_test(page):
             assert abs(path) > 3 and all(abs(turned[j] - abs(path)) < .1 for j in range(3) if j != i), (turn, axis, path, turned)
             assert reading.endswith(f'{round(path)}°'), (path, reading)
 
+    # The rings and the round handle stop at every 10°, from any start, and leave no long fractions.
+    for axis, key in (('x', 'pitch'), ('y', 'yaw'), ('z', 'roll')):
+        ev('turn=>open1(turn,{elev:20})', {'yaw': 13.0000000000000018 if axis == 'y' else 0})
+        _, reading = drag('spin', axis, 40, 25)
+        value = ev(f'current().{key}')
+        assert value % 10 == 0 and abs(value) >= 10 and reading.endswith('°') and '.' not in reading, (axis, value, reading)
+    ev("open1({yaw:13},{elev:20}); run('tool:rotate')")
+    box = page.locator('.rotation').bounding_box()
+    page.mouse.move(box['x'] + 5, box['y'] + 5)
+    page.mouse.down()
+    page.mouse.move(box['x'] + 45, box['y'] + 5, steps=8)
+    page.mouse.up()
+    assert ev('current().yaw % 10 === 0 && current().yaw > 13'), ev('turnNow()')
+    ev("run('tool:select')")
+
     # An arrow of a tilted object moves it along its own axis.
     ev('open1({yaw:12,pitch:18,roll:36})')
     for i, axis in enumerate('xyz'):
@@ -2111,9 +2160,191 @@ def floor_moves_test(page):
     page.close()
 
 
+def cans_test(page):
+    """The plain can is one tile. Its other two views are not listed, and saved picks of them open as before."""
+    page.set_default_timeout(9000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(e))
+    page.goto(Path(__file__).resolve().with_name('index.html').as_uri())
+    page.wait_for_function('window.studioStarted')
+    ev = page.evaluate
+    tiles = lambda: ev("[...document.querySelectorAll('.products .product')].map(b=>b.dataset.do)")
+
+    assert page.locator('.filters [data-do="category:4"]').inner_text().strip() == 'Bottles and cans'
+    page.click('.filters [data-do="category:4"]')
+    compositions = ev("sets.filter(s=>s.items.some(o=>o.kind==='can')).length")
+    assert page.locator('[data-do="folder:can"] small').inner_text() == str(1 + compositions)
+    page.click('[data-do="folder:can"]')
+    assert [a for a in tiles() if not a.startswith('set:')] == ['start:2']
+    page.fill('#librarySearch', 'can')
+    assert 'start:2' in tiles() and not {'mockup:4', 'mockup:5'} & set(tiles())
+    page.fill('#librarySearch', '')
+
+    page.click('[data-do=startCase]')
+    assert page.locator('[data-do=moreScenes]').inner_text().strip().endswith('· 8')
+    page.click('[data-do=moreScenes]')
+    views = [a for a in tiles() if a.startswith('pickScene:v')]
+    assert views == ['pickScene:v' + n for n in '01236789']
+    page.fill('#librarySearch', 'can')
+    assert 'pickScene:mcan' in tiles() and not {'pickScene:v4', 'pickScene:v5'} & set(tiles())
+    page.fill('#librarySearch', '')
+
+    # A case setup saved before this update can hold the two hidden views, by number.
+    ev("brief.picked = new Set(['v4', 'v5', 'v6', 'v9']); markDirty()")
+    page.wait_for_function('!dirty && !writing && !failure')
+    page.reload()
+    page.wait_for_function('window.studioStarted')
+    page.click('[data-do=resumeCase]')
+    page.click('[data-do=reviewPicks]')
+    assert tiles() == ['pickScene:v4', 'pickScene:v5', 'pickScene:v6', 'pickScene:v9']
+    page.click('[data-do=finishCase]')
+    made = """frames().map(f=>[f.s.items[0].kind, f.s.ground, f.s.items[0].color])"""
+    expected = ev("['v4','v5','v6','v9'].map(id=>{const s=caseTemplate(id); return [s.items[0].kind, s.ground, s.items[0].color]})")
+    assert ev(made) == expected and [e[0] for e in expected] == ['can', 'can', 'bottle', 'cup']
+    assert ev("['v4','v5','v6','v7','v8','v9'].map(id=>caseTemplate(id).name)") == [
+        'Can · Front', 'Can · Floating', 'Bottle · Front', 'Bottle · Floating', 'Mug · Front', 'Mug · Floating']
+    # The project with these cans opens as it was.
+    page.wait_for_function('!dirty && !writing && !failure')
+    page.reload()
+    page.wait_for_function('window.studioStarted')
+    page.click('[data-do^="project:"]')
+    assert ev(made) == expected
+    assert not errors, errors
+    print('PASS · one plain can tile, saved views keep their numbers', flush=True)
+    page.close()
+
+
+def print_names_test(page):
+    """Printed things carry their size on the tile. Search, the agent and the names of frames keep working."""
+    page.set_default_timeout(9000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(e))
+    page.goto(Path(__file__).resolve().with_name('index.html').as_uri())
+    page.wait_for_function('window.studioStarted')
+    ev = page.evaluate
+    names = {'card90': 'B-card 90 × 50', 'cardEuro': 'B-card 85 × 55', 'cardUS': 'B-card 88.9 × 50.8',
+             'cardPortrait': 'B-card 50 × 90', 'cardSquare': 'B-card 65 × 65', 'flyerDL': 'DL flyer 99 × 210',
+             'posterA2': 'A2 poster 420 × 594', 'sheetA3': 'A3 sheet 297 × 420', 'sheetA4': 'A4 sheet 210 × 297',
+             'sheetA5': 'A5 sheet 148 × 210', 'sheetA6': 'A6 sheet 105 × 148', 'bookletA5': 'A5 brochure 148 × 210',
+             'badgeClip': 'Clip badge 90 × 60', 'badgeEvent': 'Event badge 90 × 120'}
+    assert ev('kinds=>kinds.map(kindName)', list(names)) == list(names.values())
+    # The names of the named spans that do not fit in one line.
+    broken = """([root, names]) => [...document.querySelectorAll(root + ' .product span')]
+        .filter(e => names.includes(e.textContent.replaceAll('\\u00a0', ' ')))
+        .filter(e => e.scrollWidth > e.clientWidth || e.clientHeight > 1.6 * parseFloat(getComputedStyle(e).fontSize)).map(e => e.textContent)"""
+    # The names that are cut or have their size broken. A second line between the name and the size is fine.
+    wrong = """([root, names]) => [...document.querySelectorAll(root + ' .product span')].filter(e => {
+        const text = e.textContent.replaceAll('\\u00a0', ' ')
+        if (!names.includes(text)) return false
+        const size = document.createRange()
+        size.setStart(e.firstChild, text.search(/[\\d.]+ × [\\d.]+$/))
+        size.setEnd(e.firstChild, text.length)
+        return e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1 || size.getClientRects().length > 1
+      }).map(e => e.textContent)"""
+    shown = lambda root: ev('([root, names]) => [...document.querySelectorAll(root + " .product span")].map(e=>e.textContent.replaceAll("\\u00a0", " ")).filter(t => names.includes(t))',
+                            [root, list(names.values())])
+
+    # Popular on Home is one line at a usual width. The smallest window of the app wraps a long name, never cuts it.
+    for width, height, check in [(1280, 735, broken), (1024, 680, wrong)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        assert len(shown('.homePopular')) == 5 and not ev(check, ['.homePopular', list(names.values())]), (
+            width, shown('.homePopular'), ev(check, ['.homePopular', list(names.values())]))
+    page.set_viewport_size({'width': 1280, 'height': 735})
+
+    # A thing is named the same in both Popular blocks: on Home and in Add object.
+    home = ev("""Object.fromEntries([...document.querySelectorAll('.homePopular .product')]
+        .map(b => [samples[b.dataset.do.split(':')[1]].items[0].kind, b.querySelector('span').textContent.replaceAll('\\u00a0', ' ')]))""")
+    page.click('.filters [data-do="category:7"]')
+    assert sorted(shown('.shelf')) == sorted(names.values()) and not ev(broken, ['.shelf', list(names.values())])
+    found = """q => samples.filter(s => matchesMockup(s, q)).map(s => s.items[0].kind)"""
+    cards = {'card90', 'cardEuro', 'cardUS', 'cardPortrait', 'cardSquare'}
+    assert cards <= set(ev(found, 'business card'))
+    # The old words still find the same things.
+    for query, kind in [('rounded card', 'cardEuro'), ('portrait card', 'cardPortrait'), ('square card', 'cardSquare'),
+                        ('us card', 'cardUS'), ('flyer', 'flyerDL'), ('sheet', 'sheetA4'), ('badge', 'badgeEvent')]:
+        assert kind in ev(found, query), query
+    assert set(ev(found, 'b-card')) >= cards
+    # A size is found however it is typed: with ×, with x from either keyboard, with or without spaces.
+    for typed, kind in [('90 × 60', 'badgeClip'), ('90 × 50', 'card90'), ('88.9 × 50.8', 'cardUS'), ('210 × 297', 'sheetA4')]:
+        size = ev(found, typed)
+        assert kind in size, typed
+        for other in ['x', ' x ', '\u0445', '×']:
+            assert ev(found, typed.replace(' × ', other)) == size, typed.replace(' × ', other)
+    assert 'badgeClip' in ev(found, 'clip badge 90x')
+    assert ev("['add a business card','add a rounded business card','add a flyer','add a badge'].map(t=>promptKinds(t))") == [
+        ['card90'], ['cardEuro'], ['flyerDL'], ['badgeClip']]
+    # The chat understands every name on a tile.
+    assert ev("names => Object.fromEntries(Object.entries(names).map(([k,n])=>[k,promptKinds(n)]))", names) == {
+        k: [k] for k in names}
+    assert ev("promptKinds('add a B-card')") == ['card90']
+    # A draft named like its tile is found by the old words and by its size typed any way.
+    assert ev("""(() => { const s = startScene('cardEuro'), p = {kind: 'draft', name: s.name, frames: [{s}]}
+        return ['85x55', 'business card', 'rounded card', 'b-card', '65x65'].map(q => projectFound(p, q)) })()""") == [
+        True, True, True, True, False]
+
+    # A case is named by the brand and the product, without the size. Frames saved under the old tile names are too.
+    assert ev("['card90','flyerDL','posterA2','sheetA4','bookletA5','badgeEvent'].map(k=>productTitle(startScene(k)))") == [
+        'Business card', 'DL flyer', 'A2 poster', 'A4 sheet', 'A5 brochure', 'Event badge']
+    assert ev("""['Business cards','Rounded card','US card','Portrait card','Square card','DL flyer','A2 poster','A3 sheet','A4 sheet',
+        'A5 sheet','A6 sheet','A5 brochure','Clip badge','Event badge','B-card 90 × 50','A4 sheet 210 × 297']
+        .every(name=>standardName({name, items:[{kind:'card90'}]}))""")
+
+    ev("beginProject(startScene('card90'))")
+    added = ev("""Object.fromEntries([...document.querySelectorAll('#catalog .product')]
+        .map(b => [b.dataset.do.split(':')[1], b.querySelector('span').textContent.replaceAll('\\u00a0', ' ')]))""")
+    both = home.keys() & added.keys()
+    assert {'card90', 'sheetA4', 'badgeEvent'} <= both and all(home[k] == added[k] for k in both), (home, added)
+    ev("run('library:print')")
+    # The narrow tiles of the editor may wrap a long name to a second line. They never cut it or break its size.
+    assert sorted(shown('#catalog')) == sorted(names.values()) and not ev(wrong, ['#catalog', list(names.values())])
+    ev("run('add')")
+    assert sorted(shown('dialog')) == sorted(names.values()) and not ev(wrong, ['dialog', list(names.values())])
+    # New frame calls the things the same, and keeps their sizes whole.
+    ev("run('newFrame')")
+    tiles = ev("""names => [...document.querySelectorAll('#newFrame .product')].map(b => {
+        const node = b.lastChild, text = node.textContent.replaceAll('\\u00a0', ' ')
+        if (!names.includes(text)) return null
+        const size = document.createRange()
+        size.setStart(node, text.search(/[\\d.]+ × [\\d.]+$/))
+        size.setEnd(node, text.length)
+        return [text, size.getClientRects().length === 1 && b.scrollWidth <= b.clientWidth]
+      }).filter(Boolean)""", list(names.values()))
+    assert sorted(t for t, _ in tiles) == sorted(names.values()) and all(whole for _, whole in tiles), tiles
+    # So does the choice of things for a new case, down to the smallest window.
+    ev("document.querySelector('dialog[open]').close()")
+    ev("run('startCase')")
+    for width, height in [(1280, 735), (1024, 680)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        assert 'B-card 88.9 × 50.8' in [t.replace('\u00a0', ' ') for t in shown('.case')]
+        assert not ev(wrong, ['.case', list(names.values())]), (width, ev(wrong, ['.case', list(names.values())]))
+    assert not errors, errors
+    print('PASS · print tiles carry their sizes, and none is cut', flush=True)
+    page.close()
+
+
+def new_frame_answer_test(page, subject, kind):
+    """A request at home opens a frame, and the chat of that frame holds the finished answer."""
+    page.set_default_timeout(9000)
+    errors, text = [], 'Make a mockup of ' + subject
+    page.on('pageerror', lambda e: errors.append(e))
+    page.goto(Path(__file__).resolve().with_name('index.html').as_uri())
+    page.wait_for_function('window.studioStarted')
+    page.locator('#question').fill(text)
+    page.locator('#send').click()
+    page.wait_for_function("page==='editor'")
+    assert page.evaluate('cur.s.items.map(o=>o.kind)') == [kind]
+    page.locator('#toggle.unread').click()
+    assert page.locator('#messages .chatMessage p').all_text_contents() == [text, 'Applied']
+    assert not errors, errors
+    print('PASS · the answer follows', subject, 'to its new frame', flush=True)
+    page.close()
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel='chrome')
+        cans_test(browser.new_page(viewport={'width':1280, 'height':735}, offline=True))
+        print_names_test(browser.new_page(viewport={'width':1280, 'height':735}, offline=True))
         own_axes_test(browser.new_page(offline=True))
         round_handle_test(browser.new_page(offline=True))
         floor_moves_test(browser.new_page(offline=True))
@@ -2130,6 +2361,8 @@ if __name__ == '__main__':
         delete_test(browser.new_page(offline=True))
         back_label_test(browser.new_page(offline=True))
         projection_test(browser.new_page(offline=True))
+        for subject, kind in (('a bank card', 'plasticCardChip'), ('a mug', 'cup')):
+            new_frame_answer_test(browser.new_page(viewport={'width':1280, 'height':735}, offline=True), subject, kind)
         run(browser.new_page(viewport={'width':1280, 'height':627}, offline=True))
         browser.close()
         print('PASS · project, draft, artwork, versions, reload, alpha, ZIP, chat and screen cascade')

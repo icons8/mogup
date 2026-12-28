@@ -1,23 +1,24 @@
 """A generated image that is already paid for stays in the frame's history when the graphics
 card stops. Throwaway browser, fixture pictures only, no provider is called.
-paid-image.py [folder of another copy] [--browser path]"""
+paid-image.py [folder of another copy] [--browser path] [--shots folder]"""
 import base64, json, sys
 from argparse import ArgumentParser
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 from playwright.sync_api import sync_playwright
 
 args = ArgumentParser()
 args.add_argument('root', nargs='?', default=Path(__file__).resolve().parents[2])
 args.add_argument('--browser')
+args.add_argument('--shots')
 args = args.parse_args()
 root, host = Path(args.root).resolve(), '127.0.0.1:49172'
 TINT, ADVICE = (255, 214, 160), 'check the logo and the text'
 calls, held, errors, failed = [], [], [], []
-hold = {'on': False, 'other': False}
+hold = {'on': False, 'other': False, 'word': False}
 LOSE = "render.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"
 # The colour in the corner of a stored picture, and its size.
 KEPT = """v => { const i = uploads.get(v.s.treatment.id), c = surface(i.width, i.height); c.drawImage(i, 0, 0)
@@ -35,6 +36,9 @@ def serve(route):
         calls.append(name)
         body = req.post_data_json
         guide = Image.open(BytesIO(base64.b64decode(body['guide'] if 'guide' in body else body['images'][0]))).convert('RGB')
+        if hold['word']:
+            w, h = guide.size
+            ImageDraw.Draw(guide).text((w / 2, h * .62), 'NOVA', fill='black', font_size=w // 14, anchor='mm')
         if hold['other']: guide = Image.new('RGB', guide.size, 'white')
         stream = BytesIO()
         ImageChops.multiply(guide, Image.new('RGB', guide.size, TINT)).save(stream, 'PNG')
@@ -110,7 +114,7 @@ with sync_playwright() as pw, TemporaryDirectory() as folder:
         check(way + ', no loss: applied', r, r['history'] == [False] and not r['same frame'])
         p.close()
         p = mug(context); hold['other'] = True; r = generate(p, way); hold['other'] = False
-        check(way + ', another view', r, r['same frame'] and (r['history'] == [] and 'FRAMING_NOT_PRESERVED' in r['text'] if way == 'chat' else r['history'] == [True] and 'angle' in r['text']))
+        check(way + ', another view', r, r['same frame'] and r['history'] == [True] and r['requests'] == 1 and 'check the angle' in r['text'] and 'FRAMING' not in r['text'])
         p.close()
         p = mug(context); r = generate(p, way, lambda: p.evaluate(LOSE))
         check(way + ', stopped before the answer', r, kept(p, r))
@@ -119,6 +123,16 @@ with sync_playwright() as pw, TemporaryDirectory() as folder:
         p.evaluate("() => { const f = matchesFraming; matchesFraming = (...a) => { const r = f(...a); %s; return r } }" % LOSE)
         r = generate(p, way)
         check(way + ', stopped after the frame matched', r, kept(p, r))
+        p.close()
+    for logo in (True, False):
+        p = mug(context)
+        if not logo: p.evaluate('change(s=>{const o=s.items[0];for(const k of layerKeys(o))delete o[k]})')
+        marked = p.evaluate('layerKeys(cur.s.items[0]).length')
+        hold['word'] = True; r = generate(p, 'chat'); hold['word'] = False
+        check('chat, a strange word on a mug ' + ('with' if logo else 'without') + ' a logo', r,
+            bool(marked) == logo and not r['same frame'] and r['history'] == [False] and r['requests'] == 1 and
+            ('Your logo is in place, check' if logo else 'Check the product') + ' for marks that are not yours' in r['text'])
+        if args.shots: p.evaluate('showTake(cur.history.length-1)'); p.wait_for_timeout(1500); p.screenshot(path=Path(args.shots) / f'chat-{"logo" if logo else "blank"}.png')
         p.close()
     p = mug(context); r = generate(p, 'chat', lambda: p.evaluate('change(s=>{s.angle=(s.angle||0)+5})'))
     check('chat, changed frame', r, r['history'] == [])

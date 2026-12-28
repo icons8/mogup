@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 # The main process sends one question and gets the answers. writes: 'fail' refuses every save, 'hang' never ends one.
 desktop = """() => {
@@ -68,7 +68,8 @@ def run(root, channel, shots=None):
             ask(); answer('shown'); assert p.locator('dialog[open]').count() == 1
             for leave in (lambda: press('Cancel'), lambda: p.keyboard.press('Escape'), lambda: box.locator('[data-do=close]').click()):
                 ask(); answer('shown'); leave(); answer('stay')
-                assert not box.is_visible() and p.evaluate(place) == was
+                expect(box).to_be_hidden()  # it fades out first
+                assert p.evaluate(place) == was
 
             # Not written: the window stays, says why, and the frame is not lost.
             p.evaluate("writes = 'fail'"); ask(); answer('shown'); press('Save to drafts')
@@ -159,6 +160,10 @@ def run(root, channel, shots=None):
             ask(); answer('shown'); shot('render')
             assert box.locator('p').inner_text() == 'A final render is still running. Closing Mogup will stop it.'
             press('Cancel'); answer('stay')
+            # Mogup starts anew right after it: the question is about that, and the next one is ordinary again.
+            p.evaluate('answers = []; void askExit(false, true)'); answer('shown')
+            assert box.locator('h2').inner_text() == 'Restart Mogup?' and 'Restarting Mogup will stop it.' in box.inner_text()
+            assert box.get_by_role('button', name='Restart Mogup', exact=True).is_visible(); press('Cancel'); answer('stay')
             p.evaluate("""() => { activeExports = 1; cur.rendering = true;
               chatSessions.set(cur, {draft:'', media:[], chats:{x:[{role:'assistant',waiting:true,text:''}]}}) }""")
             ask(); answer('shown'); text = box.locator('p').inner_text()
@@ -172,6 +177,18 @@ def run(root, channel, shots=None):
             press('Cancel'); p.evaluate('activeExports = 0')
             # The chat of a frame that is not saved yet, and of its brand kit.
             boot(); p.evaluate("run('home'); run('start:0')"); assert not p.evaluate('temporaryChanged()')
+            # A save that already runs, as before an export: the question waits for it, and there is nothing left to ask.
+            unsaved('Saved meanwhile'); p.evaluate("void draftBeforeRender(); answers = []; void askExit(false)"); answer('close')
+            assert p.evaluate('answers') == ['close'] and not box.is_visible()
+            boot(); assert p.evaluate(projects).count('draft:Saved meanwhile') == 1
+            unsaved('Refused meanwhile'); p.evaluate("writes = 'fail'; void draftBeforeRender(); answers = []; void askExit(false)"); answer('shown')
+            assert box.locator('#frameSaveDraft').is_enabled(); p.evaluate("writes = ''"); press('Don’t save'); answer('close')
+            boot(); p.evaluate("run('home'); run('start:0')")
+            # Text for the chat that is not sent yet: the untouched template is asked about, too, and the draft keeps the text.
+            p.evaluate("chatOwner = chatSessions.get(cur) || (chatSessions.set(cur, {chats:{}}), chatSessions.get(cur)); changeDraft('make it red')")
+            assert not p.evaluate('temporaryChanged()'); saved(); ask(); answer('shown'); press('Save to drafts'); answer('close'); boot()
+            assert p.evaluate("projects.flatMap(p=>p.frames).filter(f=>chatSessions.get(f)?.draft === 'make it red').length") == 1
+            p.evaluate("run('home'); run('start:0')"); assert not p.evaluate('temporaryToSave()')
             for scope in ('cur', 'project'):
                 p.evaluate("scope => chatSessions.set(eval(scope), {chats:{x:[{role:'assistant',waiting:true,text:''}]}})", scope)
                 ask(); answer('shown'); assert box.locator('p').inner_text() == 'The chat is still answering. Closing Mogup will stop it.'
@@ -223,7 +240,8 @@ def run(root, channel, shots=None):
                 press('Try again'); p.wait_for_selector('[data-exit=retry]:enabled'); assert p.evaluate('answers.at(-1)') == 'shown'
                 p.evaluate(close_base)
             assert p.evaluate("projects[0].name") == 'After a full disk'
-            p.evaluate("writes = ''"); press('Try again'); answer('close')
+            p.evaluate("writes = ''; mapDB.close()"); press('Try again'); answer('close')
+            assert p.evaluate("mapDB.transaction('maps').objectStore('maps').name") == 'maps' # lighting maps can be added again
             boot(); assert p.evaluate('projects[0].name') == 'After a full disk'
             unsaved('Full disk'); full_disk("cur.s.name = 'Full disk'"); ask(); answer('shown'); press('Save to drafts')
             p.wait_for_selector('#frameSaveError:not(:empty)'); assert p.evaluate('temporaryChanged()')
@@ -282,6 +300,9 @@ def run(root, channel, shots=None):
             # The computer shuts down: no window, the frame goes to drafts.
             boot(); unsaved('Shut down'); p.evaluate('void askExit(true)'); ask(True); answer('saved'); assert not box.is_visible()
             boot(); assert p.evaluate(projects).count('draft:Shut down') == 1
+            # Several frames that are not saved stay together in one case.
+            unsaved('Pages'); p.evaluate("project.name = 'Pages'; project.frames.push(frame(copy(cur.s))); void askExit(true)"); answer('saved')
+            boot(); assert p.evaluate("projects.filter(p=>p.name==='Pages').map(p=>p.kind+p.frames.length)") == ['case2']
             # A change of a saved case right before it: just made, still being typed, still being dragged.
             for name, change in (('Just made', "projects[0].name = 'Just made'; markDirty()"),
                     ('Typed', "document.querySelector('[data-do=rename]').click(); document.activeElement.value = 'Typed'"),

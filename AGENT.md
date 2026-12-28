@@ -31,6 +31,7 @@ Some things to try:
 - "Turn the laptop by 12°, soften the shadow, use daylight".
 - "Export a PNG".
 - "Make the light overcast and the bottle glass", "Turn on RT", "Make the final render and download it".
+- "Put these mockups on a board, square, dark background, save it as a PDF". Attach a picture to add it to the board.
 - "Save this frame to drafts". A frame that is not saved yet is never saved or discarded unless you ask.
 
 **Generated images.** Open Generate next to the canvas and choose what to make. "Background only" sends grey silhouettes and

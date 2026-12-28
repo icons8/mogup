@@ -67,4 +67,11 @@ class Frames(unittest.TestCase):
         for at,end in ((10,100),(52,100),(102,200),(-400,804),(10,100)):
             scope['set_camera'](dict(camera=at,fov=32,px=0,py=0))
             self.assertEqual(camera.data.clip_end,end)
+            self.assertEqual(camera.data.type,'PERSP')
+        # An orthographic view in between. The next one in perspective is a perspective again.
+        scope['far_eye']=0.
+        scope['set_camera'](dict(camera=310,fov=32,px=0,py=0,ortho=4.9,away=310))
+        self.assertEqual((camera.data.type,camera.data.ortho_scale),('ORTHO',4.9))
+        scope['set_camera'](dict(camera=10,fov=32,px=0,py=0))
+        self.assertEqual(camera.data.type,'PERSP')
 if __name__=='__main__': unittest.main()

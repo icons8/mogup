@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { install, orphans, signedByAnthropic } from './install.mjs'
-import { findProgram, sceneCLIs } from './scene-cli.mjs'
+import { install, opened, orphans, signedByAnthropic } from './install.mjs'
+import { findProgram, openTerminal, sceneCLIs } from './scene-cli.mjs'
 
 // The installation of Claude Code with the real search, PowerShell and check of the signature. Only the download is a stand-in.
 const onWindows = { skip: process.platform !== 'win32' && 'needs Windows' }
@@ -124,10 +124,10 @@ test('only what the installer has started is stopped after it, not a program tha
   const start = Date.now() - 60000, end = start + 30000, day = 24 * 60 * 60000
   const made = { 11: start - 3 * day, 12: start - 1, 13: start, 14: start + 5000, 15: end, 16: end + 1, 17: end + day }
   const list = Object.entries(made).map(([id, time]) => `[pscustomobject]@{ ProcessId = ${id}; CreationDate = [DateTimeOffset]::FromUnixTimeMilliseconds(${time}).LocalDateTime }`)
-  const script = `function Get-CimInstance($ClassName, $Filter) { "$ClassName $Filter" | Out-Host; ${list.join('; ')} }
+  const stand = `function Get-CimInstance($ClassName, $Filter) { "$ClassName $Filter" | Out-Host; ${list.join('; ')} }
 function taskkill.exe { "stop $args" }
-` + orphans
-  const picked = async extra => {
+`
+  const picked = async (extra, script = stand + orphans) => {
     const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, PARENT_PID: '4242', PARENT_END: String(end), ...extra }
     const shell = spawn(join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
@@ -138,6 +138,23 @@ function taskkill.exe { "stop $args" }
   const asked = 'Win32_Process ParentProcessId = 4242'
   assert.deepEqual(await picked({ PARENT_START: String(start) }), [asked, ...[13, 14, 15].map(id => 'stop /T /F /PID ' + id)])
   assert.deepEqual(await picked(), [asked], 'without a start nothing is stopped')
+  // The sign-in in a window: the browser it has opened stays.
+  assert.deepEqual(await picked({ PARENT_START: String(start) }, stand + opened), [asked, ...[13, 14, 15].map(id => 'stop /F /PID ' + id)])
+})
+
+test('Cancel of a sign-in on Windows stops the program in its window and no other', onWindows, async t => {
+  const { home, env, command, until, working, left } = await windowsHome(t)
+  await mkdir(dirname(command), { recursive: true })
+  await copyFile(process.execPath, command)
+  const work = [join(home, 'work.js'), 'child']
+  const other = spawn(command, work, { env, stdio: 'ignore' })
+  t.after(() => other.kill())
+  const close = await openTerminal([command, ...work], env)
+  await until(working)
+  await close(true)
+  await until(async () => (await left()).length === 1)
+  assert.deepEqual(await left(), [other.pid])
+  other.kill()
 })
 
 test('cancel and the time limit on Windows leave no command and nothing running', onWindows, async t => {

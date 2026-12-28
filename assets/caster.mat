@@ -3,12 +3,19 @@ material {
     shadingModel: unlit,
     culling: none,
     colorWrite: true,
-    depthWrite: false,
-    depthCulling: false
+    depthWrite: true,
+    depthCulling: true,
+    parameters: [
+        { type: float2, name: floor },
+        { type: float2, name: hue }
+    ]
 }
 fragment {
+    // Alpha is the coverage. Red is the height above the floor of the lowest surface on this ray of light,
+    // as a square root: a card needs finer steps than the top of a bottle. Green and blue are the hue of the object.
     void material(inout MaterialInputs m) {
         prepareMaterial(m);
-        m.baseColor = vec4(1.0);
+        highp float y = getUserWorldPosition().y;
+        m.baseColor = vec4(sqrt(clamp((y - materialParams.floor.x) * materialParams.floor.y, 0.0, 1.0)), materialParams.hue, 1.0);
     }
 }

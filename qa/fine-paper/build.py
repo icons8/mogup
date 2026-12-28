@@ -27,8 +27,9 @@ assert hashlib.sha256(raw).hexdigest()=='737915d62e822c133d731c50eae13bdea530ed7
 enc=lambda b:base64.b64encode(b).decode()
 with tempfile.TemporaryDirectory() as temp:
  d=Path(temp);program=[]
- # Compile the same print/normal/varnish shader as the editor. Only the opt-in programs require UV1.
- src=(r/'assets/print.mat').read_text().replace('requires : [uv0]', 'requires : [uv0,uv1]')
+ # Compile the same print/normal/varnish shader as the editor. Only the opt-in programs require UV1 and the span.
+ src=(r/'assets/print.mat').read_text().replace('requires : [uv0]', 'requires : [uv0,uv1]').replace('parameters : [', 'parameters : [\n    {type: float2, name: fineSpan, precision: high},',1)
+ assert 'uv0,uv1' in src and 'name: fineSpan' in src
  for name in ['neighbours.glsl','print-reflections.glsl','fine-paper.glsl']:(d/name).write_bytes((r/'assets'/name).read_bytes())
  (d/'fine.mat').write_text(src)
  for mode in [[],['-DMOGUP_TRACE']]:

@@ -1,0 +1,31 @@
+{
+  "id": "brochureOpen",
+  "name": "Open brochure 148 × 210",
+  "category": "print",
+  "aliases": ["open brochure", "open booklet", "brochure spread", "open magazine", "stapled brochure"],
+  "source": "https://www.uniprinta.lv/en/stitched-brochure-a5/",
+  "ref": "Uniprinta · stitched brochure A5, 8 to 68 pages, inner paper 115 to 170 g/m²",
+  "measured": "A5 page 148.5 × 210 mm, open spread 297 × 210 mm. Two staples in the fold. 28 pages with the cover.",
+  "estimated": "Sheet 0.14 mm thick. The arch of the pages, 7 mm at its highest point, and the fan of the leaves at the outer edges are estimated. The staples are 12 mm long and stand a quarter of the height from the ends.",
+  "shape": "book",
+  "style": "spread",
+  "size": [296, 210, 8.5],
+  "opening": [297, 210],
+  "board": 0.14,
+  "bend": {
+    "leaves": 7,
+    "pitch": 0.2,
+    "arch": 7,
+    "peak": 0.3
+  },
+  "staple": [0.55, 12],
+  "material": "paper",
+  "color": "#faf9f6",
+  "trimColor": "#8f9299",
+  "detailColor": "#faf9f6",
+  "parts": ["Pages", "Staples", "Cover"],
+  "logo": {
+    "x": 407,
+    "scale": 0.72
+  }
+}

@@ -1,4 +1,4 @@
-"""Material library: what fits the part comes first, the rest is folded into For other parts."""
+"""Material library: every material goes on every part, its own ones come first."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -23,44 +23,36 @@ def run(page, out=None):
             ev(setup)
             ev('redraw()')
         click('catalogMore')
-        index = ev('materialIndex(current(),part)')
-        fits = [r['action'] for r in index if r['eligible'] or r['active']]
-        others = [r['action'] for r in index if not (r['eligible'] or r['active'])]
-        main = '#panel .mcGrid:not(.mcOthers) .mcCard'
-        assert actions(main) == fits, (kind, actions(main), fits)
-        groups = {r['group'] for r in index if r['action'] in fits}
+        cards = ev('finishCards(current(),part)')
+        assert actions('#panel .mcGrid .mcCard') == [r['action'] for r in cards], kind
+        assert page.locator('#panel .mcCard:disabled').count() == 0 and not page.locator('#panel .mcCard small').count()
+        own = [r['own'] for r in cards]
+        assert own == sorted(own, reverse=True), (kind, 'its own materials come first')
         shown = {a.split(':')[1] for a in actions('#panel .mcFilters button')}
-        assert shown == groups | {'all', 'mine'}, (kind, shown, groups)
-        print(kind, part, 'fits', len(fits), 'others', len(others), sorted(shown), flush=True)
-        if others:
-            row = page.locator('#panel [data-do="catalogOthers"]')
-            assert row.get_attribute('aria-expanded') == 'false' and row.locator('small').inner_text() == str(len(others))
-            assert not page.locator('.mcOthers').count()
-        return others
+        assert shown == {r['group'] for r in cards} | {'all', 'mine'}, (kind, shown)
+        print(kind, part, 'own', sum(own), 'all', len(own), sorted(shown), flush=True)
+        return [r['action'] for r in cards]
 
-    others = check('box')
+    every = check('box')
     if out:
         page.locator('#panel .mcHeading').evaluate("e=>e.scrollIntoView({block:'start'})")
         page.wait_for_timeout(700)
         page.screenshot(path=str(out / 'materials.png'))
+    for kind, part in (('bottle', 0), ('bottle', 1), ('vial', 1), ('teeClassic', 0), ('phone18Pro', 1)):
+        assert set(check(kind, part)) == set(every), (kind, part)
+    # A screen gives light and keeps the finishes of a screen.
+    assert 'finish:3' not in check('phone18Pro', 0)
+
+    # A material of its own on a cap: undo, redo and a copy keep it.
+    check('bottle', 1)
     before = ev('JSON.stringify(cur.s)')
-    click('catalogOthers')
-    assert actions('.mcOthers .mcCard') == others
-    assert page.locator('.mcOthers .mcCard:not(:disabled)').count() == 0
-    assert ev("document.activeElement.dataset.do") == 'catalogOthers'
-    if out:
-        page.wait_for_timeout(500)
-        page.screenshot(path=str(out / 'materials-others.png'))
-    click('catalogOthers')
-    assert not page.locator('.mcOthers').count() and ev('JSON.stringify(cur.s)') == before
-
-    for kind, part in (('bottle', 0), ('bottle', 1), ('teeClassic', 0), ('phone18Pro', 0)):
-        check(kind, part)
-
-    # A finish the part does not offer, kept by an older project, stays in the main list.
-    check('box', 0, "Object.assign(current(),{metal:96,gloss:76})")
-    worn = page.locator('#panel .mcGrid:not(.mcOthers) [data-do="finish:3"]')
-    assert worn.get_attribute('aria-pressed') == 'true' and worn.evaluate('e=>getComputedStyle(e).opacity') == '1'
+    click('textile:linen')
+    assert ev("current().capLook.textileId==='linen' && !current().textileId")
+    worn = ev('JSON.stringify(cur.s)')
+    ev("run('undo')")
+    assert ev('JSON.stringify(cur.s)') == before
+    ev("run('redo')")
+    assert ev('JSON.stringify(cur.s)') == worn
     assert not errors, errors
     print('MATERIALS OK')
 

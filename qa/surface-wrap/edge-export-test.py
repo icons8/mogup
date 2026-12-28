@@ -3,9 +3,10 @@ import ast,argparse,base64,json,os,shutil,subprocess,tempfile,time,threading,soc
 from contextlib import contextmanager
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+ThreadingHTTPServer.request_queue_size=128   # the page asks for all its scripts at once; the usual 5 are refused on a busy computer
 from playwright.sync_api import sync_playwright
 lab=Path(__file__).resolve().parent;root=lab.parent.parent;out=Path(os.environ.get('MOGUP_QA_OUT',tempfile.gettempdir()))/'surface-wrap-review';out.mkdir(exist_ok=True);opt=argparse.Namespace(electron=Path(os.environ['MOGUP_ELECTRON']))
-tree=ast.parse((root/'pilot/rt_interaction_test.py').read_text());tree.body=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='isolated_browser'];exec(compile(tree,'<isolated QA>','exec'))
+tree=ast.parse((root/'pilot/rt_interaction_test.py').read_text().replace("prefix='mogup-qa-profile-'","prefix='mogup-qa-profile-',ignore_cleanup_errors=True"));tree.body=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='isolated_browser'];exec(compile(tree,'<isolated QA>','exec'))
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 s=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root)));threading.Thread(target=s.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{s.server_port}/'
@@ -15,7 +16,7 @@ with isolated_browser() as ctx:
  for kind in ['boxTuck','cardUS']:
   result=ev("""kind=>{let s=startScene(kind,null,500,450),o=s.items[0];Object.assign(o,{art:false,logo:'band01',caption:'',color:'#d8cfc4',pitch:0,roll:0,yaw:0,scale:1,height:1,x:0,y:0,z:0,backLabel:null});for(const k of extraKeys(o)){delete o.layers[k];delete o[k]};Object.assign(s,{angle:35,elev:13,zoom:1.07,px:0,py:0,bg:6,ground:'#cbd2d1',floating:false});beginProject(s);draw(false,false);const m=models[0],child=m.children[0],geo=child.geometry.clone().applyMatrix4(child.matrix);geo.computeBoundingBox();const b=geo.boundingBox,span=b.getSize(new T.Vector3()),origin=[b.max.x*.73,(b.min.y+b.max.y)/2,b.max.z],unit=span.y/1152;
  const cfg={child:0,origin,normal:[0,0,1],right:[1,0,0],down:[0,-1,0],unit,wrap:{v:1,axis:'y'}};const chart=wrapGeometry(child,cfg);if(!chart)throw Error('no closed shell '+kind);
- const target=cur.s.items[0],l=target.layers.logo;Object.assign(l,{x:0,y:0,sx:chart.w*.84/420,sy:chart.w*.84/420,angle:0,anchor:cfg});draw(false,false);const d=models[0].gpu.decals.get('logo');if(!d?.chart||!models[0].gpu.tracing)throw Error('no actual wrapped Filament patch');return {kind,period:chart.w*unit,triangles:chart.indices.length/3,children:m.children.length,oneLayer:layerKeys(target),unit}}""",kind)
+ const target=cur.s.items[0],l=target.layers.logo;Object.assign(l,{x:0,y:0,sx:chart.w*.84/420,sy:chart.w*.84/420,angle:0,anchor:cfg});draw(false,false);const d=models[0].gpu.decals.get('logo');if(!d?.chart||models[0].gpu.preview)throw Error('no actual wrapped Filament patch');return {kind,period:chart.w*unit,triangles:chart.indices.length/3,children:m.children.length,oneLayer:layerKeys(target),unit}}""",kind)
   print(result,flush=True)
   # Physical path: two independent mouse drags of the same artwork, orbit between to expose hidden face.
   data={'model':kind,'moves':[]}

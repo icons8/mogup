@@ -109,8 +109,8 @@ The key is built into every app. An app with one key does not accept packages si
 
 ### Version numbers
 
-- Public versions end in `.0`: 0.3.0, 0.4.0, 1.0.0. A fix is the next one, not 0.3.1.
-- The numbers in between, such as 0.3.1, are left for test builds.
+- Public versions start at 0.3.0, and every later number is public too: 0.3.1, 0.3.2, 0.4.0, 1.0.0.
+- Numbers below 0.3.0, such as 0.2.70, are left for the publisher's private builds.
 
 So a number is never used twice. The publishing scripts refuse a number of the other kind.
 
@@ -124,7 +124,7 @@ An app built with `--no-channel` stands beside the published one, and the two ca
 
 ### Publish a version
 
-Set a [public version](#version-numbers), one that ends in `.0`, in `native/desktop/package.json` and `package-lock.json`, then run in `native/desktop`:
+Set a [public version](#version-numbers), higher than every published one, in `native/desktop/package.json` and `package-lock.json`, then run in `native/desktop`:
 
 ```sh
 npm ci
@@ -136,7 +136,7 @@ node mac-sign.mjs dist/Mogup-darwin-arm64/Mogup.app --dmg=dist/Mogup-arm64.dmg -
 node installers.mjs
 ```
 
-The first public version needs no signed package: it is only installers, and `v1/latest` appears with the first update.
+Until automatic updates are turned on, public versions are released as installers only, without a signed package: 0.3.0 and 0.3.1 are such versions. `v1/latest` appears with the first signed update. After that this no longer applies, and every version needs a signed package.
 
 An update is not signed until the [Dot compatibility check](release/compatibility/DOT-PROMOTION-GATE.md) has confirmed results of an ordinary update on macOS and Windows. There are no such results yet, so no version passes at the moment. Do not work around the check.
 

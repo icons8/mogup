@@ -84,6 +84,9 @@ dialog:has(#export) h2 {
 #export [role=status] {
   font-size: 12px;
 }
+#exportBlender a {
+  color: var(--accent-ink);
+}
 @media (max-width:520px) {
   #export .seg { width:100% }
   #export .seg button { padding-inline:4px; white-space:normal }

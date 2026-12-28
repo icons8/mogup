@@ -4,19 +4,70 @@ material {
   name : DisplayGlass,
   shadingModel : unlit,
   blending : transparent,
-  depthWrite : false
+  depthWrite : false,
+  requires : [uv0],
+  parameters : [
+    // Street posters: azimuth of the key light, panels per radian, half width and edge of a panel.
+    // Screens and badges: width of the pane over its height. See screenGloss in studio-finish.js.
+    {type: float4, name: panel, precision: high},
+    // Light of the reflection. w is -1 for no film, 0 for the antireflective film of an old project, 1 for softboxes, 2 for the diagonal band,
+    // 3 for the softboxes of glare.glsl on the black border. The panel is then the picture inside the pane, which has its own ones.
+    {type: float4, name: light},
+    {type: float4, name: glare, precision: high}
+  ]
 }
 fragment {
+  #include "glare.glsl"
+  // Tall softboxes stand around the set and lean a little. The same formula is in screen_gloss, pilot/cycles.py.
+  float softboxes(highp vec3 r) {
+    highp float turn = (atan(r.x, r.z) - materialParams.panel.x + 1.1 * asin(clamp(r.y, -1.0, 1.0))) * materialParams.panel.y;
+    highp float u = fract(turn + 0.5) - 0.5;
+    float w = materialParams.panel.z, b = materialParams.panel.w;
+    float wide = smoothstep(-w - b, -w + b, u) * (1.0 - smoothstep(w - b, w + b, u)) * (0.72 - 0.28 * u / w);
+    float slim = 1.0 - smoothstep(0.022 - b * 0.5, 0.022 + b * 0.5, abs(u + w + 0.07));
+    return wide + 0.8 * slim;
+  }
   void material(inout MaterialInputs m) {
     prepareMaterial(m);
-    vec3 p = getWorldPosition();
+    highp vec3 p = getWorldPosition();
     vec3 n = normalize(cross(dFdx(p), dFdy(p)));
     vec3 v = normalize(getWorldCameraPosition() - p);
     vec3 r = reflect(-v, n);
+    float nv = min(abs(dot(n, v)), 1.0);
     // Reflected softboxes stay faint even on a black screen.
     float strip = 1.0 - smoothstep(0.0, 0.16, abs(r.x + 0.42 * r.y + 0.58));
-    float rim = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0);
-    float alpha = 0.0004 + 0.006 * strip + 0.05 * rim;
+    float rim = pow(1.0 - nv, 4.0);
+    float alpha = 0.0004 + 0.006 * strip * (1.0 - min(materialParams.light.w, 1.0)) + 0.05 * rim;
     m.baseColor = vec4(vec3(0.88, 0.95, 1.0) * alpha, alpha);
+    if (materialParams.light.w < 0.0) {
+        m.baseColor = vec4(0.0);
+    } else if (materialParams.light.w > 2.5) {
+        mat3 world = mat3(getUserWorldFromWorldMatrix());
+        highp vec2 q = getUV0();
+        // A pixel on the edge of the picture is shared: the border gives the part that the picture leaves. A gap reads as a black line, an overlap as a bright one.
+        highp vec2 e = max(fwidth(q), vec2(0.000001));
+        highp vec2 near = clamp((q - materialParams.panel.xy) / e + 0.5, 0.0, 1.0), far = clamp((materialParams.panel.zw - q) / e + 0.5, 0.0, 1.0);
+        float inside = near.x * near.y * far.x * far.y;
+        m.baseColor = vec4(glareShare(vec3(0.0), glareBand(world * r, world * n, materialParams.glare)), 0.0) * (1.0 - inside);
+        m.baseColor.a = m.baseColor.r;
+    } else if (materialParams.light.w > 1.5) {
+        // One diagonal band with straight soft edges, the same formula as screen_streak in pilot/cycles.py.
+        // It slides a little when the camera turns and grows stronger at a flat angle.
+        highp vec2 q = vec2(getUV0().x - 0.5, 0.5 - getUV0().y);
+        highp vec2 ux = dFdx(q), uy = dFdy(q);
+        highp vec3 px = dFdx(p), py = dFdy(p);
+        highp float turn = sign(ux.x * uy.y - ux.y * uy.x);
+        vec3 across = normalize((px * uy.y - py * ux.y) * turn);
+        highp float aspect = materialParams.panel.x;
+        highp float d = (q.x * aspect * 0.866 - q.y * 0.5) / (0.433 * aspect + 0.25) - materialParams.panel.y - clamp(dot(across, v) * 0.5, -0.3, 0.3) * materialParams.panel.w;
+        highp float inner = materialParams.panel.z, outer = inner + 0.05;
+        float band = smoothstep(-outer, -inner, d) * (1.0 - smoothstep(inner, outer, d)) * (0.8 - d);
+        float shine = band * (0.115 + 0.25 * pow(1.0 - nv, 3.0));
+        m.baseColor = vec4(shine);
+    } else if (materialParams.light.w > 0.0) {
+        // Only a panel lights up the glass. Between the panels the picture keeps its own color.
+        float shine = softboxes(mat3(getUserWorldFromWorldMatrix()) * r) * (0.10 + 0.42 * pow(1.0 - nv, 3.0));
+        m.baseColor += vec4(materialParams.light.rgb * shine, 0.5 * shine);
+    }
   }
 }

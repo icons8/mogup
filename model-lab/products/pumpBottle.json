@@ -1,0 +1,43 @@
+{
+  "id": "pumpBottle",
+  "name": "Lotion bottle 8 oz",
+  "category": "bottle",
+  "aliases": ["lotion bottle", "pump bottle", "soap dispenser", "shampoo bottle", "cosmetic bottle"],
+  "source": "https://www.thecarycompany.com/media/pdf/specs/30WBN9.pdf#page=2",
+  "ref": "The Cary Company 30WBN9, 8 oz natural HDPE cosmo round bottle 24-410; pump 30WP7M, drawing 03A-24/410",
+  "measured": "From the drawing of the bottle: Ø47.75 mm, height 173.38 mm with the neck, rounded shoulder and foot. From the drawing of the pump (https://www.thecarycompany.com/media/pdf/specs/30WP7M.pdf#page=2): closure Ø26.9 mm, 20 mm high, 36.9 mm to the top of the raised head, spout 32.5 mm from the axis, stem Ø14.8 mm.",
+  "estimated": "The wall of 0.9 mm is calculated from the weight of 21 g. The number of ribs and the smooth surface of the head are simplified. The pump does not come off and the dip tube is not shown.",
+  "material": "plastic",
+  "color": "#73c3e7",
+  "shape": "bottle",
+  "profile": [
+    [19.6, 0], [20.2, 0.12], [20.9, 0.5], [22.2, 1.35], [23.4, 2.7], [23.76, 4], [23.88, 5.4], [23.88, 12],
+    [23.88, 130], [23.88, 137.5], [23.69, 140.35], [23.12, 143.15], [22.19, 145.84], [20.92, 148.36],
+    [19.32, 150.68], [17.43, 152.73], [15.28, 154.5], [13.53, 155.6], [12.3, 156.6], [12.2, 158]
+  ],
+  "wall": 0.9,
+  "base": 1,
+  "print": [14, 128],
+  "polymer": 0.9,
+  "cap": {
+    "radius": 13.45,
+    "height": 36.9,
+    "color": "#283772",
+    "plastic": true,
+    "profile": [
+    [0, 0], [12.4, 0], [12.4, 14.6], [12.9, 14.95], [13.3, 15.2], [13.3, 16.6], [13, 17.9], [12.4, 18.3],
+    [10.4, 18.6], [10.1, 18.9], [10.1, 19.7], [9.8, 20], [7.5, 20], [7.4, 20.1], [7.4, 32.6], [7.2, 33.4],
+    [0, 33.5]
+  ]
+  },
+  "pump": {
+    "skirt": [13.45, 15, 72],
+    "spout": [32.35, 32.6, 4.8, 2.2],
+    "lever": [
+    [-9.9, 0.9, 33.6, 35.2], [-9.6, 2.9, 33.1, 35.6], [-8.6, 5, 32.8, 36], [-6.5, 7.5, 32.7, 36.1],
+    [-3.5, 9.3, 32.7, 35.9], [0, 9.9, 32.7, 35.8], [4, 9.1, 32.7, 36.2], [8, 7.7, 32.7, 36.7],
+    [12, 6.3, 32.7, 36.9], [17, 5.1, 32.4, 36.9], [22, 4.5, 31.9, 36.3], [27, 4, 31.2, 35.6],
+    [31.6, 3.7, 30.6, 34.8], [32.3, 3.5, 30.7, 34.7], [32.5, 3.2, 30.9, 34.5]
+  ]
+  }
+}

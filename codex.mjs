@@ -151,6 +151,9 @@ export async function loginCodex({ signal, again } = {}) {
   if (!['ready', 'error'].includes(await loginState())) throw Error('Could not sign in with ChatGPT.')
 }
 
+// When a used up limit opens again: “3pm”, “Mon 12:00am”, “Dec 27, 8:38 AM”. Only a time in this form leaves the output of a program.
+export const resetTime = text => /\b(?:resets|try again)(?: at)? ((?:(?:mon|tue|wed|thu|fri|sat|sun) |[a-z]{3} \d{1,2}(?:st|nd|rd|th)?,?(?: \d{4},?)?(?: at)? )?\d{1,2}(?::\d\d)? ?[ap]m)\b/i.exec(text)?.[1]
+
 // Report only known conditions to the editor. Never send provider logs or paths.
 function cliFailure(message, fallback) {
   // The model refuses in the language of the request, so Russian messages are recognized as well.
@@ -162,7 +165,7 @@ function cliFailure(message, fallback) {
     /moderation|safety policy|content[_ ]policy|safety.block|\brefusal\b|request (?:was )?refused|I refuse|(?:can(?:not|['’]t)|unable to) (?:help|assist|comply|fulfi[l]+|generate|create|provide)/i.test(message) || /NE MOGU (?:POMOCH|VYPOLNIT|SOZDAT|SGENERIROVAT)|POLITIK[AIU] (?:BEZOPASNOSTI|KONTENTA)|NARUSHAET PRAVIL/.test(text) ? 'DECLINED' :
     /forbidden|not available|not supported|unsupported.model|access.denied|do not have access/i.test(message) || /NET DOSTUPA|NEDOSTUP[NE]/.test(text) ? 'ACCESS' :
     /connection refused|ECONNREFUSED|failed to connect|network is unreachable|ENOTFOUND|EAI_AGAIN/i.test(message) ? 'CONNECT' : fallback
-  return Object.assign(Error('Codex request failed'),{code})
+  return Object.assign(Error('Codex request failed'),{code,...(code==='LIMIT' && {until:resetTime(message)})})
 }
 
 async function subagentFlags(cwd) {
@@ -212,12 +215,14 @@ export async function turnImage(events, root, startedAt) {
   // item entirely. A successful turn and its own fresh PNG are both required.
   const threads = events.filter(e => e.type === 'thread.started')
   const id = threads[0]?.thread_id
-  const details = events.map(e => e.error?.message || e.message || e.item?.error?.message || e.item?.text || '').join(' ')
-  const failure = cliFailure(details, 'INCOMPLETE')
-  if (failure.code !== 'INCOMPLETE' || threads.length !== 1 || typeof id !== 'string' ||
+  const reason = list => cliFailure(list.map(e => e.error?.message || e.message || e.item?.error?.message || e.item?.text || '').join(' '), 'INCOMPLETE')
+  // An error event is not the end: Codex may go on, complete the turn and leave a paid image.
+  // It only gives the reason when there is no image.
+  const failure = reason(events), rest = events.filter(e => e.type !== 'error')
+  if (reason(rest).code !== 'INCOMPLETE' || threads.length !== 1 || typeof id !== 'string' ||
       !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) || !Number.isFinite(startedAt) ||
       events.at(-1)?.type !== 'turn.completed' || events.filter(e => e.type === 'turn.completed').length !== 1 ||
-      events.some(e => e.type === 'error' || e.type === 'turn.failed' || e.error || e.item?.error ||
+      rest.some(e => e.type === 'turn.failed' || e.error || e.item?.error ||
         e.item?.status === 'failed' || e.item?.type === 'refusal')) throw failure
 
   // Never use an agent-supplied filename or search other threads. Wait for
@@ -248,7 +253,7 @@ export async function turnImage(events, root, startedAt) {
       if (error.code !== 'ENOENT') problem = 'IMAGE_READ'
     }
   }
-  throw cliFailure('',problem)
+  throw rest.length < events.length ? failure : cliFailure('',problem)
 }
 
 export async function codexRequest(prompt, image = false, images = [], effort = 'high', research = false, model = codexModel) {

@@ -105,5 +105,21 @@ async function launch() {
     app.quit()
   }
 }
-if (!app.requestSingleInstanceLock()) app.quit()
+// Without the right to write in its profile folder Mogup gets no lock either, and no other copy shows its window then.
+function closedFolder() {
+  const folder=app.getPath('userData'), probe=join(folder,'write-check-'+process.pid)
+  try { mkdirSync(folder,{recursive:true}); writeFileSync(probe,'Mogup') } catch(e) { return {folder,code:e.code} }
+  finally { try { unlinkSync(probe) } catch {} }
+}
+if (!app.requestSingleInstanceLock()) {
+  const closed=closedFolder()
+  const quit=()=>{
+    if(closed)dialog.showErrorBox('Could not open Mogup',`Mogup cannot write to its folder${closed.code ? ` (${closed.code})` : ''}:\n${closed.folder}\n\n`+
+      'Your projects are in this folder and stay there. Allow your account to change the folder, check that the disk is not full, and open Mogup again.')
+    app.quit()
+  }
+  // On Linux a message needs a started app. Elsewhere it does not wait for one: with a closed folder the start may fail.
+  if(closed && process.platform==='linux')app.whenReady().then(quit)
+  else quit()
+}
 else app.whenReady().then(launch).catch(e=>{dialog.showErrorBox('Could not start Mogup',withAdvice(e));app.quit()})

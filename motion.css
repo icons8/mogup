@@ -1,0 +1,248 @@
+/* All interface motion. Durations and curves are defined here and nowhere else.
+   motion.js decides what really changed after a redraw and sets the class names used below. */
+:root {
+  --motion-quick: 100ms; /* colours and everything that goes away */
+  --motion-fast: 160ms;  /* menus, switches, axes, arrows */
+  --motion-slow: 240ms;  /* groups, side panels, dialogs */
+  --motion-spin: 1s;
+  --motion-working: 1.4s;
+  --motion-shimmer: 2.6s;
+  --motion-calm: 3s;     /* a waiting ring with reduced motion */
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  interpolate-size: allow-keywords;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-quick: 0s; --motion-fast: 0s; --motion-slow: 0s }
+}
+
+/* Appearing and leaving. A part that leaves is taken out of the layout and cannot be clicked.
+   Every part has its own starting place, so nothing inside it inherits these. */
+@property --from-x { syntax: '<length-percentage>'; inherits: false; initial-value: 0px }
+@property --from-y { syntax: '<length-percentage>'; inherits: false; initial-value: -4px }
+@property --from-scale { syntax: '<number>'; inherits: false; initial-value: .97 }
+@property --from-opacity { syntax: '<number>'; inherits: false; initial-value: 0 }
+@keyframes motion-enter {
+  from { opacity: var(--from-opacity); translate: var(--from-x) var(--from-y); scale: var(--from-scale) }
+}
+@keyframes motion-leave {
+  to { opacity: var(--from-opacity); translate: var(--from-x) var(--from-y); scale: var(--from-scale) }
+}
+.entering { animation: motion-enter var(--motion-fast) var(--ease-out) backwards }
+.leaving {
+  position: fixed !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  animation: motion-leave var(--motion-quick) var(--ease-out) forwards;
+}
+.leaving * { pointer-events: none !important }
+
+/* Moving from the old place to the new one. */
+@keyframes motion-glide {
+  from { translate: var(--glide-x) var(--glide-y); scale: var(--glide-scale, 1) }
+}
+.gliding { animation: motion-glide var(--motion-slow) var(--ease-drawer) }
+#photo.gliding, #overlay.gliding { transform-origin: 0 0 }
+@keyframes motion-stretch { from { width: var(--glide-from) } to { width: var(--glide-to) } }
+#chat.gliding { animation-name: motion-glide, motion-stretch }
+
+/* The library slides out from under its side menu. */
+.library:has(> .gliding) .filters { z-index: 1 }
+
+/* The chosen option slides over to its new place. */
+@keyframes motion-pill {
+  from { transform: translate(var(--glide-x), var(--glide-y)) scale(var(--glide-w), var(--glide-h)) }
+}
+:where(.seg, header .tools, .mapTabs, .filters) { position: relative }
+.sliding { isolation: isolate }
+.pill {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: 0 0;
+  animation: motion-pill var(--motion-fast) var(--ease-in-out);
+}
+.sliding > :is(.on, [aria-pressed=true]):not(.pill) { background: none !important; border-color: transparent !important; box-shadow: none !important }
+.sliding > button { transition: color var(--motion-fast) !important }
+
+/* New elements take their old state at once and then change it like any other element. */
+.carrying.carrying * { transition: none !important }
+
+/* Groups that unfold. */
+details::details-content {
+  display: flow-root;
+  height: 0;
+  opacity: 0;
+  overflow-y: clip;
+  overflow-clip-margin: 4px;
+  transition: height var(--motion-slow) var(--ease-drawer), opacity var(--motion-fast) var(--ease-out),
+    content-visibility var(--motion-slow) allow-discrete;
+}
+/* Opened content is there from the first moment, closed content stays until the end of the motion. */
+details[open]::details-content { height: auto; opacity: 1; transition-property: height, opacity }
+@keyframes motion-unfold { from { height: var(--from-height) } }
+.unfolding { overflow-y: clip; overflow-clip-margin: 4px; animation: motion-unfold var(--motion-slow) var(--ease-drawer) }
+.sceneList.unfolding { overflow-y: hidden }
+/* Another page of a window: the content appears while the window takes its height. */
+.entering.unfolding { animation: motion-enter var(--motion-fast) var(--ease-out) backwards, motion-unfold var(--motion-slow) var(--ease-drawer) }
+/* A line that appears inside an open window. */
+:is(#installUpdate, #boardSizes, #frameSaveChoices, #frameCaseNameRow, #customCountry, #exportCatcherRow, #exportCatcherNote, #exportAlphaGlass, #exportMaterialNotice, #newVersion) {
+  transition: opacity var(--motion-fast) var(--ease-out);
+  @starting-style { opacity: 0 }
+}
+#currentChatModel svg { transition: transform var(--motion-fast) var(--ease-out) }
+
+/* The side panels. */
+main:has(> aside:is(.entering, .leaving)) { background: var(--stage); overflow: clip }
+/* The view may be larger than its new place for a moment; the panels stay above it. */
+main:has(> aside:is(.entering, .leaving)) #viewport:has(> .gliding) { overflow: visible }
+#series { --from-x: -100% }
+#panel { --from-x: 100% }
+:is(#series, #panel):is(.entering, .leaving) {
+  --from-y: 0; --from-scale: 1; --from-opacity: 1;
+  z-index: 5;
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-drawer);
+}
+main #series.leaving { display: flex }
+main #panel.leaving { display: grid }
+
+/* What each part grows from. */
+#context .popover { transform-origin: 40px 0 }
+#context .popover.camera { transform-origin: 100px 0 }
+#inspectorBody, .bounds { --from-y: 0; --from-scale: 1 }
+.quickActions { --from-y: 4px }
+.handle { --from-y: 0; --from-scale: .92 }
+.sceneItem, .boardTile { --from-y: 0 }
+/* Pages of the library and of the windows only fade. */
+:is([data-motion^="view:"], [data-motion^="tab:"], [data-motion^="service:"], [data-motion^="language:"], [data-motion^="exit:"], [data-motion^="picture:"]) { --from-y: 0; --from-scale: 1 }
+/* A dropped tile stays above the others on its way. */
+.boardTile.gliding:focus-within { z-index: 2 }
+.stripPicks button { transition: outline-color var(--motion-fast) var(--ease-out) }
+.groupBar { --from-y: 4px; --from-scale: 1 }
+/* The plus only fades: its place is measured while it appears, and the menu holds on to the live one. */
+.selectionAdd { --from-y: 0; --from-scale: 1 }
+.selectionAdd.leaving { anchor-name: none !important }
+mogup-take-surface { --from-y: 10px; --from-scale: .98; transform-origin: 100% 100% }
+/* The list of variants unfolds from its button. */
+#takeStrip.entering { animation: motion-drawer var(--motion-slow) var(--ease-drawer) }
+@keyframes motion-drawer {
+  from { clip-path: inset(calc(100% - 12px) 0 0 calc(100% - var(--take)) round 12px 12px 0 0); transform: translateY(12px) }
+  to { clip-path: inset(0 round 12px 12px 0 12px); transform: translateY(0) }
+}
+/* Its outline grows together with it. */
+mogup-take-surface:has(> #takeStrip.entering) .takeContour { animation: motion-contour var(--motion-slow) var(--ease-drawer) }
+@keyframes motion-contour {
+  from { clip-path: inset(calc(100% - var(--take)) -12px -12px calc(100% - var(--take)) round 12px) }
+  to { clip-path: inset(-12px round 12px) }
+}
+input[type=checkbox] { --from-y: 0; --from-scale: .7 }
+input[type=checkbox].leaving { --from-scale: 1 }
+@media (min-width: 751px) {
+  /* The light panel takes the place of the inspector, so it changes like another tab. */
+  main:not(.full) #context .popover.light { --from-y: 0; --from-scale: 1 }
+}
+
+/* Menus and messages that stay in the document and are only shown and hidden. */
+:is(#conversation, #modelMenu, #chatPoint, #modelChoices, #rtSetup, #toast) {
+  transition: opacity var(--motion-fast) var(--ease-out), translate var(--motion-fast) var(--ease-out),
+    scale var(--motion-fast) var(--ease-out), display var(--motion-quick) allow-discrete;
+  @starting-style { opacity: 0; translate: 0 8px }
+}
+:is(#conversation, #modelMenu, #chatPoint, #modelChoices)[hidden] {
+  opacity: 0;
+  translate: 0 8px;
+  pointer-events: none;
+  transition-duration: var(--motion-quick);
+}
+#modelMenu {
+  transform-origin: calc(100% - 40px) 100%;
+  @starting-style { scale: .97 }
+}
+#modelMenu[hidden] { scale: .97 }
+#modelChoices[hidden] { transition: none }
+/* The plus steps out of the way of this card, so it appears right in its place. */
+#rtSetup { @starting-style { translate: 0 } }
+#toast.leaving { --from-y: 8px }
+#importDrop {
+  opacity: 0;
+  transition: opacity var(--motion-fast), display var(--motion-quick) allow-discrete;
+}
+#importDrop.active { opacity: 1; @starting-style { opacity: 0 } }
+
+/* The menu of the plus button. */
+#selectionMenu {
+  opacity: 0;
+  translate: 0 -4px;
+  scale: .97;
+  transform-origin: var(--menu-origin, 0 0);
+  transition: opacity var(--motion-quick) var(--ease-out), translate var(--motion-quick) var(--ease-out),
+    scale var(--motion-quick) var(--ease-out), display var(--motion-quick) allow-discrete, overlay var(--motion-quick) allow-discrete;
+}
+#selectionMenu:popover-open {
+  opacity: 1;
+  translate: none;
+  scale: none;
+  transition-duration: var(--motion-fast);
+  @starting-style { opacity: 0; translate: 0 -4px; scale: .97 }
+}
+#selectionMenu:not(:popover-open) { pointer-events: none }
+
+/* The lists of choices. */
+@supports (appearance: base-select) {
+  ::picker(select) {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: .97;
+    transition: opacity var(--motion-quick) var(--ease-out), translate var(--motion-quick) var(--ease-out),
+      scale var(--motion-quick) var(--ease-out), display var(--motion-quick) allow-discrete, overlay var(--motion-quick) allow-discrete;
+  }
+  select:open::picker(select) {
+    opacity: 1;
+    translate: none;
+    scale: none;
+    transition-duration: var(--motion-fast);
+    @starting-style { opacity: 0; translate: 0 -4px; scale: .97 }
+  }
+  select::picker-icon { transition: scale var(--motion-fast) var(--ease-out) }
+}
+
+/* Windows. A floating one grows from its button, a modal one from its centre.
+   At rest the scale is none and not 1: with 1 the window lies half a pixel lower. */
+dialog {
+  opacity: 0;
+  scale: .97;
+  transform-origin: var(--dialog-origin, 50% 50%);
+  transition: opacity var(--motion-quick) var(--ease-out), scale var(--motion-quick) var(--ease-out),
+    display var(--motion-quick) allow-discrete, overlay var(--motion-quick) allow-discrete;
+}
+dialog:not([open]) { pointer-events: none }
+dialog[open] {
+  opacity: 1;
+  scale: none;
+  transition-duration: var(--motion-slow);
+  @starting-style { opacity: 0; scale: .97 }
+}
+dialog.floating[open] { transition-duration: var(--motion-fast) }
+dialog::backdrop {
+  opacity: 0;
+  transition: opacity var(--motion-quick), display var(--motion-quick) allow-discrete, overlay var(--motion-quick) allow-discrete;
+}
+dialog[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--motion-slow);
+  @starting-style { opacity: 0 }
+}
+
+/* From the library to the editor and back. */
+main, #overview {
+  transition: opacity var(--motion-fast) var(--ease-out);
+  @starting-style { opacity: 0 }
+}
+
+/* Axes: the one under the pointer lights up, the others step back. Colours stay the same. */
+.axisDiagram :is(line, circle, path, [data-axis]), .cameraBall :is(line, circle, g, text) {
+  transition: opacity var(--motion-fast) var(--ease-out), stroke-width var(--motion-fast) var(--ease-out),
+    stroke var(--motion-fast) var(--ease-out), fill-opacity var(--motion-fast) var(--ease-out), filter var(--motion-fast) var(--ease-out);
+}

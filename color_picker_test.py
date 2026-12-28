@@ -222,6 +222,19 @@ def picker_test(page):
     assert ground() == chosen and ev('steps()') == 1
     assert ev('shown()') and page.locator('.colorPicker .hexField').input_value() == chosen.upper()
 
+    # A drag of the hue right after the picker opened, with the focus still in the square, is one step too.
+    count = ev('steps()')
+    h = page.locator('.colorHue').bounding_box()
+    page.mouse.move(h['x'] + 30, h['y'] + 6)
+    page.mouse.down()
+    pressed = ground()
+    page.mouse.move(h['x'] + 70, h['y'] + 6)
+    page.mouse.move(h['x'] + 110, h['y'] + 6)
+    page.mouse.up()
+    assert ground() not in (pressed, chosen) and ev('steps()') == count + 1, ev('steps()') - count
+    page.keyboard.press('ControlOrMeta+z')
+    assert ground() == chosen and ev('steps()') == count
+
     # The hue, by the keyboard: Tab goes round inside the picker.
     page.locator('.colorSquare').focus()
     seen = []

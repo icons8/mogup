@@ -6,7 +6,7 @@ const source = readFileSync(new URL('export.js', import.meta.url), 'utf8')
 
 // The export window on a graphics card that can die at an exact moment. As in the browser,
 // blank canvases still give files of the right size, and the page is told only later.
-function bench({names = ['One'], rt = false, dieAt, request, zipPart = 2e9}) {
+function bench({names = ['One'], rt = false, dieAt, request, zipPart = 2e9, blender = {}}) {
   const gpu = {dead: false}, downloads = [], painted = [], known = new Map()
   const at = (place, name) => { if (dieAt?.[0] === place && dieAt[1] === name) gpu.dead = true }
   const element = () => ({hidden: false, textContent: '', value: '', dataset: {}, validity: {}, classList: {toggle() {}},
@@ -41,8 +41,10 @@ function bench({names = ['One'], rt = false, dieAt, request, zipPart = 2e9}) {
   }}
   const list = names.map(name => ({s: {name, w: 400, h: 300, bg: 1, items: []}}))
   const globals = {
-    tr: english.tr, page: 'editor', project: {name: 'Series'}, frames: () => list, cur: list[0], stopRT() {},
+    tr: english.tr, page: 'editor', boardShown: () => false, project: {name: 'Series'}, frames: () => list, cur: list[0], stopRT() {},
+    motionBefore: () => null, motionAfter() {},
     thumb: () => '', esc: s => s, modal() {}, $: find, dlg: {open: true, addEventListener() {}, close() {}}, rtMode: null,
+    draftBeforeRender: async () => { painted.push('draft') },
     inkDeviceEdge: 16384, document, models: [], uploads: new Map(), requireWrapExport() {}, activeTreatment: () => null,
     fontJobs: () => [], fontsReady: async () => {}, sceneFontNotes: () => [],
     cyclesMaterialFallbacks: () => [], materialFallbackText: () => '', draw() {}, previousExport: null, shadowPlate: null,
@@ -56,9 +58,12 @@ function bench({names = ['One'], rt = false, dieAt, request, zipPart = 2e9}) {
     },
     surface: () => ({canvas: document.createElement('canvas')}),
     createImageBitmap: async () => ({width: 400, height: 300, picture: 'cycles', close() {}}),
+    blenderMissing: async () => { await blender.wait; return !!blender.missing }, blenderLink: () => '',
+    addEventListener: (_, back) => { blender.back = back }, removeEventListener() {},
     finalScene: shot => ({shot}),
     async renderCycles({shot}) {
       at('duringCycles', shot.name)
+      if (blender.gone) throw Error('No Blender', {cause: 'blender'})
       return {png: {picture: shot, bytes: Buffer.from(await png({width: shot.w, height: shot.h}, 'cycles').arrayBuffer())}}
     },
     Uint8Array: Object.assign(function (...a) { return new Uint8Array(...a) }, {fromBase64: x => x.bytes}),
@@ -66,7 +71,8 @@ function bench({names = ['One'], rt = false, dieAt, request, zipPart = 2e9}) {
   const {exportShot, downloadDone} = Function(...Object.keys(globals), source.replace('const zipPart = 2e9', 'const zipPart = ' + zipPart) +'\nreturn {exportShot, downloadDone}')(...Object.values(globals))
   const status = () => find('[role=status]').textContent
   const pick = name => find('#export').onclick({target: {closest: s => s === '[data-export]' ? {dataset: {export: name}} : null}})
-  return {downloads, painted, status, downloadDone, pick, run: format => {
+  return {downloads, painted, status, start: find('[data-export=start]'), rt: on => { find('#exportRT').checked = on; find('#export').onchange() },
+    link: () => !find('#exportBlender').hidden, restart: () => !find('#exportRestart').hidden, downloadDone, pick, run: format => {
     if (request) return exportShot(request)
     exportShot()
     if (format) pick(format)
@@ -82,6 +88,7 @@ for (const place of ['beforePaint', 'beforeBlob', 'afterBlob']) {
     assert.deepEqual(b.downloads, [])
     assert.match(b.status(), stopped)
     assert.doesNotMatch(b.status(), /File ready/)
+    assert.equal(b.restart(), true)
   })
   test('graphics lost ' + place + ': the agent gets an error, never a file name', async () => {
     const b = bench({dieAt: [place, 'One'], request: {format: 'png'}})
@@ -95,7 +102,7 @@ for (const place of ['beforePaint', 'beforeBlob', 'afterBlob']) {
     const zip = await b.downloads[0].blob.text()
     assert.match(zip, /picture of One/)
     assert.doesNotMatch(zip, /blank|picture of T/)
-    assert.deepEqual(b.painted, ['One', 'Two'])
+    assert.deepEqual(b.painted, ['draft', 'One', 'Two'])
     assert.match(b.status(), /Not saved: Two, Three\. .*graphics card stopped/i)
   })
 }
@@ -105,6 +112,7 @@ test('a healthy export saves the picture', async () => {
   assert.match(await b.downloads[0].blob.text(), /picture of One/)
   // The person may cancel the save dialog or pick another folder: the window knows neither.
   assert.equal(b.status(), 'File ready · One.png')
+  assert.equal(b.restart(), false)
 })
 test('the app tells whether the file was saved or canceled in the save dialog', async () => {
   const b = bench({})
@@ -149,4 +157,36 @@ test('a ray traced PNG that Cycles finished is saved even if the graphics card s
   const b = bench({rt: true, dieAt: ['duringCycles', 'One']})
   await b.run()
   assert.match(await b.downloads[0].blob.text(), /cycles/)
+})
+test('without Blender Download is off with ray tracing, and the window says why', async () => {
+  for (const names of [['One'], ['One', 'Two']]) {
+    const blender = {missing: true}, b = bench({names, rt: true, blender}), reason = english.tr('export.rayTracingNeedsBlender')
+    const file = names[1] ? 'Series.zip' : 'One.png', look = () => new Promise(setImmediate)
+    // Pressed before the answer came: the same reason, not a silent end.
+    blender.gone = true
+    await b.run()
+    assert.deepEqual([b.start.disabled, b.status(), b.link(), b.downloads.length], [true, reason, true, 0])
+    b.rt(false)
+    await look()
+    assert.deepEqual([b.start.disabled, b.status(), b.link()], [false, file, false])
+    b.rt(true)
+    await look()
+    assert.deepEqual([b.start.disabled, b.status()], [true, reason])
+    // The person has installed it and comes back to the window.
+    blender.missing = blender.gone = false
+    await blender.back()
+    assert.deepEqual([b.start.disabled, b.status(), b.link()], [false, file, false])
+  }
+})
+test('a late answer about Blender leaves the result of an ordinary export', async () => {
+  let answer
+  const blender = {missing: true, wait: new Promise(done => { answer = done })}, b = bench({rt: true, blender})
+  const run = b.run()
+  await run
+  b.rt(false)
+  await b.pick('start')
+  answer()
+  await new Promise(setImmediate)
+  b.downloadDone(b.downloads.at(-1).blob, false)
+  assert.equal(b.status(), 'Not saved · One.png')
 })

@@ -1,8 +1,8 @@
 function canSticker(o) {
-  return !!o && ['phone', 'tablet', 'laptop'].includes(products[o.kind]?.device || o.kind)
+  return !!o && (hasStrap(o) || ['phone', 'tablet', 'laptop'].includes(products[o.kind]?.device || o.kind))
 }
-// The Mogup mark on the back of a sample phone.
-const isRearMark = (o, key) => !!o.layers[key].sticker && isMogupMark(o[key])
+// The Mogup mark on the back of a sample phone, on the strap of a badge or on the cover of a sample brochure.
+const isRearMark = (o, key) => !!(o.layers[key].sticker || o.layers[key].rear) && isMogupMark(o[key])
 
 // One outward-facing sheet, 0.22 mm above the flat part of the rear shell.
 // Its UVs run left to right as seen from behind the device.
@@ -40,11 +40,23 @@ function fitSticker(o, key, sheet) {
 }
 function stickerWorld(m, x, y) {
   const sheet = m.userData.sheet
+  if (sheet.rows) {
+    // The strap bends: a point lies between the two edges of the cloth at its height.
+    const at = Math.max(0, Math.min(1, 1 - y / 1152)) * (sheet.rows.length - 1), i = Math.min(Math.floor(at), sheet.rows.length - 2)
+    const edge = side => new T.Vector3(...sheet.rows[i][side]).lerp(new T.Vector3(...sheet.rows[i + 1][side]), at - i)
+    return m.localToWorld(edge(0).lerp(edge(1), .5 + x / stickerWidth(m.item, sheet)))
+  }
   return (m.lid || m).localToWorld(new T.Vector3(-x * sheet.w / stickerWidth(m.item, sheet),
     sheet.y + sheet.h * (.5 - y / 1152), sheet.z))
 }
 function stickerPrint(o, keys, sheet, preview, inkScale=1) {
-  const [w, h] = inkSize(textureSize(o.kind, preview),inkScale)
+  let [w, h] = inkSize(textureSize(o.kind, preview),inkScale)
+  // A neck strap is long and thin: the same pixel budget, laid along it, or the letters on it get few rows and come out ragged.
+  if (sheet.rows) {
+    const pixels = w * h, across = stickerWidth(o, sheet) / 1152
+    h = Math.min(Math.round(Math.sqrt(pixels / across)), 3072 * Math.max(1, inkScale), inkDeviceEdge)
+    w = Math.round(h * across)
+  }
   const ctx = surface(w, h)
   ctx.translate(w / 2, 0)
   ctx.scale(w / stickerWidth(o, sheet), h / 1152)
@@ -71,11 +83,43 @@ function faceSticker(s, o) {
   s.zoom = Math.min(s.zoom, 1)
   s.px = s.py = 0
 }
+// The neck strap of a badge. The switch in the Object panel puts it on and takes it off. Its color and artwork stay
+// with the badge while it is off. The first time it brings the sample mark if the badge still shows one.
+const strapTone = o => o.strapColor || tones.pine
+function wearStrap(o) {
+  o.strap = true
+  if (o.strapColor) return
+  o.strapColor = tones.pine
+  if (!isMogupMark(o.logo)) return
+  o.counter ??= 0
+  do o.counter++
+  while (o.layers['print' + o.counter])
+  const key = 'print' + o.counter, size = 230 / dimensions({ ...o, [key]: mogupWhite }, key)[0]
+  o.layers[key] = { ...transform(0, 576), sticker: true, sx: size, sy: size }
+  o[key] = mogupWhite
+}
+function setStrap(s, o, on) {
+  if (!canStrap(o?.kind) || on === hasStrap(o)) return
+  const [was, now] = [!on, on].map(strap => badgeView(products[o.kind], strap))
+  if (on) wearStrap(o)
+  else delete o.strap
+  // The tab with the slot and the clip are different parts: artwork from them returns to the insert.
+  for (const layer of Object.values(o.layers)) if (layer.anchor?.child > 1) {
+    delete layer.anchor
+    Object.assign(layer, transform(0, 576), { sx: layer.sx, sy: layer.sy })
+  }
+  // A camera the person has not moved closer or away steps back for the strap and returns without it.
+  if (s.items.length === 1 && Math.abs(s.zoom - was.zoom) < 1e-3 && Math.abs(s.py - was.py) < 1e-3) Object.assign(s, now)
+  if (o !== current()) return
+  part = 0
+  if (selected !== 'object' && !layerKeys(o).includes(selected)) selected = 'object'
+}
 function addBodySticker(o, imageId, point, sibling) {
   const index = cur.s.items.indexOf(o)
   if (!canSticker(o) || index < 0 || !uploads.has(imageId)) return false
   obj = index
-  part = 1
+  const strap = hasStrap(o)
+  part = strap ? 3 : 1
   pop = ''
   adding = cameraMode = false
   panel = 'material'
@@ -100,7 +144,7 @@ function addBodySticker(o, imageId, point, sibling) {
     if (place) takePlace(o, selected, place)
     const m = models.find(m => m.item === o)
     if (m) fitSticker(o, selected, m.userData.sheet)
-    if (!point && (!m || (m.lid || m).worldToLocal(camera.position.clone()).z >= m.userData.sheet.z)) faceSticker(s, o)
+    if (!strap && !point && (!m || (m.lid || m).worldToLocal(camera.position.clone()).z >= m.userData.sheet.z)) faceSticker(s, o)
   })
   return selected
 }

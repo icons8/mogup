@@ -5,7 +5,7 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {authentic,channelNumber,compare,digest,packageName,packageURL,PUBLIC_URL} from './releases.mjs'
+import {authentic,channelNumber,compare,digest,FIRST_PUBLIC,packageName,packageURL,PUBLIC_URL} from './releases.mjs'
 import {PUBLIC_KEY} from './public-feed.mjs'
 
 export async function releaseFolder({version,pub,source='dist',out='dist/channel'}) {
@@ -33,7 +33,7 @@ export async function releaseFolder({version,pub,source='dist',out='dist/channel
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const [version,out,...rest]=process.argv.slice(2)
   if(rest.length || !/^\d+\.\d+\.\d+$/.test(version||'')) throw Error('Usage: node release-folder.mjs X.Y.Z [folder]')
-  if(!channelNumber({url:PUBLIC_URL},version)) throw Error('Public versions end in .0')
+  if(!channelNumber({url:PUBLIC_URL},version)) throw Error('Public versions start at '+FIRST_PUBLIC)
   if(!PUBLIC_KEY) throw Error('The update channel is off. Set PUBLIC_KEY in public-feed.mjs first.')
   const {latest,asset}=await releaseFolder({version,out,pub:PUBLIC_KEY})
   console.log('1. Attach to the release v'+version+': '+asset+'\n   It must open at '+packageURL({url:PUBLIC_URL},version)+

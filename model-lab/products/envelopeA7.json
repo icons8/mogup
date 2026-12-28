@@ -1,0 +1,23 @@
+{
+  "id": "envelopeA7",
+  "name": "A7 envelope 133 × 184",
+  "category": "print",
+  "aliases": ["a7 envelope", "greeting card envelope", "invitation envelope", "card envelope", "5x7 envelope"],
+  "source": "https://packaistudio.com/templates/envelope-template",
+  "ref": "PackAI Studio · A7 envelope dieline; Shawmut · A7 envelope dieline",
+  "measured": "Dieline: address side 184.15 × 133.35 mm, top flap 56 mm deep, side flaps 21.3 mm wide, lower back panel 93.3 mm high. The card inside is 178 × 127 mm.",
+  "estimated": "Paper 0.14 mm thick. The 9 mm corner radius of the flap, its taper and the slight lift of the closed flap follow the drawing of the DL envelope.",
+  "shape": "card",
+  "style": "envelope",
+  "size": [184.15, 133.35, 0.9],
+  "opening": [184.15, 133.35],
+  "board": 0.14,
+  "folds": {"flap": 56, "sides": 21.3, "back": 93.3, "round": 9},
+  "sheet": [178, 127],
+  "material": "paper",
+  "color": "#fdf9f2",
+  "trimColor": "#faa8b6",
+  "detailColor": "#ffffff",
+  "parts": ["Paper", "Flap", "Card"],
+  "logo": {"scale": 0.8}
+}

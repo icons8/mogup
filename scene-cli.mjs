@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process'
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
-import { atLeast } from './codex.mjs'
-import { installer, isRefused } from './install.mjs'
+import { delimiter, dirname, join } from 'node:path'
+import { atLeast, resetTime } from './codex.mjs'
+import { installer, isRefused, stopOpened } from './install.mjs'
 
 const limit = 1024 * 1024
 const timeout = 120000
@@ -14,11 +14,15 @@ const failure = code => Object.assign(Error('CLI failure: ' + code), { code })
 // The status command does not check a sign-in that was revoked, only a request does.
 // The messages are listed at https://code.claude.com/docs/en/errors
 const reasons = [
-  ['PLAN', /disabled Claude subscription access|can't use your Claude subscription|plan does not include/i],
-  ['LIMIT', /hit your [^\n]*(?:limit|budget)|usage limit reached|usage credits|credit balance is too low|spend limit|rejected \(429\)/i],
-  ['CONNECT', /unable to connect to (?:the )?(?:api|anthropic)|before it reached Anthropic/i],
-  ['LOGIN', /not logged in|login expired|please run \/login|claude auth login|failed to authenticate|oauth (?:access )?token (?:revoked|(?:has )?expired)/i],
+  ['MODEL', /is not available with the Claude \w+ plan|issue with the selected model|model '[^'\n]*' not found/i],
+  ['PLAN', /disabled Claude subscription access|can't use your Claude subscription|plan does not include|organization has been disabled|disabled organization|has disabled API key authentication/i],
+  ['BUSY', /temporarily limiting requests|experiencing high load|overloaded|API Error: 5\d\d\b|server error mid-response/i],
+  ['LIMIT', /hit your [^\n]*(?:limit|budget)|usage limit reached|usage credits|credit balance (?:is )?too low|spend limit|rejected \(429\)/i],
+  ['CONNECT', /unable to connect to (?:the )?(?:api|anthropic)|before it reached Anthropic|connection (?:refused|dropped|lost)|can't reach the API server|no internet route|couldn't connect through your proxy|request timed out|no response from API|response (?:stopped arriving|never arrived)/i],
+  ['LOGIN', /not logged in|login expired|please run \/login|claude auth login|failed to authenticate|oauth (?:access )?token (?:revoked|(?:has )?expired)|invalid (?:api key|auth token)|could not resolve authentication method|apiKeyHelper script is failing/i],
 ]
+// Claude Code reads these itself: https://code.claude.com/docs/en/network-config
+const proxies = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy']
 
 const claude = {
   id: 'claude', name: 'Claude Code', command: 'claude', models: ['opus', 'sonnet', 'haiku'],
@@ -29,7 +33,8 @@ const claude = {
   // https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md
   minimum: [2, 1, 169], version: /^(\d+)\.(\d+)\.(\d+)\S* \(Claude Code\)\s*$/m,
   // It finds its sign-in by the settings folder and, in the macOS keychain, by the user name.
-  keeps: ['CLAUDE_CONFIG_DIR', 'USER'],
+  // In an office network it needs the proxy and the certificate of that network.
+  keeps: ['CLAUDE_CONFIG_DIR', 'USER', ...proxies, 'NO_PROXY', 'no_proxy', 'NODE_EXTRA_CA_CERTS'],
   windows: env => [env.USERPROFILE && join(env.USERPROFILE, '.local/bin'), env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Microsoft/WinGet/Links'),
     env.APPDATA && join(env.APPDATA, 'npm/node_modules/@anthropic-ai/claude-code/bin'),
     env.USERPROFILE && join(env.USERPROFILE, '.claude/local/node_modules/@anthropic-ai/claude-code/bin')],
@@ -93,39 +98,66 @@ const quoted = text => "'" + text.replaceAll("'", "'\\''") + "'"
 // from the subscription, and the requests of Mogup do not get these variables either.
 const withheld = '^(MOGUP|MOCKK|OPENAI|ANTHROPIC|CLAUDE_CODE_(OAUTH|USE|API_KEY|PROVIDER))_'
 
-// Open the program in an ordinary terminal window, as the person would.
+// The start time tells the process from a later one with the same number.
+const started = pid => new Promise(done => execFile('ps', ['-o', 'lstart=', '-p', pid], { env: { PATH: '/usr/bin:/bin', LC_ALL: 'C', TZ: 'UTC' } }, (error, out) => done(error ? '' : out.trim())))
+
+// Stops only the program that the script below has become. Its window belongs to the person and stays.
+async function stopScript(script) {
+  // Without the folder a script that has not started yet ends before the program.
+  const folder = dirname(script) + '-closed'
+  await rename(dirname(script), folder)
+  const [, pid, start] = /^(\d+) (.+)/.exec(await readFile(join(folder, 'process'), 'utf8').catch(() => '')) || []
+  if (pid && await started(pid) === start.trim()) try { process.kill(Number(pid)) } catch {}
+  await rm(folder, { recursive: true, force: true })
+}
+
+// Open the program in an ordinary terminal window, as the person would. The result ends the wait for it:
+// with true it also stops the program, if it still runs.
 export async function openTerminal([file, ...words], env, start = spawn, platform = process.platform) {
-  let command, args, options = {}
+  let command, args, script, options = {}
   if (platform === 'win32') {
     command = env.ComSpec || 'cmd.exe'
     args = ['/d', '/s', '/c', '"' + ['start ""', '"' + file + '"', ...words].join(' ') + '"']
     options = { windowsVerbatimArguments: true, windowsHide: true }
-  } else if (platform === 'darwin') {
-    const script = join(await mkdtemp(join(tmpdir(), 'mogup-open-')), 'open.command')
-    await writeFile(script, '#!/bin/sh\nrm -r "$(dirname "$0")"\ncd\n' +
+  } else {
+    script = join(await mkdtemp(join(tmpdir(), 'mogup-open-')), 'open.command')
+    await writeFile(script, '#!/bin/sh\necho "$$ $(LC_ALL=C TZ=UTC ps -o lstart= -p $$)" > "$(dirname "$0")/process" || exit\ncd\n' +
       // The window has the variables from the shell profile of the person.
       "unset $(env | grep -oE '" + withheld + "[A-Za-z0-9_]+')\n" +
       (env.CLAUDE_CONFIG_DIR ? 'export CLAUDE_CONFIG_DIR=' + quoted(env.CLAUDE_CONFIG_DIR) + '\n' : '') +
+      // A proxy from that profile goes first.
+      (env.HTTPS_PROXY ? '[ -n "$HTTPS_PROXY$https_proxy$HTTP_PROXY$http_proxy" ] || export HTTPS_PROXY=' + quoted(env.HTTPS_PROXY) + '\n' : '') +
       'exec ' + [quoted(file), ...words].join(' ') + '\n', { mode: 0o700 })
-    command = '/usr/bin/open'
-    args = [script]
-  } else {
-    command = 'x-terminal-emulator'
-    args = ['-e', file, ...words]
-    options = { detached: true }
+    if (platform === 'darwin') {
+      command = '/usr/bin/open'
+      args = [script]
+    } else {
+      command = 'x-terminal-emulator'
+      // The folder for temporary files may forbid running programs from it.
+      args = ['-e', '/bin/sh', script]
+      options = { detached: true }
+    }
   }
   const secret = RegExp(withheld, 'i')
   const plain = Object.fromEntries(Object.entries(env).filter(([key]) => !secret.test(key)))
+  let child
+  const from = Date.now()
   await new Promise((resolve, reject) => {
-    const child = start(command, args, { cwd: env.HOME || homedir(), env: plain, stdio: 'ignore', ...options })
+    child = start(command, args, { cwd: env.HOME || homedir(), env: plain, stdio: 'ignore', ...options })
     child.on('error', () => reject(failure('FAILED')))
     // A terminal on Linux runs until its window is closed.
     if (options.detached) child.on('spawn', () => { child.unref(); resolve() })
     else child.on('close', code => code ? reject(failure('FAILED')) : resolve())
   })
+  const to = Date.now()
+  return async stop => {
+    if (!script) await (stop && stopOpened(plain, child.pid, from, to))
+    else await (stop ? stopScript(script) : rm(dirname(script), { recursive: true, force: true }))
+  }
 }
 
-export function sceneCLIs(env = process.env, { wait = timeout, statusWait = statusTimeout, recheck = 5000, start } = {}) {
+// proxy: the variables of the system proxy. An app opened from Finder or the Start menu has none of its own.
+export function sceneCLIs(env = process.env, { wait = timeout, statusWait = statusTimeout, recheck = 5000, start, proxy = async () => ({}) } = {}) {
   let custom = []
   if (env.MOGUP_CLI_PROFILES) {
     try { custom = JSON.parse(env.MOGUP_CLI_PROFILES) } catch { throw Error('MOGUP_CLI_PROFILES must be a JSON array') }
@@ -141,6 +173,9 @@ export function sceneCLIs(env = process.env, { wait = timeout, statusWait = stat
       ...(own ? Object.fromEntries(p.keeps.map(key => [key, env[key]])) : {}) }
     for (const key of Object.keys(cleanEnv)) if (cleanEnv[key] == null) delete cleanEnv[key]
     const find = () => findProgram(p, env)
+    // Asked each time: the person can change the network while Mogup is open.
+    const systemProxy = async () => own && !proxies.some(key => env[key]) ? proxy() : {}
+    const online = async () => ({ ...cleanEnv, ...await systemProxy() })
     // Every start of Claude Code goes through here. Nothing but --version runs until the version is known to be new enough.
     const program = async () => {
       if (!own) return p.command
@@ -152,17 +187,18 @@ export function sceneCLIs(env = process.env, { wait = timeout, statusWait = stat
       if (!atLeast(version, p.minimum)) throw failure('OUTDATED')
       return file
     }
-    const status = async read => read(await launch(await program(), p.account.status, { env: cleanEnv, cwd: tmpdir(), wait: statusWait }))
+    const status = async read => read(await launch(await program(), p.account.status, { env: await online(), cwd: tmpdir(), wait: statusWait }))
     return { id: own ? p.id : 'cli-' + p.id, name: p.name, models: [...p.models], async ask(model, messages) {
       if (!p.models.includes(model)) throw Error('Unsupported CLI model')
       const input = JSON.stringify(messages)
       if (typeof input !== 'string' || Buffer.byteLength(input) > limit) throw Error('CLI input is too large or invalid')
       const cwd = await mkdtemp(join(tmpdir(), 'mogup-scene-'))
       try {
-        const { code, out, err } = await launch(await program(), p.args.map(a => a.replaceAll('{model}', model)), { env: cleanEnv, cwd, input, wait })
+        const { code, out, err } = await launch(await program(), p.args.map(a => a.replaceAll('{model}', model)), { env: await online(), cwd, input, wait })
         if (code === 0) return out
         // Claude Code says it on stdout and exits with 1.
         const reason = reasons.find(([, words]) => words.test(out + err))?.[0] || 'FAILED'
+        if (reason === 'LIMIT') throw Object.assign(failure(reason), { until: resetTime(out + err) })
         throw failure(own && reason === 'LOGIN' && await status(p.account.fixed).catch(() => false) ? 'TOKEN' : reason)
       } finally { await rm(cwd, { recursive: true, force: true }) }
     }, ...(own ? {
@@ -173,7 +209,11 @@ export function sceneCLIs(env = process.env, { wait = timeout, statusWait = stat
         try { return await status(p.account.ready) ? 'ready' : 'signedOut' }
         catch (error) { return { NOT_INSTALLED: 'unavailable', OUTDATED: 'outdated' }[error.code] || 'error' }
       },
-      open: async () => openTerminal([await program(), ...p.account.signIn], env, start),
+      async open(signal) {
+        const file = await program(), network = await systemProxy()
+        signal?.throwIfAborted()
+        return openTerminal([file, ...p.account.signIn], { ...env, ...network }, start)
+      },
       install: installer(p.id, find),
     } : {}) }
   })

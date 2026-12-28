@@ -3,6 +3,7 @@ import atexit,sys,threading,os,tempfile,subprocess,shutil,socket,uuid,ast,argpar
 from contextlib import contextmanager,nullcontext
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+ThreadingHTTPServer.request_queue_size=128   # the page asks for all its scripts at once; the usual 5 are refused on a busy computer
 from functools import partial
 from playwright.sync_api import sync_playwright
 root=Path(os.getenv('MOGUP_TEST_ROOT',Path(__file__).resolve().parents[2]));out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
@@ -16,9 +17,12 @@ shared_profile=holder.name
 rows=[];errors=[]
 with isolated_browser() as ctx:
  p=ctx.pages[0];p.set_viewport_size({'width':1536,'height':960});ev=p.evaluate;p.on('pageerror',lambda e:errors.append(str(e)));p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
- transport=[]
+ transport=[];live=[]
  def worker(route):
   d=route.request.post_data_json
+  # Before an export the editor only asks whether Blender is there: no scene in it.
+  if d.get('check'):return route.fulfill(status=204)
+  if d.get('live'):live.append(d)
   if not d.get('live'):transport.append({'warnings':d.get('materialFallbacks',[]),'base':{k:d['items'][0]['surfaces'][0].get(k) for k in ('rough','metal','coat','coatRough')},'single':d.get('singlePass',False)})
   route.fulfill(status=503,body='isolated QA: no runtime worker')
  p.route('**/render/final',worker)
@@ -31,11 +35,18 @@ with isolated_browser() as ctx:
    p.locator('#panel [data-do="catalogGroup:'+('optics' if fx.startswith('film.') else 'base')+'"]').click()
    p.locator('#panel [data-do="shellFinish:'+fx+'"]').last.click(timeout=45000)
    for mode in (['','simple'] if k=='can' else ['']):
-    ev("m=>{setRT(m);draw(false,false)}",mode)
+    asked=len(live);ev("m=>{setRT(m);draw(false,false)}",mode)
     for angle in [-22,32]:
-     row=ev("""arg=>{const o=current();cur.s.angle=arg.angle;draw(false,false);const m=models[0];if(rtMode!==arg.mode||m.gpu.tracing!==Boolean(arg.mode)||o.surfaceFinishId!==arg.fx)throw Error('Wrong active mode');return {raw:photo.toDataURL(),base:o.color,label:o.logo,surface:m.gpu.surfaces[0],mode:rtMode,film:liveFilm(o)}}""",dict(angle=angle,mode=mode,fx=fx))
+     row=ev("""arg=>{const o=current();cur.s.angle=arg.angle;draw(false,false);const m=models[0];if(rtMode!==arg.mode||m.gpu.tracing||o.surfaceFinishId!==arg.fx)throw Error('Wrong active mode');return {raw:photo.toDataURL(),base:o.color,label:o.logo,surface:m.gpu.surfaces[0],mode:rtMode,film:liveFilm(o)}}""",dict(angle=angle,mode=mode,fx=fx))
      name=f"{k}-{fx}-{mode or 'studio'}-{angle}";(out/(name+'.png')).write_bytes(base64.b64decode(row.pop('raw').split(',')[1]));assert row['base']=='#354057' and (k!='can' or row['label']=='TONE')
      rows.append(dict(name=name,**row));print(name,flush=True)
+    # Under Fast lies the ordinary 3D view, the ray traced frame itself is asked of Cycles.
+    if mode:
+     for _ in range(150):
+      if len(live)>asked:break
+      p.wait_for_timeout(100)
+     assert len(live)>asked,'Fast did not ask Cycles for a frame'
+    else:assert len(live)==asked,'The ordinary view asked Cycles for a frame'
  # Cycles traces the colour travel itself, so neither pre-submit path warns. Keep the live scene intact.
  ev("()=>{setRT('');draw(false,false)}")
  p.locator('[data-bind=finishEffectPct]').last.evaluate("(el)=>{el.value=41;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}")
