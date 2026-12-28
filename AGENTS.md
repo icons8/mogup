@@ -12,9 +12,13 @@ Only the publisher releases signed builds, following [UPDATES.md](UPDATES.md). N
 personal data or client files to the repository. Public versions start at 0.3.0; lower numbers are for the publisher's
 private builds.
 
-In the development repository `main` is the stage: all work and checks land there, without force pushes. The open repository
-`icons8/mogup` first receives a clean snapshot of the files, without history, and only when the publisher approves it. Once
-its `main` is open, it changes only through a pull request approved by someone other than its author.
+All work happens in this repository. One change is one branch from the latest `main` and one pull request. Merge it with
+**Rebase and merge**, so that its commits and their authors stay in the history. Do not squash a pull request and do not put a
+whole version into one commit. If several people wrote a commit, name the others in its message with `Co-authored-by`.
+
+The two maintainers, [@Eugenius-S](https://github.com/Eugenius-S) and [@flagman](https://github.com/flagman), may also commit
+to `main` directly. Everyone else needs a pull request approved by someone other than its author. Nobody force pushes to
+`main`.
 
 Before adding an image, texture, font, light map or model, check the right to redistribute it and record the source and the
 license in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The rules for contributors are in

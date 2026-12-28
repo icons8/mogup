@@ -99,7 +99,7 @@ The workflow is [`.github/workflows/release.yml`](.github/workflows/release.yml)
 
 1. Check that `PUBLIC_KEY` in `native/desktop/public-feed.mjs` is the Ed25519 public key of Icons8 (SPKI DER in Base64). This line turns the channel on for new builds.
 2. Set up `icons8/mogup` in this order. Required reviewers need a public repository on our plan, so make it public first.
-   1. Protect `main`: changes only through a pull request approved by another person, no bypass.
+   1. Protect `main` with two rulesets. The first allows changes only through a pull request approved by another person; only the two maintainers can bypass it. The second blocks deletion and force pushes, with no bypass for anyone.
    2. Create the environments `release` and `publish`. In each, add the required reviewers, turn on **Prevent self-review**, turn off **Allow administrators to bypass configured protection rules**, and under **Deployment branches and tags** choose **Selected branches and tags** with the single branch `main`. GitHub creates a missing environment without any rules, so the workflow stops if one of these settings is different.
    3. Set **Pages → Source** to **GitHub Actions** and open the environment `github-pages` to `main` only.
    4. Start the **Test the release approvals** workflow from `main` with an account that is one of the reviewers and try to approve each of the two requests with the same account. GitHub must refuse both times. Then another reviewer approves both. A green run alone proves nothing: what counts is the two refusals. Repeat this after every change of the environments.
