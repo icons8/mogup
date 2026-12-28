@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
 const root=new URL('../',import.meta.url), source=f=>readFileSync(new URL(f,root),'utf8')
-const code=source('renderer.js'), c=vm.createContext({products:{}})
+const code=source('src/renderer.js'), c=vm.createContext({products:{}})
 vm.runInContext(code.slice(code.indexOf('const renderColorContract='),code.indexOf('let render\n')),c)
 const green=[.0545,.0823,.0194], amber=[.2542,.0704,.0060], pale=[.6172,.8632,.9560], white=[1,1,1], wall=.06
 const plain=(v)=>JSON.parse(JSON.stringify(v)), stain=(o,rgb,w=wall)=>plain(c.glassStain(o,rgb,w))
@@ -60,7 +60,7 @@ test('Final follows the tint of the editor',()=>{
     const s=plain(c.glassStain({glassTint:t},amber,0,sheet))
     s.volume.forEach((v,i)=>assert.ok(Math.abs(v*sheet-.24*s.film[i])<1e-9,'flat glass'))
   }
-  assert.match(source('final.js'),/\{volume,stain,film\}=glassStain\(o,g\.glassColor,wall,sheet\)/)
+  assert.match(source('src/final.js'),/\{volume,stain,film\}=glassStain\(o,g\.glassColor,wall,sheet\)/)
   assert.match(source('pilot/cycles.py'),/absorb=m\['absorb'\]/)
 })
 test('a preset with low absorption still reaches the vivid end',()=>{

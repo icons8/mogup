@@ -2,13 +2,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), studio = read('studio.js'), flow = read('flow.js')
+const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), studio = read('src/studio.js'), flow = read('src/flow.js')
 const cut = name => studio.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, flowNet, flowImages, mapPoint, openingOf} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  'const rad = Math.PI/180, flatModel = () => true', read('surfaces.js').match(/const formats = \{[\s\S]*?\n\}/)[0],
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  'const rad = Math.PI/180, flatModel = () => true', read('src/surfaces.js').match(/const formats = \{[\s\S]*?\n\}/)[0],
   flow.match(/const renamedModels[\s\S]*?\n(?=const retired)/)?.[0], flow.match(/const retiredModels = .*/)[0],
-  studio.match(/const printScale *=.*/)?.[0] || cut('printScale'), cut('printWindow'), cut('buildObject'), read('surface-flow.js'),
+  studio.match(/const printScale *=.*/)?.[0] || cut('printScale'), cut('printWindow'), cut('buildObject'), read('src/surface-flow.js'),
   'return {T, buildObject, flowNet, flowImages, mapPoint, openingOf}'].join('\n'))(globalThis)
 
 const cartons = ['boxGift', 'boxMailer', 'boxTuck', 'boxDrawer', 'boxSleeve', 'box']

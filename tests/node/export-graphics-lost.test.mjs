@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import english from '../../qa/english.cjs'
-const source = readFileSync(new URL('../../export.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../src/export.js', import.meta.url), 'utf8')
 
 // The export window on a graphics card that can die at an exact moment. As in the browser,
 // blank canvases still give files of the right size, and the page is told only later.

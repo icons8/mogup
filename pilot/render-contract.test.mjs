@@ -4,7 +4,7 @@ import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
 const root=new URL('../',import.meta.url), source=f=>readFileSync(new URL(f,root),'utf8')
 function contract() {
-  const code=source('renderer.js'), gpu=code.slice(code.indexOf('const renderColorContract='),code.indexOf('let render\n'))
+  const code=source('src/renderer.js'), gpu=code.slice(code.indexOf('const renderColorContract='),code.indexOf('let render\n'))
   const c=vm.createContext({strapSlot:11,products:{card:{material:'paper'},soft:{material:'wax'},device:{material:'plastic',device:true}}})
   vm.runInContext(gpu,c)
   return c

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { googleFonts, parseFaces } from '../../google-fonts.mjs'
+import { googleFonts, parseFaces } from '../../server/google-fonts.mjs'
 import { studioServer } from '../../server.mjs'
 
 const css = `/* latin */

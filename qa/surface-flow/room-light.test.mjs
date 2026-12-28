@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const {products, legendsOf, mark} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
   'const legendsOf = kind => buildProduct({...products[kind], kind}).children.at(-1).userData.legends',
-  `const mark = legends => { const surfaces = {9: {}}; ${read('final.js').match(/if\(legends\?\.room\).*/)[0]}; return surfaces[9].room }`,
+  `const mark = legends => { const surfaces = {9: {}}; ${read('src/final.js').match(/if\(legends\?\.room\).*/)[0]}; return surfaces[9].room }`,
   'return {products, legendsOf, mark}',
 ].join('\n'))(globalThis)
 

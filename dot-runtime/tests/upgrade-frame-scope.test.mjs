@@ -6,8 +6,8 @@ import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
 import {runInNewContext} from 'node:vm'
 import english from '../../qa/english.cjs'
-import {attachDotEditor} from '../../dot-native-editor.mjs'
-import {localConnectionDisclosure,localDelegationStore} from '../../dot-delegation-store.mjs'
+import {attachDotEditor} from '../../server/dot-native-editor.mjs'
+import {localConnectionDisclosure,localDelegationStore} from '../../server/dot-delegation-store.mjs'
 
 // Ordinary native IPC + real profile store, synthetic broker/renderer only.
 // No passkeys, Keychain, network, personal profile or real app process.
@@ -73,7 +73,7 @@ test('ordinary chat: restored structure-only first send works, paired revocation
  let state={paired:true,activeFrameConsent:true,previewAllowed:false,restored:true}
  const api={status:async()=>({ok:true,value:{...state}}),submit:async(...a)=>{signals.push(a);return {ok:true,value:{id:'job1'}}},job:async()=>({ok:true,value:{state:'complete',reply:'fixture ok'}})}
  const window={mogupDot:api},noop=()=>{}
- runInNewContext(readFileSync(new URL('../../mcp-dot-chat.js',import.meta.url),'utf8'),{window,document:{querySelector:q=>nodes[q],createElement:element},connections:[{provider:'dot'}],modelIndex:0,page:'editor',frameVisit:1,chatOwner:owner,thread:()=>history,conversation:noop,showAttachments:noop,setDraft:noop,markDirty:noop,sendState:noop,toast:noop,setInterval:noop,tr:english.tr})
+ runInNewContext(readFileSync(new URL('../../src/mcp-dot-chat.js',import.meta.url),'utf8'),{window,document:{querySelector:q=>nodes[q],createElement:element},connections:[{provider:'dot'}],modelIndex:0,page:'editor',frameVisit:1,chatOwner:owner,thread:()=>history,conversation:noop,showAttachments:noop,setDraft:noop,markDirty:noop,sendState:noop,toast:noop,setInterval:noop,tr:english.tr})
  await window.mogupDotSelected();assert.equal(history.length,0);assert.equal(nodes['#dotInlineStatus'].dataset.ready,'false')
  await window.mogupDotSend({query:'fixture',owner,entries:history,editing:true,media:[],visit:1})
  assert.equal(signals.length,1);assert.equal(history.at(-1).text,'fixture ok');assert.equal(nodes['#dotInlineStatus'].textContent,'Dot connected · no preview')

@@ -8,13 +8,13 @@ const slice = (source, from, to) => {
   assert(start >= 0 && end > start, from)
   return source.slice(start, end)
 }
-const flow = read('flow.js'), agent = read('agent.js'), app = read('app.js')
+const flow = read('src/flow.js'), agent = read('src/agent.js'), app = read('src/app.js')
 const load = (state = {}) => Function('state', `
   const {item} = state, tr = key => key, bound = (v,a,b) => Math.max(a, Math.min(b, v)), current = () => item
   const chatLaptop = o => o?.kind === 'laptopAir', flexibleSheet = kind => kind === 'sheetA4', sheetBends = o => flexibleSheet(o?.kind), flatSheet = {bendX:0,bendY:0,waveX:0,waveY:0}
   const openingOf = o => o?.controls ? {max: 100, half: 50, unit: '%', controls: o.controls} : ({folder: {max: 180, half: 110, unit: '°'}, box: {max: 100, half: 50, unit: '%'}, sticker: {max: 100, half: 50, unit: '%', names: 'peel'}, envelope: {max: 180, half: 110, unit: '°', sheet: true}})[({stickerRound: 'sticker', envelopeDL: 'envelope'})[o?.kind] ?? products[o?.kind]?.shape]
-  ${read('romanize.js')}
-  ${read('russian-requests.js')}
+  ${read('src/romanize.js')}
+  ${read('src/russian-requests.js')}
   ${read('assets/products.js')}
   ${slice(app, 'const kinds = {', 'const parts')}
   for (const p of Object.values(products)) kinds[p.id] = p.name
@@ -128,10 +128,10 @@ test('requests that need a new model', () => {
   for (const text of ['make the logo on the box 200 x 100','Make a logo for the box 200 x 100','make a light background','Make the background white','make the logo larger','thank you','open the box','close the envelope','scale the box to 200 x 100','peel the sticker','open the folder to 90']) assert(!chat.isModelRequest(text), text)
 })
 test('the instructions name the side each yaw sign turns to', () => {
-  assert(read('agent-context.js').includes('Left and right are as the viewer sees them: lowering yaw turns the front to the left, raising it to the right. If a sheet'))
+  assert(read('src/agent-context.js').includes('Left and right are as the viewer sees them: lowering yaw turns the front to the left, raising it to the right. If a sheet'))
 })
 test('image generation needs an explicit request', () => {
-  const context = read('agent-context.js')
+  const context = read('src/agent-context.js')
   const explicit = Function(slice(context, 'function explicitImageRequest(', '\n}\n') + '\n}\nreturn explicitImageRequest')()
   // The same requests as in case_agent_test.py, which needs a browser.
   for (const text of [

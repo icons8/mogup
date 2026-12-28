@@ -5,11 +5,11 @@ import {readFileSync} from 'node:fs'
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 // A box of the stated size stands in for the mesh, the camera is not needed here.
 const {products, productSize, modelScale, ownScale, itemMillimetres, isOutdoor, realSizes, appendSceneItem, replaceInScene} = Function(`
-  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}
+  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('src/products.js')}
   const copy = structuredClone, tr = key => key, MogupSceneActions = {instructions:''}, mugFocus = 1.16
-  ${read('floor-rule.js').replace("'use strict'", '')}
+  ${read('src/floor-rule.js').replace("'use strict'", '')}
   const hasFloor = s => s.bg !== null && !s.floating, lowestPoint = o => itemBox(o).min.y
-  ${read('agent-scene.js')}
+  ${read('src/agent-scene.js')}
   const replaceSceneItem =(o, kind) => { o.kind = kind }
   function itemBox(o) {
     const [w, h] = products[o.kind] ? productSize(products[o.kind]) : [80, 100]
@@ -107,9 +107,9 @@ const {showWhole, showOpening, edges, zoomStep} = Function(`
   const tr = key => key, MogupSceneActions = {instructions:''}, mugFocus = 1.16, rad = Math.PI / 180
   const bound = (n, a, b) => Math.min(b, Math.max(a, n))
   const itemBox = o => new T.Box3(new T.Vector3(...o.box[0]), new T.Vector3(...o.box[1]))
-  ${read('ortho.js')}
-  ${read('studio.js').match(/^function aimCamera[\s\S]*?^}/m)[0]}
-  ${read('agent-scene.js')}
+  ${read('src/ortho.js')}
+  ${read('src/studio.js').match(/^function aimCamera[\s\S]*?^}/m)[0]}
+  ${read('src/agent-scene.js')}
   function edges(s) {
     const eye = new T.PerspectiveCamera(32, 1, .1, 100), around = new T.Box3()
     aimCamera(eye, s, s.w, s.h)
@@ -204,8 +204,8 @@ test('a press of plus and a press of minus undo each other, and the number alway
 
 test('the panel names the ratio of a design in small numbers', () => {
   const designRatio = Function(`
-    ${read('app.js').match(/const ratio = [\s\S]*?\n}/)[0]}
-    ${read('surfaces.js').match(/function designRatio\([\s\S]*?\n}/)[0]}
+    ${read('src/app.js').match(/const ratio = [\s\S]*?\n}/)[0]}
+    ${read('src/surfaces.js').match(/function designRatio\([\s\S]*?\n}/)[0]}
     return designRatio`)()
   const label = (w, h) => designRatio(w * .0211363, h * .0211363)
   assert.equal(label(220, 110), '2:1')
@@ -215,7 +215,7 @@ test('the panel names the ratio of a design in small numbers', () => {
   assert.equal(label(302.4, 198.6), '213:140', 'nothing simple within 1%')
 })
 test('every sheet of the A series carries one name, whatever its rounding', () => {
-  const aSeries = Function(read('surfaces.js').match(/const aSeries = .*/)[0]+'\nreturn aSeries')()
+  const aSeries = Function(read('src/surfaces.js').match(/const aSeries = .*/)[0]+'\nreturn aSeries')()
   for (const [w, h] of [[420, 594], [297, 420], [210, 297], [148, 210], [105, 148], [297, 210]]) assert.ok(aSeries(w, h), `${w} × ${h}`)
   for (const [w, h] of [[99, 210], [216, 279], [90, 50], [330, 360], [7, 5]]) assert.ok(!aSeries(w, h), `${w} × ${h}`)
 })

@@ -7,9 +7,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { findProgram, openTerminal, sceneCLIs } from '../../scene-cli.mjs'
+import { findProgram, openTerminal, sceneCLIs } from '../../server/scene-cli.mjs'
 import { studioServer } from '../../server.mjs'
-import { resetTime } from '../../codex.mjs'
+import { resetTime } from '../../server/codex.mjs'
 
 const script = `let data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => console.log(JSON.stringify({data, model: process.argv[1], env: process.env, cwd: process.cwd()})))`
 const stubProfile = { id: 'stub', name: 'Stub', command: process.execPath, args: ['-e', script, '{model}'], models: ['small'] }
@@ -111,7 +111,7 @@ test('Claude Code gets the proxy of the person or of the system, a program of th
 })
 
 test('words around the JSON of a model do not hide it, an example in an answer is not a command', () => {
-  const source = readFileSync(new URL('../../agent.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../src/agent.js', import.meta.url), 'utf8')
   const start = source.indexOf('function agentJSON')
   const agentJSON = Function(source.slice(start, source.indexOf('async function postAgent', start)) + 'return agentJSON')()
   const answer = { execute: true, tools: [{ name: 'x' }], reply: 'Done {now}' }, json = JSON.stringify(answer)
@@ -411,7 +411,7 @@ test('the editor connects Claude Code after the person signs in, and never signs
 
 // The part of agent.js that keeps the connection, with the storage of one page. A new server is a new start of Mogup.
 function page(origin, storage, request = fetch) {
-  const source = readFileSync(new URL('../../agent.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../src/agent.js', import.meta.url), 'utf8')
   const part = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)))
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }
   const send = (path, options) => request(origin + path, options && { ...options, headers: { ...options.headers, Origin: origin } })

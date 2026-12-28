@@ -41,8 +41,8 @@ def main(b,old=False):
         if name=='voice':
             uploads.append((r.request.headers.get('content-type'),r.request.post_data_buffer));(out/'captured-test.webm').write_bytes(uploads[-1][1])
             return r.fulfill(status=voiceCode[0],json={'text':'test transcription'} if voiceCode[0]==200 else {'error':'Service unavailable'})
-        if old and name in ['agent.css','agent.js','index.html','mcp-dot-chat.js']:
-            data=subprocess.check_output(['git','show','62f00f6:'+name],cwd=root)
+        if old and name in ['src/agent.css','src/agent.js','index.html','src/mcp-dot-chat.js']:
+            data=subprocess.check_output(['git','show','62f00f6:'+name.removeprefix('src/')],cwd=root)
             return r.fulfill(body=data,content_type={'css':'text/css','html':'text/html','js':'application/javascript'}[name.split('.')[-1]])
         file=root/name
         if not file.is_file():return r.fulfill(status=404,body='not found')
@@ -51,7 +51,7 @@ def main(b,old=False):
     p.on('console', lambda m:print('CONSOLE',m.text,flush=True) if m.type=='error' else None)
     p.route('**/agent',respond);p.route('**/voice',respond)
     if old:
-        for name in ['agent.js','agent.css','mcp-dot-chat.js']:
+        for name in ['src/agent.js','src/agent.css','src/mcp-dot-chat.js']:
             p.route('**/'+name,respond)
     p.add_init_script("""window.paired=false;window.submissions=[];window.jobState='complete';
     window.refsVersion=0;window.mogupDot={get referenceImagesVersion(){return window.refsVersion},status:async()=>({ok:true,value:{paired:window.paired,activeFrameConsent:window.paired,previewAllowed:true,referenceImagesVersion:window.refsVersion}}),
@@ -119,7 +119,7 @@ def main(b,old=False):
 def browser_voice_fallbacks(b):
     c=b.new_context();p=c.new_page()
     p.set_content('<form id="field"></form><input id="text" value="draft">')
-    for asset in ['i18n.js','i18n/en.js','chat-voice.js']:p.add_script_tag(path=str(root/asset))
+    for asset in ['src/i18n.js','i18n/en.js','src/chat-voice.js']:p.add_script_tag(path=str(root/asset))
     p.evaluate("""()=>{window.services={voice:false};window.start=()=>mogupVoice.open({host:field,cloud:false,
       disabled:false,current:()=>true,focus:()=>{},receive:t=>text.value+=' '+t,language:'en'});
       window.speechCalls=0;class Speech{

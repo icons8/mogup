@@ -179,6 +179,8 @@ desktop app in `native/desktop` is the same editor in Electron.
 | `native` | The desktop app and its icon |
 | `pilot` | Ray tracing in Blender |
 | `qa`, `release` | Checks of single features and of releases |
+| `server` | Modules of the local server and of the desktop app. The server itself is `server.mjs` in the root |
+| `src` | Scripts and styles of the page, loaded by `index.html` |
 | `tests` | Node and browser tests of the editor |
 | `ui-kits` | The source of the chat field |
 

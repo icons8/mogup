@@ -5,8 +5,8 @@ const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8')
 const {T, StudioCamera, aimCamera, cyclesLens} = Function(`
   ${read('assets/geometry.js')}
   const mugFocus = 1.16, rad = Math.PI / 180
-  ${read('ortho.js').replace('camera.flat ?', 'eyeOf(s).flat ?').replaceAll(/\bcamera\.(flat|far)/g, 'eyeOf(s).$1')}
-  ${read('studio.js').match(/^function aimCamera[\s\S]*?^}/m)[0]}
+  ${read('src/ortho.js').replace('camera.flat ?', 'eyeOf(s).flat ?').replaceAll(/\bcamera\.(flat|far)/g, 'eyeOf(s).$1')}
+  ${read('src/studio.js').match(/^function aimCamera[\s\S]*?^}/m)[0]}
   const eyeOf = s => {const eye = new StudioCamera(32, 1, .1, 100); aimCamera(eye, s, s.w, s.h); return eye}
   return {T, StudioCamera, aimCamera, cyclesLens}`)()
 const frame = {w:1280, h:960, angle:45, elev:35.264, fov:32, zoom:.8, px:.11, py:-.07, cameraRoll:7, cameraX:.4, cameraY:-.3, cameraZ:.6, focusY:1.8, items:[]}

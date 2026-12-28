@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,sign} from 'node:crypto'
-import {verifyAllowance} from '../../dot-trust.mjs'
+import {verifyAllowance} from '../../server/dot-trust.mjs'
 // Every path of the policy begins with /, Windows has a policy of its own.
 const posix={skip:process.platform==='win32' && 'a policy with paths of macOS'}
 const {publicKey,privateKey}=generateKeyPairSync('ed25519')

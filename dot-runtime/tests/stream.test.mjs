@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PassThrough} from 'node:stream'
-import {verifiedStream} from '../../dot-stream.mjs'
+import {verifiedStream} from '../../server/dot-stream.mjs'
 test('stream refuses unverified peers before any data transfer',()=>assert.throws(()=>verifiedStream(new PassThrough(),new PassThrough()),/NOT_VERIFIED/))
 test('authenticated stream handles split/coalesced frames, then invalid input closes safely',()=>{
  const incoming=new PassThrough(),outgoing=new PassThrough(),messages=[]

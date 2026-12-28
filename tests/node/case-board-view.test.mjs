@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-const source = readFileSync(new URL('../../case-board-view.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../src/case-board-view.js', import.meta.url), 'utf8')
 // The real mountBoard on a page of stand-ins. The timers and the size of the sheet wait for the test.
 function page() {
   const timers = [], watches = [], works = [], painted = []

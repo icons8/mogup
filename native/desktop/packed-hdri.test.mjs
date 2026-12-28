@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {files,readStaticAsset} from '../../server.mjs'
-import {packedLimits} from '../../static-assets.mjs'
+import {packedLimits} from '../../server/static-assets.mjs'
 test('lossless HDRI has the same bytes and URL; the archive remains private and other assets are not substituted',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'mogup-pack-'));t.after(()=>rm(dir,{recursive:true,force:true}))
   const assets=join(dir,'assets'), base=pathToFileURL(join(dir,'server.mjs'))

@@ -6,7 +6,7 @@ import {randomUUID,createHash} from 'node:crypto'
 import {runInNewContext} from 'node:vm'
 import {createDotService} from '../dot-v3-service.mjs'
 import {createPrivateHTTP} from '../dot-v3-http.mjs'
-import {attachDotEditor} from '../../dot-native-editor.mjs'
+import {attachDotEditor} from '../../server/dot-native-editor.mjs'
 import {fingerprint,standardCatalog} from '../../release/compatibility/mac-dot-catalog.mjs'
 import english from '../../qa/english.cjs'
 
@@ -49,13 +49,13 @@ test('home Send -> draft -> preload -> native editor -> job_get: owner text and 
  const native=(op,arg)=>handler({sender:web,senderFrame:web.mainFrame},op,arg)
  await native('reconnect')
  const window={}
- runInNewContext(source('dot-preload.cjs'),{process:{argv:['--mogup-dot-v3-preload']},require:()=>({contextBridge:{exposeInMainWorld:(k,v)=>window[k]=v},ipcRenderer:{invoke:(_,op,arg)=>native(op,arg)}})})
+ runInNewContext(source('server/dot-preload.cjs'),{process:{argv:['--mogup-dot-v3-preload']},require:()=>({contextBridge:{exposeInMainWorld:(k,v)=>window[k]=v},ipcRenderer:{invoke:(_,op,arg)=>native(op,arg)}})})
  const nodes={},element=()=>({dataset:{},append(...children){for(const c of children)nodes['#'+c.id]=c},setAttribute(){}})
  nodes['#conversation']=element()
  const input={name:'PRIVATEFILE.jpg',frames:[photo]},home={draft:q,media:[input],chat:[]},draft={draft:'',media:[],chat:[]}
  const ui={window,document:{querySelector:s=>nodes[s],createElement:element},connections:[{provider:'dot'}],modelIndex:0,page:'projects',brief:null,frameVisit:0,cur:null,chatOwner:home,thread:()=>ui.chatOwner.chat,conversation:noop,showAttachments:noop,setDraft:s=>{ui.chatOwner.draft=s},markDirty:noop,sendState:noop,toast:assert.fail,setInterval:noop,tr:english.tr}
  window.mogupDrafts={openForAgent:()=>{ui.page='editor';ui.cur={};ui.chatOwner=draft;ui.frameVisit=1;return true}}
- runInNewContext(source('mcp-dot-chat.js'),ui)
+ runInNewContext(source('src/mcp-dot-chat.js'),ui)
  await window.mogupDotSend({query:q,owner:home,entries:home.chat,editing:false,media:home.media,visit:0})
  assert.equal(replies.length,1);assert.equal(inputs.length,1);assert.equal(draft.chat.at(-1).text,'Saw the synthetic reference.');assert.equal(draft.draft,'');assert.equal(draft.media.length,0)
  assert.deepEqual(Object.keys(events[0].data).sort(),['device_id','job_id'])

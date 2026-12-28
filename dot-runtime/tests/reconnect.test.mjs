@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {servePeers} from '../peer-loop.mjs'
 import {createDotService} from '../dot-v3-service.mjs'
-import {privateIPC} from '../../dot-ipc.mjs'
-import {attachDotEditor} from '../../dot-native-editor.mjs'
+import {privateIPC} from '../../server/dot-ipc.mjs'
+import {attachDotEditor} from '../../server/dot-native-editor.mjs'
 const tick=()=>new Promise(r=>setImmediate(r))
 async function until(done){for(let k=0;k<400&&!done();k++)await new Promise(r=>setTimeout(r,5));assert.ok(done(),'condition was not reached')}
 function relay({denied=null,exits=true}={}){

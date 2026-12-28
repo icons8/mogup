@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 process.chdir(__dirname)
 const { T, buildProduct, sweep, keyLabels, keyIcons } = Function(
-  ['../assets/geometry.js', '../assets/garments.js', '../products.js'].map(f => fs.readFileSync(f, 'utf8')).join('\n') +
+  ['../assets/geometry.js', '../assets/garments.js', '../src/products.js'].map(f => fs.readFileSync(f, 'utf8')).join('\n') +
     ';return {T,buildProduct,sweep,keyLabels,keyIcons}',
 )()
 

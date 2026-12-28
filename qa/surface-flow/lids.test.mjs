@@ -6,10 +6,10 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, products, openings, lids, openingOf, folded} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}`,
-  read('pilot-scenes.js').split('function materialSample')[0],
+  read('src/pilot-scenes.js').split('function materialSample')[0],
   `  return {T, buildObject, products, openings, lids, openingOf, folded}`,
 ].join('\n'))(globalThis)
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {attachDotEditor} from '../../dot-native-editor.mjs'
+import {attachDotEditor} from '../../server/dot-native-editor.mjs'
 function fake(){
  const web=new EventEmitter();web.isDestroyed=()=>false;web.getURL=()=> 'http://127.0.0.1:1234/';web.mainFrame={};web.send=()=>{}
  const win=new EventEmitter();win.webContents=web;win.isVisible=()=>true;win.isMinimized=()=>false

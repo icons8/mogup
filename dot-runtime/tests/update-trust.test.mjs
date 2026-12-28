@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {generateKeyPairSync,sign,createHash} from 'node:crypto'
-import {verifyAllowance,verifyRolePayload,verifyActiveEditor} from '../../dot-trust.mjs'
+import {verifyAllowance,verifyRolePayload,verifyActiveEditor} from '../../server/dot-trust.mjs'
 // Every path of the policy begins with /, Windows has a policy of its own.
 const posix={skip:process.platform==='win32' && 'a policy with paths of macOS'}
 const hash=x=>createHash('sha256').update(x).digest('hex')

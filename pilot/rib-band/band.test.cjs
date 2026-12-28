@@ -1,5 +1,5 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm'),path=require('node:path')
-const src=fs.readFileSync(path.join(__dirname,'../../studio-finish.js'),'utf8')
+const src=fs.readFileSync(path.join(__dirname,'../../src/studio-finish.js'),'utf8')
 const ctx=vm.createContext({Uint8Array,Math,Number,Array,uploads:new Map(),print:()=>({canvas:{}}),tau:Math.PI*2,
  surface:(w,h)=>({drawImage(){},getImageData(){const a=new Uint8Array(w*h*4);for(let i=3;i<a.length;i+=4)a[i]=(i*19)%256;return{data:a}}}),
  randomSequence:seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)})
@@ -33,7 +33,7 @@ test('full body covers both ends; paper texture, alpha and print do not move',()
 })
 
 test('rib width is one reciprocal view of legacy frequency, not a second shader parameter',()=>{
- const ui=fs.readFileSync(path.join(__dirname,'../../app.js'),'utf8'), sandbox=vm.createContext({})
+ const ui=fs.readFileSync(path.join(__dirname,'../../src/app.js'),'utf8'), sandbox=vm.createContext({})
  vm.runInContext(ui.slice(ui.indexOf('function ribScaleForUI('),ui.indexOf('function amount(')),sandbox)
  const {ribScaleForUI:show,ribDensityFromUI:store}=sandbox
  assert.equal(show(undefined),100);assert.equal(store(100),100);assert.equal(show(75),133)

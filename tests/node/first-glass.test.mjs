@@ -20,7 +20,7 @@ function fakeContext(parallel = true) {
     gl[name] = (...a) => { gl.log.push([name, ...a.filter(x => typeof x !== 'object' || x?.real).map(x => x?.real || x)].join(' ')) }
   return gl
 }
-const make = Function('gl', cut(read('renderer.js'), 'function backgroundPrograms', 'async function initialize') + '\nreturn backgroundPrograms(gl)')
+const make = Function('gl', cut(read('src/renderer.js'), 'function backgroundPrograms', 'async function initialize') + '\nreturn backgroundPrograms(gl)')
 // What Filament does: the build, the first draw, and any draw after it.
 function build(gl, text) {
   const p = { name: text.length }, s = {}
@@ -94,7 +94,7 @@ test('a card whose shaders are being built lets the others go first', () => {
   const cards = [0, 1, 2, 3].map(i => ({ dataset: { preview: i } }))
   const shelf = { isConnected: true, querySelectorAll: () => cards }
   const flow = Function('requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'addEventListener', 'IntersectionObserver', 'render', 'dlg', 'page', 'samples', 'paint', 'document', `
-    ${cut(read('flow.js'), 'let shelfObserver', 'function shelfImage')}
+    ${cut(read('src/flow.js'), 'let shelfObserver', 'function shelfImage')}
     return loadShelf`)(
     f => later.push(f), () => {}, (f, ms) => timers.push([f, ms]), () => {}, () => {},
     class { constructor(f) { seen = f } observe() {} unobserve() {} disconnect() {} },

@@ -1,4 +1,4 @@
-import {privateIPC} from '../dot-ipc.mjs'
+import {privateIPC} from '../server/dot-ipc.mjs'
 import {createSceneHost} from './scene-mcp-host.mjs'
 // Runtime retains its own immutable account binding, secure store, callback and subscription.
 // A new editor attachment never creates a subscription, and no account material crosses IPC.

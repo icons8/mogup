@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import '../../romanize.js'
+import '../../src/romanize.js'
 
 // Russian names are written as romanize() returns them and turned back into Cyrillic here.
 const letters = 'A,B,V,G,D,E,ZH,Z,I,J,K,L,M,N,O,P,R,S,T,U,F,H,TS,CH,SH,SCH,,Y,,E,YU,YA'.split(',')
 const ru = text => text.replace(/SCH|ZH|TS|CH|SH|YU|YA|[A-Z]/g, letter => String.fromCodePoint(0x430 + letters.indexOf(letter)))
-const source = readFileSync(new URL('../../back-label.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+const source = readFileSync(new URL('../../src/back-label.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const start = source.indexOf('function localBackLabel'), end = source.indexOf('\n}\n', start) + 2
 assert(start >= 0 && end > start)
 const label = Function('amountUnits', 'labelMarket', source.slice(start, end) + '\nreturn localBackLabel')('ml|g', d => d.market)

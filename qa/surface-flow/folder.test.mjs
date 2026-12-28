@@ -5,13 +5,13 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, flowNet, flowHome, products, foldRest, folded} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
-  grab('surface-decals.js', 'canPlaceOnFace'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)),
+  grab('src/surface-decals.js', 'canPlaceOnFace'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device`,
-  read('surface-flow.js'), 'return {T, buildObject, flowNet, flowHome, products, foldRest, folded}',
+  read('src/surface-flow.js'), 'return {T, buildObject, flowNet, flowHome, products, foldRest, folded}',
 ].join('\n'))(globalThis)
 
 test('artwork on the back of a closed folder belongs to the side under it', () => {

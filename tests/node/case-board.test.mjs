@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-const source = readFileSync(new URL('../../case-board.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../src/case-board.js', import.meta.url), 'utf8')
 let marked = 0
 const board = Function('markDirty', source + '\nreturn {boardTiles, boardRects, boardSize, boardOf, boardFrames, editBoard, undoBoard, boardWindow, logoGround, boardGap, boardMost, boardOrder, boardSwap, stripCells, stripsOf, stripWhitish, tileAspect, withWhite, groundTones, boardColors, boardStrips, oklab}')(() => marked++)
 const kits = [[true, true], [true, false], [false, true], [false, false]]

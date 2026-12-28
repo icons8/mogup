@@ -41,7 +41,7 @@ async function mogup(t,scenario,answers=[]){
       './cycles.mjs':'export const finalFrame=0,logRendersTo=()=>{},stopFinal=()=>{},shutdownFinal=()=>stopRenders(),resumeFinal=()=>resumeRenders()',
       './server.mjs':'export const studioServer=()=>server(),localStyleRefs=async()=>{}','./codex.mjs':'export const loginCodex=0,codexCatalog=async()=>{},codexRequest=0',
       './mmx.mjs':'export const connectorProfiles=()=>[]','./image-providers.mjs':'export const proxyFetch=()=>{}','./install.mjs':'export const installer=()=>{}'}
-    const real={'./exit-question.mjs':${JSON.stringify(new URL('../../exit-question.mjs',import.meta.url).href)}}
+    const real={'./exit-question.mjs':${JSON.stringify(new URL('../../server/exit-question.mjs',import.meta.url).href)}}
     registerHooks({resolve:(name,context,next)=>real[name]?{url:real[name],shortCircuit:true}:stand[name]?{url:'data:text/javascript,'+encodeURIComponent(stand[name]),shortCircuit:true}:next(name,context)})
     const {start}=await import(${JSON.stringify(new URL('main.mjs',import.meta.url).href)})
     const wait=ms=>new Promise(done=>setTimeout(done,ms))
@@ -107,7 +107,7 @@ test('a window that ends again while it opens leads to the question, and only an
 })
 
 const text=async name=>(await readFile(new URL('../../'+name,import.meta.url),'utf8')).replaceAll('\r\n','\n')
-const flow=await text('flow.js'),recovery=await text('save-recovery.js'),hdri=await text('hdri.js'),dialog=await text('exit-dialog.js'),cases=await text('agent-context.js'),editing=await text('editing.js')
+const flow=await text('src/flow.js'),recovery=await text('src/save-recovery.js'),hdri=await text('src/hdri.js'),dialog=await text('src/exit-dialog.js'),cases=await text('src/agent-context.js'),editing=await text('src/editing.js')
 const slice=(from,to,source=flow)=>{const a=source.indexOf(from),b=source.indexOf(to,a);assert(a>=0&&b>a,from);return source.slice(a,b)}
 function page({works=true,untouched=false,draft='',names=['Mug'],rendering=false,activeExports=0,finalRunning=false}={}){
   return Function('works','untouched','draft','names','rendering','activeExports','finalRunning',`const window={addEventListener(_,ask){this.ask=ask}},tr=key=>key,projects=[],frames=names.map(name=>({s:{name},rendering})),frame=frames[0],cur=frame,db={},showSave=()=>{},head=()=>{},saveCause=()=>'the reason',reconnectStudio=async()=>{},caseChanged=()=>false,brandReads=new Set(),kitKnown=()=>true

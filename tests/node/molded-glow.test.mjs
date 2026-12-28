@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
-const renderer = read('./renderer.js'), polymer = read('./assets/polymer.mat')
+const renderer = read('src/renderer.js'), polymer = read('./assets/polymer.mat')
 const body = name => { const from = renderer.indexOf(`  function ${name}(`); return renderer.slice(from, renderer.indexOf('\n  }\n', from) + 4) }
 
 // A 40 x 20 x 40 block, its sides halved the way the editor does it.
@@ -54,7 +54,7 @@ test('the shader reads the rim the way the engine stores it: every second coordi
   assert.match(polymer, /1\.-getUV1\(\)\.y/)
 })
 test('every soft plastic of the library asks for the soft material, the ribbed vial and the keyrings too', () => {
-  const flow = read('./flow.js'), pilots = read('./pilot-scenes.js')
+  const flow = read('src/flow.js'), pilots = read('src/pilot-scenes.js')
   assert.match(flow, /\n  choosePolymer\(o\)\n/)
   assert.doesNotMatch(flow, /if \(p\.polymer\) choosePolymer/)
   assert.match(pilots, /products\.ampouleRibs=\{[^\n]*polymer:2/)
@@ -70,7 +70,7 @@ test('in the render a cream print on soft plastic stays cream under the lamp, a 
   assert.match(cycles, /printed=1\.\+\(dim\*GLOW_INK-1\.\)\*pale/)
 })
 test('the artwork of a neck strap gets as many rows as columns per unit of cloth, within the same pixel budget', () => {
-  const stickers = read('./stickers.js'), cut = name => stickers.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
+  const stickers = read('src/stickers.js'), cut = name => stickers.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
   const ctx = {translate() {}, scale(x, y) { this.sx = x; this.sy = y }}
   const print = new Function('ctx', `const surface = (w, h) => Object.assign(ctx, {w, h}), textureSize = () => [1536, 864], inkDeviceEdge = Infinity
     const inkSize = (size, k) => size.map(v => Math.floor(v * k)), finishProof = () => {}

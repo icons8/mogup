@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { havenGLB, havenList, havenHdriList, havenHDR } from '../../haven.mjs';
+import { havenGLB, havenList, havenHdriList, havenHDR } from '../../server/haven.mjs';
 const original = globalThis.fetch;
 after(() => { globalThis.fetch = original; });
 
@@ -80,7 +80,7 @@ test('HDRI from the CDN when the API is unavailable', async () => {
 
 test('the search finds whole words, or else words that begin so, never the middle of a word', () => {
   const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
-  const find = vm.runInNewContext(read('./romanize.js') + read('./haven.js') + '\nhavenFound')
+  const find = vm.runInNewContext(read('src/romanize.js') + read('src/haven.js') + '\nhavenFound')
   const assets = [['Cannon 01', 'Weapons/Artillery/Cannons props collection: smugglers_cove cast iron'], ['Enamel Mug', 'Tableware/Mugs & Cups'],
     ['Drinking Glasses', 'Tableware wine_glass'], ['Cardboard Box', 'Storage/Boxes'], ['Metal Toolbox', 'Tool Chests']].map(([name, tags]) => ({ name, tags }))
   const names = text => Array.from(find(assets, text), a => a.name)
@@ -108,7 +108,7 @@ test('the window says what became of a model in the save dialog', async () => {
     document: { createElement: () => { const link = { click() { links.push(link) } }; return link } }, URL: { createObjectURL: () => 'blob:' + ++answers, revokeObjectURL() {} }, setTimeout() {},
     fetch: async (_url, { body }) => ({ ok: true, json: async () => ['chair', 'sofa'].map(id => ({ id, name: id, tags: '' })),
       blob: async () => ({ size: JSON.parse(body).id.length * 1048576 }) }) })
-  const { havenBrowser, downloadDone } = vm.runInContext(read('./romanize.js') + read('./haven.js') + read('./export.js') + '\n;({ havenBrowser, downloadDone })', context)
+  const { havenBrowser, downloadDone } = vm.runInContext(read('src/romanize.js') + read('src/haven.js') + read('src/export.js') + '\n;({ havenBrowser, downloadDone })', context)
   const status = () => $('#havenStatus').textContent
   const get = async id => { await $('#havenResults').onclick({ target: { closest: () => ({ dataset: { glb: id } }) } }); return links.at(-1).href }
   await havenBrowser()

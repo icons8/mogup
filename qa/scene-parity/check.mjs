@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8')
-const {map,mix,settings}=new Function('const studioMaps={}, T={Color:class {constructor(v){this.rgb=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255)} toArray(){return this.rgb}}};'+read('assets/atelier-ibl.js')+'\n'+read('assets/world-rim-basis.js')+'\n'+read('world-rim.js')+'\nreturn {map:studioMaps.atelier,mix:assembledPanels,settings:studioAssemblySettings}')()
+const {map,mix,settings}=new Function('const studioMaps={}, T={Color:class {constructor(v){this.rgb=[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)/255)} toArray(){return this.rgb}}};'+read('assets/atelier-ibl.js')+'\n'+read('assets/world-rim-basis.js')+'\n'+read('src/world-rim.js')+'\nreturn {map:studioMaps.atelier,mix:assembledPanels,settings:studioAssemblySettings}')()
 const orig=map.ktx,originalSH=JSON.stringify(map.sh)
 test('original map untouched, neutral defaults need no decode or new SH, no accidental off-rig',()=>{
  for(const s of [{},{worldColor:'#ffffff',worldContrast:100,edgePanel:false,sidePanel:false},{edgePanel:true,edgePower:0}]){

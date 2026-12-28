@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const {T, products, models, screenShadow} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
   // A panel of 1 by 1 for every thing: only the choice of what shades is checked here.
   'const models = [], formats = new Proxy({}, {get: () => [0, 1, 1, .1]}), shadowSoftness = () => 50',
-  read('studio.js').match(/^const plusDarker = .*$/m)[0],
-  read('renderer.js').match(/ {2}function screenShadow\([\s\S]*?\n {2}}/)[0],
+  read('src/studio.js').match(/^const plusDarker = .*$/m)[0],
+  read('src/renderer.js').match(/ {2}function screenShadow\([\s\S]*?\n {2}}/)[0],
   'return {T, products, models, screenShadow}',
 ].join('\n'))(globalThis)
 

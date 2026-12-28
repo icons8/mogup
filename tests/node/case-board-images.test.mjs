@@ -22,8 +22,8 @@ function studio() {
     const storeBrandImage = (img, name) => { img.filename = name; const id = 'asset' + uploads.size; uploads.set(id, img); return id }
     const boardShown = () => false
     let project
-    ${read('case-board.js')}
-    ${read('case-board-images.js')}
+    ${read('src/case-board.js')}
+    ${read('src/case-board-images.js')}
     return { open: p => { project = p }, trouble: () => boardTrouble.text, boardFrames, boardContent, boardOf, boardSwap, boardMost, boardFill, editBoard, undoBoard, addBoardFiles, addedPictures, fitPicture, pictureRecord, picturePlace, pictureGround, picturePale, boardWithHole }`)(app, uploads, surface)
   return { ...board, uploads }
 }
@@ -132,7 +132,7 @@ test('a picture whose file is gone leaves no empty tile', () => {
   assert.deepEqual(b.boardContent(p).tiles.map(t => t.type), ['mockup', 'image'])
 })
 test('a case that is added to other saved work takes its pictures along under their new names', () => {
-  const source = read('save-recovery.js'), from = source.indexOf('function renumber('), to = source.indexOf('\n}\n', from) + 2
+  const source = read('src/save-recovery.js'), from = source.indexOf('function renumber('), to = source.indexOf('\n}\n', from) + 2
   const renumber = new Function(source.slice(from, to) + '\nreturn renumber')()
   const saved = { projects: [{ frames: [{ s: { bg: 1 } }], board: { format: 'wide', images: [{ id: 'asset0', tile: 2, key: 1 }, { id: 'asset4', tile: 3, key: 2, fit: true }] } }] }
   renumber(saved, new Map([['asset0', 'asset9']]), new Map())

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
-const source = ['packaging-finishes.js','any-material.js'].map(f => fs.readFileSync(new URL('../../'+f, import.meta.url), 'utf8')).join('\n')
+const source = ['src/packaging-finishes.js','src/any-material.js'].map(f => fs.readFileSync(new URL('../../'+f, import.meta.url), 'utf8')).join('\n')
 function execute(body) { return vm.runInNewContext(source+';'+body, {products:{}, MOGUP_ANGLE_COAT_V1:true}) }
 test('two physical finishes and two optical families use opt-in, clamped recipes',()=>{
   const result=execute(`(()=>{const o={kind:'can',color:'#354057'};selectShellFinish(o,'film.smooth');const d=liveFilm(o);o.finishEffectPct=1000;const max=liveFilm(o);o.finishEffectPct=0;const zero=liveFilm(o);selectShellFinish(o,'shell.enamel');return JSON.stringify([d,max,zero,liveFilm(o),o.color,Object.hasOwn(o,'finishEffectPct')])})()`)

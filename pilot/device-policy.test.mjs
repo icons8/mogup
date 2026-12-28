@@ -3,7 +3,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import {readFile} from 'node:fs/promises'
 const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8')
-const [settings,final]=await Promise.all([read('settings.js'),read('final.js')])
+const [settings,final]=await Promise.all([read('src/settings.js'),read('src/final.js')])
 function editor(platform,cache=new Map(),desktop=true,frame) {
   const doc={querySelector:()=>null,querySelectorAll:()=>[],body:{classList:{add(){}}},addEventListener(){}}
   const c=vm.createContext({navigator:{platform,userAgent:desktop?'Electron/45':'Web Browser'},

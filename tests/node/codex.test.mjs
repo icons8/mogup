@@ -7,7 +7,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { resolveCodexExecutable } from '../../codex.mjs'
+import { resolveCodexExecutable } from '../../server/codex.mjs'
 
 const execute = promisify(execFile)
 async function fixture(t) {
@@ -75,7 +75,7 @@ case "$1" in
 esac
 `)
   await chmod(binary, 0o755)
-  const url = pathToFileURL(join(import.meta.dirname, '../..', 'codex.mjs')).href
+  const url = pathToFileURL(join(import.meta.dirname, '../..', 'server/codex.mjs')).href
   const serverUrl = pathToFileURL(join(import.meta.dirname, '../..', 'server.mjs')).href
   const code = `
     Object.defineProperty(process, 'platform', {value:'win32'})
@@ -124,7 +124,7 @@ else echo 'Logged in using ChatGPT'; fi
   await chmod(codex, 0o755)
   const code = `
     const { writeFile } = await import('node:fs/promises')
-    const m = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../..', 'codex.mjs')).href)})
+    const m = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../..', 'server/codex.mjs')).href)})
     for (const [version, state] of [['0.1.2505172129', 'outdated'], ['codex-cli 0.10.0', 'outdated'], ['', 'error'], ['0.178.0', 'error'], ['fails', 'error'], ['hangs', 'error'], ['codex-cli 0.11.0', 'ready'], ['codex-cli 0.178.0-alpha.3', 'ready']]) {
       await writeFile(${JSON.stringify(says)}, version)
       const got = await m.loginState(undefined, version === 'hangs' ? 1000 : undefined)
@@ -151,7 +151,7 @@ elif [ "$2" = status ]; then echo 'Not logged in'; exit 1; fi
     XDG_SESSION_TYPE: 'wayland', XDG_DATA_DIRS: '/usr/share', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/bus', BROWSER: 'firefox' }
   const code = platform => `
     Object.defineProperty(process, 'platform', { value: '${platform}' })
-    const m = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../..', 'codex.mjs')).href)})
+    const m = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../..', 'server/codex.mjs')).href)})
     await m.loginCodex().then(() => { throw Error('signed in') }, e => { if (!/Could not sign in/.test(e.message)) throw e })
   `
   const { readFile } = await import('node:fs/promises')
@@ -186,7 +186,7 @@ esac; fi
   const code = `
     const { writeFile, readFile } = await import('node:fs/promises')
     const { deepEqual, equal } = (await import('node:assert')).strict
-    const { codexRequest, loginCodex } = await import(${url('codex.mjs')})
+    const { codexRequest, loginCodex } = await import(${url('server/codex.mjs')})
     const { studioServer } = await import(${url('server.mjs')})
     const server = studioServer({}, fetch, codexRequest, { login: loginCodex }).listen(0, '127.0.0.1')
     await new Promise(done => server.once('listening', done))
@@ -221,7 +221,7 @@ esac; fi
 })
 
 test('image result belongs to one successful thread, with or without image item', async t => {
-  const {turnImage} = await import('../../codex.mjs')
+  const {turnImage} = await import('../../server/codex.mjs')
   const dir = await fixture(t), id = '12345678-1234-1234-1234-123456789012'
   const start = {type:'thread.started',thread_id:id}, done = {type:'turn.completed'}
   const events = [start,done]
@@ -269,7 +269,7 @@ test('image result belongs to one successful thread, with or without image item'
 })
 
 test('an error before a completed turn does not lose the image', async t => {
-  const {turnImage} = await import('../../codex.mjs')
+  const {turnImage} = await import('../../server/codex.mjs')
   const dir = await fixture(t), empty = await fixture(t), id = '12345678-1234-1234-1234-123456789012', since = Date.now()
   const start = {type:'thread.started',thread_id:id}, done = {type:'turn.completed'}
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGP4/x8AAwAB//wl3FEAAAAASUVORK5CYII=','base64')
@@ -320,7 +320,7 @@ test('request adapts subagent flags to CLI help and reports incompatible CLI saf
   const dir = await fixture(t)
   const binary = join(dir, 'codex')
   const log = join(dir, 'args')
-  const url = pathToFileURL(join(import.meta.dirname, '../..', 'codex.mjs')).href
+  const url = pathToFileURL(join(import.meta.dirname, '../..', 'server/codex.mjs')).href
   for (const mode of ['modern', 'old', 'broken', 'no-controls']) {
     await put(binary, `#!/bin/sh
 if [ "$1" = --version ]; then echo 'codex-cli 0.177.3'; exit 0; fi

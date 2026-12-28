@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 // The frame of the main artwork stands where the print is on the mesh, for every model.
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
-const editing = read('editing.js'), start = editing.indexOf('// The mesh of the main artwork')
+const editing = read('src/editing.js'), start = editing.indexOf('// The mesh of the main artwork')
 const placing = editing.slice(start < 0 ? editing.indexOf('function surfaceWorld') : start, editing.indexOf('function surfacePoint'))
 const {T, products, buildProduct, surfaceWorld, printScale} = Function(`
-  ${read('assets/geometry.js')}\n${read('assets/garments.js')}\n${read('assets/products.js')}\n${read('products.js')}
+  ${read('assets/geometry.js')}\n${read('assets/garments.js')}\n${read('assets/products.js')}\n${read('src/products.js')}
   const formats = {}, tau = Math.PI * 2, printWindow = () => ({top: 0, height: 1152})
   const printScale = kind => { const [w, h] = products[kind].opening; return 2048 / 1152 * h / w }
   ${placing}

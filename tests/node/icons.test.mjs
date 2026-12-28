@@ -31,7 +31,7 @@ const names = text => [...text.matchAll(/['"]([A-Z]\w*)['"]/g)].map(m => m[1])
 
 test('every icon the interface asks for is in the set', () => {
   const asked = []
-  for (const file of readdirSync(new URL('../../', import.meta.url)).filter(f => f.endsWith('.js'))) {
+  for (const file of ['mcp-contract.js', ...readdirSync(new URL('../../src/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'src/' + f)]) {
     const code = read(file)
     for (const m of code.matchAll(/(?<![\w.$]|function )(icon|ico|sceneGroup|groupHeader|disclosure|rowContent|menu|tab|handle|action|nav|option)\(/g)) {
       const argument = args(code, m.index + m[0].length)[helpers[m[1]]]?.trim()
@@ -46,9 +46,9 @@ test('every icon the interface asks for is in the set', () => {
     assert.equal(found.length, count, file)
     asked.push(...found.map(name => [name, file]))
   }
-  table('app.js', /const tools = \[[\s\S]*?\n  \]/, 5)
-  table('flow.js', /const categories = \[[\s\S]*?\n\]/, 10)
-  asked.push(...names(read('editing.js').match(/const centerTool = .*/)[0]).map(name => [name, 'editing.js']))
+  table('src/app.js', /const tools = \[[\s\S]*?\n  \]/, 5)
+  table('src/flow.js', /const categories = \[[\s\S]*?\n\]/, 10)
+  asked.push(...names(read('src/editing.js').match(/const centerTool = .*/)[0]).map(name => [name, 'src/editing.js']))
   assert.ok(asked.length > 200, `only ${asked.length} icons found`)
   assert.deepEqual(asked.filter(([name]) => !icons[name]).map(entry => entry.join(' ')), [])
 })

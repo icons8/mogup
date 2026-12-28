@@ -4,13 +4,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
-const flow = read('flow.js'), from = flow.indexOf('for (const [i,s] of samples.entries())')
+const flow = read('src/flow.js'), from = flow.indexOf('for (const [i,s] of samples.entries())')
 const {samples, products, productSize, productScale, folded, foldAngle, foldYaw, openingOf} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  grab('app.js', 'keepTurn'), read('app.js').match(/const turnOf = .*/)[0],
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  grab('src/app.js', 'keepTurn'), read('src/app.js').match(/const turnOf = .*/)[0],
   `const samples = ['box', ...Object.keys(products)].map(kind => ({items: [{kind, x: 0, y: 0, z: 0, yaw: 0}]}))
   const vialFinishes = {}, sampleFinishes = {}, sampleZooms = {}, sampleShifts = {}, glassGrounds = {}, tones = {}, copy = structuredClone, styleSample = () => {}, finishSamplePaper = () => {}`,
-  grab('flow.js', 'layBox'),
+  grab('src/flow.js', 'layBox'),
   flow.slice(from, flow.indexOf('for (const s of [...variants', from)),
   'return {samples, products, productSize, productScale, folded, foldAngle, foldYaw, openingOf}',
 ].join('\n'))(globalThis)

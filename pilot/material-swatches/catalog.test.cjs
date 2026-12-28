@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
 const c=vm.createContext({products:{can:{material:'metal'},tote:{material:'fabric'},vial:{material:'glass'},page:{material:'paper'},phone:{device:true}},formats:{page:[1,2],phone:[1,2]},window:{},MOGUP_ANGLE_COAT_V1:true,tr:x=>x,builtInName:x=>x,crypto:require('node:crypto').webcrypto})
-for(const f of ['fine-paper.js','cloth-finishes.js','packaging-finishes.js','any-material.js','catalog-finishes.js','pilot-scenes.js','material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
+for(const f of ['src/fine-paper.js','src/cloth-finishes.js','src/packaging-finishes.js','src/any-material.js','src/catalog-finishes.js','src/pilot-scenes.js','src/material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
 vm.runInContext("const finishes=[['Matte',6,0],['Satin',42,14],['Gloss',88,0],['Metal',76,96]];const localStorage={v:new Map(),getItem(k){return this.v.get(k)},setItem(k,v){this.v.set(k,v)}}",c)
 c.setMaterialColor=(o,slot,v)=>{o[slot]=v}
 const object=kind=>({kind,color:'#10cca2',cap:'#191919',ring:'#606060',logo:'art',layers:{logo:{sx:.91,x:415}},glass:false,gloss:45,metal:15,finishMap:'ribs',tangentMap:'user-image',repeatMap:157,x:3,y:12,roll:69,shine:76,wallScale:144,baseScale:113})

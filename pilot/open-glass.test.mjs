@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs'
 const root=new URL('../',import.meta.url), source=f=>readFileSync(new URL(f,root),'utf8')
 const c=vm.createContext({})
 vm.runInContext(source('assets/products.js')+'\nglobalThis.products=products',c)
-const code=source('renderer.js'), rule=code.match(/const turned=.*/)[0]
-const wide=source('liquid.js').match(/const wideJar = .*\nconst openGlass = .*/)[0]
+const code=source('src/renderer.js'), rule=code.match(/const turned=.*/)[0]
+const wide=source('src/liquid.js').match(/const wideJar = .*\nconst openGlass = .*/)[0]
 const shape=(spec,tone='PBR_NEUTRAL')=>vm.runInNewContext(`${wide}\n${rule};({turned:!!turned,open:!!open})`,{item:{},spec,sceneTone:()=>tone,f:{}}), shell=kind=>shape(c.products[kind])
 
 test('every round glass vessel is drawn as a hollow wall, not as a flat sheet',()=>{
@@ -24,7 +24,7 @@ test('a jar with a wide neck is an open glass under its lid, a bottle is not',()
   assert.equal(shape(jar).open,true)
   assert.equal(shape({...jar,strainer:{}}).open,false)
   assert.equal(shape({...jar,profile:[[42.8,0],[42.8,54.9],[30,74]]}).open,false)
-  const mouth=source('renderer.js').match(/setFloatParameter\('mouth', (.*)\)\n/)[1]
+  const mouth=source('src/renderer.js').match(/setFloatParameter\('mouth', (.*)\)\n/)[1]
   const value=(kind,tone)=>vm.runInNewContext(`${wide}\n${rule};${mouth}`,{item:{},spec:c.products[kind] ?? jar,sceneTone:()=>tone,f:{}})
   assert.deepEqual(['cupGlass','jar','ampoule','flaskStrainer','dropperRound'].map(k=>value(k,'PBR_NEUTRAL')),[1,2,0,-1,-2])
   // An older project keeps its picture.

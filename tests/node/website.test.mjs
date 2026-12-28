@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import { EventEmitter } from 'node:events';
-import { inThread, pageStyles, pageText, safeSvg, siteDetails, siteFonts, siteImages, websiteKit } from '../../website.mjs';
+import { inThread, pageStyles, pageText, safeSvg, siteDetails, siteFonts, siteImages, websiteKit } from '../../server/website.mjs';
 
 test('rejects non-HTTPS, credentials and private addresses', async () => {
   for (const url of ['http://example.com', 'https://user:pass@example.com', 'https://127.0.0.1', 'https://169.254.169.254', 'https://192.168.1.1', 'https://[::1]']) {

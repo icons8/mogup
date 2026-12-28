@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { once } from 'node:events'
-import { isLanguageFile, LANGUAGE_LIMIT } from '../../languages.mjs'
+import { isLanguageFile, LANGUAGE_LIMIT } from '../../server/languages.mjs'
 import { studioServer } from '../../server.mjs'
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
@@ -31,7 +31,7 @@ function page(store = {}, agent = {}, disk) {
   const values = lists.map(name => ({ bgNames: ['Sage'], studioMaps: { roomtone: { name: 'Neutral fill' } },kinds: { box: 'Box' }, folders: { p: 'My things' } })[name] || [])
   const toasts = []
   const result = Function('XMLHttpRequest', 'fetch', 'document', 'localStorage', 'navigator', 'dlg', '$', 'postAgent', 'connections', 'modelIndex', 'services', 'accounts', 'toast', 'esc', 'redraw', 'showModel', 'icon', ...lists,
-    read('i18n.js') + read('i18n/en.js') + read('translate.js') +
+    read('src/i18n.js') + read('i18n/en.js') + read('src/translate.js') +
     '\nreturn {addLanguage,html:document.documentElement,tr,builtInName,english,storedLabel,dictionaries,checkTranslation,loadTranslation,readTranslation,savedTranslations,setLanguage,translationIds,translationSource,translationState,translationParts,translationRequest,translationReply,translationCost,findLanguage,runTranslation,sourceHash,parseTranslation,translationText,translationSource,sentTranslation,sendPage,languagePanel,switchLanguage,deleteLanguage,undeleteLanguage,get language(){return language},get problem(){return translationProblem},get translating(){return translating}}')(
     XMLHttpRequest, fetch, document, localStorage, { languages: ['en-US'], onLine: true }, { open: false, addEventListener() {} }, () => null, async (body, path, media, signal) => {
       signal.throwIfAborted()
@@ -306,12 +306,12 @@ test('the server translates beside the chat, one part at a time', async t => {
 // Page scripts share one scope: a name declared twice stops the whole second file, and only a browser shows it.
 test('translate.js declares no name that another page script already has', () => {
   const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
-  const files = [...page.matchAll(/<script src="([^"/]+\.js)"/g)].map(match => match[1])
-  assert.ok(files.includes('translate.js'))
+  const files = [...page.matchAll(/<script src="((?:src\/)?[^"/]+\.js)"/g)].map(match => match[1])
+  assert.ok(files.includes('src/translate.js'))
   const names = file => [...readFileSync(new URL('../../' + file, import.meta.url), 'utf8').matchAll(/^(?:const|let|var|class|(?:async )?function\*?) +([\w$]+)(.*)/gm)]
     .flatMap(([line, name, rest]) => /^(const|let)/.test(line) ? [name, ...[...rest.matchAll(/, ([\w$]+) = /g)].map(match => match[1])] : [name])
-  const own = new Set(names('translate.js'))
-  for (const file of files) if (file !== 'translate.js') assert.deepEqual(names(file).filter(name => own.has(name)), [], file)
+  const own = new Set(names('src/translate.js'))
+  for (const file of files) if (file !== 'src/translate.js') assert.deepEqual(names(file).filter(name => own.has(name)), [], file)
 })
 test('a language written from right to left turns the windows, and the page goes back with English', () => {
   const { addLanguage, setLanguage, html } = page()

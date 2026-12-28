@@ -5,12 +5,12 @@ import vm from 'node:vm'
 
 const read = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8')
 const cut = (text, name) => text.match(new RegExp(`^function ${name}\\(.*?^}`, 'ms'))[0]
-const flow = read('./flow.js'), studio = read('./studio.js')
+const flow = read('src/flow.js'), studio = read('src/studio.js')
 
 const page = () => {
   const c = vm.createContext({revision:0, projects:[], designs:[], userStyles:[], savedChatDrafts:() => [],
     brief:null, caseDrafts:[], caseChanged:() => false, brandKits:[], kitDraft:null})
-  vm.runInContext([cut(flow, 'keepOldShadow'), cut(flow, 'studioRecord'), cut(read('./shoot.js'), 'shootKey'),
+  vm.runInContext([cut(flow, 'keepOldShadow'), cut(flow, 'studioRecord'), cut(read('src/shoot.js'), 'shootKey'),
     studio.match(/^const plusDarker = .*$/m)[0], studio.match(/^const shadowOpacity = .*$/m)[0]].join('\n'), c)
   return c
 }

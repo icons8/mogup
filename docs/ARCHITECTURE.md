@@ -29,6 +29,9 @@ path tracing.
 
 ## Where things live
 
+In this table `.js` and `.css` files are in `src`, except `mcp-contract.js` in the root, and `.mjs` files are in `server`. `index.html` and
+`server.mjs` are in the root.
+
 | Files | Responsibility |
 | --- | --- |
 | `app.js`, `editing.js`, `settings.js`, `i18n.js` | Editor screens, inspector, canvas tools, settings, interface strings |
@@ -52,7 +55,9 @@ path tracing.
 | `mcp-*.js`, `dot-*.mjs`, `dot-runtime/` | Letting a personal Dot see and edit the open frame, see [DOT-INTEGRATION.md](DOT-INTEGRATION.md) |
 | `static-assets.mjs` | The list of files the server and the desktop package may ship |
 
-A new script has to be added to `index.html` and to `static-assets.mjs`; `tests/node/server.test.mjs` checks that every script of the page is served.
+A new script has to be added to `index.html` and to `server/static-assets.mjs`; `tests/node/server.test.mjs` checks that every script of the page
+is served. The desktop package has no `src` and `server` folders: `native/desktop/build.mjs` puts their files into its top folder and
+adjusts the links between them.
 
 ## Scene
 

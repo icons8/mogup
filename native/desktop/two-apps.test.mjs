@@ -135,7 +135,7 @@ async function dotUse(t,feed,platform,{portBusy=false,folderBusy=false,lost=[],t
       './mmx.mjs':'export const connectorProfiles=()=>[]',
       './image-providers.mjs':'export const proxyFetch=()=>{}',
       './install.mjs':'export const installer=()=>{}'}
-    const real={'./exit-question.mjs':${JSON.stringify(source('../../exit-question.mjs').href)}}
+    const real={'./exit-question.mjs':${JSON.stringify(source('../../server/exit-question.mjs').href)}}
     if(${!!exit}){
       Object.assign(parts,{mainFrame:{},getURL:()=>'http://127.0.0.1:49173/',isCrashed:()=>false,isDestroyed:()=>false,send(_name,ending){used.push(ending?'save':'asked')}})
       Object.assign(shown,{isDestroyed:()=>false,destroy(){used.push('closed');events.emit('closed')}})

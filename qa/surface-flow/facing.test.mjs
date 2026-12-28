@@ -5,10 +5,10 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([^\\n]*}$|function ${name}\\([\\s\\S]*?\\n}`, 'm'))[0]
 const code = [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject'].map(n => grab('studio.js', n)),
-  ...['canPlaceOnFace', 'anchorPoint', 'anchorUV', 'singlePrintFaces', 'printFaceHit'].map(n => grab('surface-decals.js', n)),
-  grab('editing.js', 'printMesh'), grab('editing.js', 'printedPoint'), grab('editing.js', 'surfaceWorld'), grab('renderer.js', 'flexibleSheet'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject'].map(n => grab('src/studio.js', n)),
+  ...['canPlaceOnFace', 'anchorPoint', 'anchorUV', 'singlePrintFaces', 'printFaceHit'].map(n => grab('src/surface-decals.js', n)),
+  grab('src/editing.js', 'printMesh'), grab('src/editing.js', 'printedPoint'), grab('src/editing.js', 'surfaceWorld'), grab('src/renderer.js', 'flexibleSheet'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const bound = (n, a, b) => Math.min(b, Math.max(a, n))
@@ -16,7 +16,7 @@ const code = [
   const dimensions = () => [300, 200]
   function rotate(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return {x: x*c-y*s, y: x*s+y*c} }
   const camera = new T.PerspectiveCamera(32, 1.25, .1, 100)`,
-  read('surface-flow.js'), read('surface-move.js'),
+  read('src/surface-flow.js'), read('src/surface-move.js'),
   'return {T, products, buildObject, cameraSpot, layerWorld, layerGrain, camera}',
 ].join('\n')
 const L = Function('window', code)(globalThis), {T, camera} = L, rad = Math.PI/180

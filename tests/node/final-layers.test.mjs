@@ -2,13 +2,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), studio = read('studio.js'), flow = read('flow.js'), final = read('final.js')
+const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), studio = read('src/studio.js'), flow = read('src/flow.js'), final = read('src/final.js')
 const cut = name => studio.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, flowNet, flowPatch, finalModel} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  'const rad = Math.PI/180, flatModel = () => true', read('surfaces.js').match(/const formats = \{[\s\S]*?\n\}/)[0],
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  'const rad = Math.PI/180, flatModel = () => true', read('src/surfaces.js').match(/const formats = \{[\s\S]*?\n\}/)[0],
   flow.match(/const renamedModels[\s\S]*?\n(?=const retired)/)?.[0], flow.match(/const retiredModels = .*/)[0],
-  studio.match(/const printScale *=.*/)?.[0] || cut('printScale'), cut('printWindow'), cut('buildObject'), read('surface-flow.js'),
+  studio.match(/const printScale *=.*/)?.[0] || cut('printScale'), cut('printWindow'), cut('buildObject'), read('src/surface-flow.js'),
   'const vialFinishes = {}, finePaperSpan = () => [1, 1], softboxGlare = () => null, varnished = () => false, capWears = () => false, screenGlare = () => false, screenGloss = () => null, print = () => ({canvas: {toDataURL: () => ","}})',
   final.slice(final.indexOf('function binary('), final.indexOf('// The backdrop with the shadow')),
   'return {T, buildObject, flowNet, flowPatch, finalModel}'].join('\n'))(globalThis)

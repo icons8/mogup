@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { buildFramePrompt, printInImage, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from '../../image-prompts.mjs'
+import { buildFramePrompt, printInImage, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from '../../server/image-prompts.mjs'
 
 // The lines each family uses for the same thing.
 const lines = {

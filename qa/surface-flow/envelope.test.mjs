@@ -5,15 +5,15 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, products, productScale, openingOf, setFold, setPull} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject', 'movePrints', 'setFold'].map(n => grab('studio.js', n)),
-  read('studio.js').match(/const setPull = .*/)[0],
-  grab('surface-decals.js', 'canPlaceOnFace'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject', 'movePrints', 'setFold'].map(n => grab('src/studio.js', n)),
+  read('src/studio.js').match(/const setPull = .*/)[0],
+  grab('src/surface-decals.js', 'canPlaceOnFace'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device
   const restHeight = () => 0, settle = (s, o) => o`,
-  read('surface-flow.js'), 'return {T, buildObject, products, productScale, openingOf, setFold, setPull}',
+  read('src/surface-flow.js'), 'return {T, buildObject, products, productScale, openingOf, setFold, setPull}',
 ].join('\n'))(globalThis)
 
 const kind = 'envelopeDL', k = productScale(products[kind]), FLAP = 3, SHEET = 10

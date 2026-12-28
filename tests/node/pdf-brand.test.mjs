@@ -14,7 +14,7 @@ Map.prototype.getOrInsertComputed ??= function(key,make) { if(!this.has(key)) th
 const read=file=>readFileSync(new URL('../../' + file,import.meta.url),'utf8')
 const pdfjs=await import('../../assets/pdf.min.mjs')
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('../../assets/pdf.worker.min.mjs',import.meta.url).href
-const {pdfShapes,pdfRefused,pdfLogos,pdfLogoSvg,pdfFonts,pdfFontFamily,pdfFills,samePdfLogo,pdfLogoForDark,pdfLogoForLight}=Function(read('romanize.js')+read('pdf-brand.js')+
+const {pdfShapes,pdfRefused,pdfLogos,pdfLogoSvg,pdfFonts,pdfFontFamily,pdfFills,samePdfLogo,pdfLogoForDark,pdfLogoForLight}=Function(read('src/romanize.js')+read('src/pdf-brand.js')+
   '\nreturn {pdfShapes,pdfRefused,pdfLogos,pdfLogoSvg,pdfFonts,pdfFontFamily,pdfFills,samePdfLogo,pdfLogoForDark,pdfLogoForLight}')()
 
 // A small PDF: one content stream per page, fonts by name.
@@ -130,7 +130,7 @@ test('a logo the model cuts out of the same place is not added twice', ()=>{
 })
 
 test('the model adds to what is found, and its empty answer takes nothing away', async()=>{
-  const source=read('brand-import.js'), cut=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to))
+  const source=read('src/brand-import.js'), cut=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to))
   const analyze=answer=>{
     const picture=name=>({img:{close() {}},name,thumb:name,page:1})
     const drawing=()=>({logos:[{entry:{...picture('Logo'),svg:'<svg/>'},colors:['#1a66cc'],box:[100,100,300,200]},
@@ -252,7 +252,7 @@ test('dark letters by a bright mark ask for a light tile, white ones do not', ()
 test('the tile of a found logo follows its drawing, whoever asks first', () => {
   const uploads = new Map(), brandKits = []
   const pixels = (corner, middle) => Uint8ClampedArray.from({length: 2304}, (_, i) => (i >= 1152 && i < 1300 ? middle : corner)[i % 4])
-  const kitTone = Function('uploads', 'brandKits', 'surface', read('romanize.js') + read('pdf-brand.js') + read('brand-kits.js') + '\nreturn kitTone')(uploads, brandKits, () => {
+  const kitTone = Function('uploads', 'brandKits', 'surface', read('src/romanize.js') + read('src/pdf-brand.js') + read('src/brand-kits.js') + '\nreturn kitTone')(uploads, brandKits, () => {
     let data
     return {drawImage(img) { data = img.data }, getImageData: () => ({data})}
   })

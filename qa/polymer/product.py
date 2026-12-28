@@ -13,7 +13,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory(prefix='mogup-optic-pro
   def route(r):
    if not r.request.url.startswith(url):return r.abort()
    if r.request.url.split('?')[0].endswith('/renderer.js'):
-    source=(root/'renderer.js').read_text();marker='if (!reflectionPass) return frame()';assert source.count(marker)==1
+    source=(root/'src/renderer.js').read_text();marker='if (!reflectionPass) return frame()';assert source.count(marker)==1
     lamp="""if(globalThis.__proofLamp){const q=globalThis.__proofLamp,z=window.__polyLamp||={};if(!z.li){z.e=entities.create();F.LightManager.Builder(F.LightManager$Type.POINT).color([1,1,1]).falloff(5).build(engine,z.e);scene.addEntity(z.e);z.li=lights.getInstance(z.e)}lights.setIntensity(z.li,q[3]);lights.setPosition(z.li,q.slice(0,3));}"""
     return r.fulfill(content_type='text/javascript',body=source.replace(marker,lamp+'\n'+marker))
    return r.continue_()

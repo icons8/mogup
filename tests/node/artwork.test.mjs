@@ -8,7 +8,7 @@ test('artwork comes back after the browser blanked its canvas', async () => {
   const asked=[], drawn=[], on={}
   const context=new Proxy({},{get:(_,name)=>(...a)=>{ if(name==='drawImage') drawn.push(a[0]) }})
   const canvas={getContext:(...a)=>{ asked.push(a); return context },addEventListener:(name,f)=>{ on[name]=f },toBlob:done=>done('png')}
-  const {artworkDraft,keepArtwork}=Function('document','createImageBitmap',readFileSync(new URL('../../artwork.js',import.meta.url),'utf8')+'\nreturn {artworkDraft,keepArtwork}')(
+  const {artworkDraft,keepArtwork}=Function('document','createImageBitmap',readFileSync(new URL('../../src/artwork.js',import.meta.url),'utf8')+'\nreturn {artworkDraft,keepArtwork}')(
     {createElement:()=>canvas,addEventListener() {}},async png=>'picture of '+png)
   // The first getContext decides where the canvas lives.
   assert.deepEqual(asked[0],['2d',{willReadFrequently:true}])
@@ -21,7 +21,7 @@ test('artwork comes back after the browser blanked its canvas', async () => {
 })
 
 test('new artwork on the box and the notebook keeps its proportions, and a saved one is drawn as it was', () => {
-  const source=readFileSync(new URL('../../studio.js',import.meta.url),'utf8')
+  const source=readFileSync(new URL('../../src/studio.js',import.meta.url),'utf8')
   const from=source.indexOf('const wallStretch'), to=source.indexOf('function dimensions')
   const {layerStretch,restretch}=Function(source.slice(from,to)+'\nreturn {layerStretch,restretch}')()
   const box=layerStretch('box',{}), move=(layer,was,now)=>{ restretch(layer,was,now); return +layer.sy.toFixed(4) }
@@ -42,7 +42,7 @@ test('new artwork on the box and the notebook keeps its proportions, and a saved
 })
 
 test('artwork keeps its proportions when it is turned, a saved one with equal scales only turns', () => {
-  const source=readFileSync(new URL('../../studio.js',import.meta.url),'utf8')
+  const source=readFileSync(new URL('../../src/studio.js',import.meta.url),'utf8')
   const from=source.indexOf('const wallStretch'), to=source.indexOf('function dimensions')
   const {layerStretch,restretch,turnLayer}=Function(source.slice(from,to)+'\nreturn {layerStretch,restretch,turnLayer}')()
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' '+b)
@@ -61,7 +61,7 @@ test('artwork keeps its proportions when it is turned, a saved one with equal sc
 })
 
 test('library lettering keeps its corner when it gets longer or takes a new line', () => {
-  const source=readFileSync(new URL('../../studio.js',import.meta.url),'utf8')
+  const source=readFileSync(new URL('../../src/studio.js',import.meta.url),'utf8')
   const from=source.indexOf('const letteringCorner'), to=source.indexOf('// Artwork dragged from another object')
   const size=t=>{ const lines=t.split('\n'); return [Math.max(...lines.map(l=>l.length))*10,lines.length*20] }
   const setLettering=Function('blockText','extraKeys',source.slice(from,to)+'\nreturn setLettering')((o,key)=>size(o[key]),o=>Object.keys(o.layers))

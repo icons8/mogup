@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
 const context=vm.createContext({tr:key=>key,builtInName:s=>s,formats:{sheetA4:[20,30]},window:{},MOGUP_ANGLE_COAT_V1:true})
-for(const f of ['assets/products.js','fine-paper.js','cloth-finishes.js','packaging-finishes.js','any-material.js','catalog-finishes.js','pilot-scenes.js','material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),context)
+for(const f of ['assets/products.js','src/fine-paper.js','src/cloth-finishes.js','src/packaging-finishes.js','src/any-material.js','src/catalog-finishes.js','src/pilot-scenes.js','src/material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),context)
 vm.runInContext("const finishes=[['matte',6,0],['satin',42,14],['gloss',88,0],['metal',76,96]]",context)
 const registry=JSON.parse(fs.readFileSync('pilot/coverage/registry.json'))
 test('all 28 picker and 5 extra materials have a card on every thing, its own ones first',()=>{

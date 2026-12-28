@@ -7,8 +7,8 @@ import { access, mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } fr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { downloadInstaller, install, installer, isRefused, refuse, signedByAnthropic } from '../../install.mjs'
-import { findProgram } from '../../scene-cli.mjs'
+import { downloadInstaller, install, installer, isRefused, refuse, signedByAnthropic } from '../../server/install.mjs'
+import { findProgram } from '../../server/scene-cli.mjs'
 import { studioServer } from '../../server.mjs'
 
 const posix = { skip: process.platform === 'win32' && 'the stand-in is a shell script' }

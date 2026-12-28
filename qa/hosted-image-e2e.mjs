@@ -4,7 +4,7 @@ import {randomUUID,createHash} from 'node:crypto'
 import {createPrivateHTTP} from '../dot-runtime/dot-v3-http.mjs'
 import {createDotService} from '../dot-runtime/dot-v3-service.mjs'
 import {createSceneHost} from '../dot-runtime/scene-mcp-host.mjs'
-import {files,mime,readStaticAsset} from '../static-assets.mjs'
+import {files,mime,readStaticAsset} from '../server/static-assets.mjs'
 const {chromium}=await import(process.env.QA_PLAYWRIGHT||'playwright')
 const chrome=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync']})
 const page=await chrome.newPage({viewport:{width:1200,height:810}})

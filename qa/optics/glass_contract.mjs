@@ -1,7 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const tail=fs.readFileSync('pilot-scenes.js','utf8').split('// Studio optic profiles')[1].split('\n').slice(1).join('\n');
-const render=fs.readFileSync('renderer.js','utf8').match(/function glassOptics\([^]*?\n}/)[0];
-const haze=fs.readFileSync('renderer.js','utf8').match(/function glassStudioHaze\([^]*?\n}/)[0];
+const tail=fs.readFileSync('src/pilot-scenes.js','utf8').split('// Studio optic profiles')[1].split('\n').slice(1).join('\n');
+const render=fs.readFileSync('src/renderer.js','utf8').match(/function glassOptics\([^]*?\n}/)[0];
+const haze=fs.readFileSync('src/renderer.js','utf8').match(/function glassStudioHaze\([^]*?\n}/)[0];
 const {choose,is,opt,h}=vm.runInNewContext(tail+'\n'+render+'\n'+haze+'\n;({choose:chooseStudioGlass,is:isStudioGlass,opt:glassOptics,h:glassStudioHaze})');
 const x={glass:true,color:'#81c143',logo:'ST',layers:{logo:{x:25,rot:.5}},wallScale:145,kind:'ampoule',x:7,glassBlur:41};
 const original=structuredClone(x);assert.equal(Object.hasOwn(opt(x),"scatter"),false);

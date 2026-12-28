@@ -2,8 +2,8 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import vm from 'node:vm'
 import {readFileSync as read} from 'node:fs'
-const code=read(new URL('../../packaging-finishes.js',import.meta.url),'utf8').match(/const metalSleeps=[\s\S]*?\nconst metalOf=.*/)[0]+'\n'+read(new URL('../../fine-paper.js',import.meta.url),'utf8')
-const studio=read(new URL('../../studio.js',import.meta.url),'utf8')
+const code=read(new URL('../../src/packaging-finishes.js',import.meta.url),'utf8').match(/const metalSleeps=[\s\S]*?\nconst metalOf=.*/)[0]+'\n'+read(new URL('../../src/fine-paper.js',import.meta.url),'utf8')
+const studio=read(new URL('../../src/studio.js',import.meta.url),'utf8')
 const policy=studio.slice(studio.indexOf('let inkDeviceEdge='),studio.indexOf('function backIsFlat'))
 const library=vm.runInNewContext(read(new URL('../../assets/products.js',import.meta.url),'utf8')+'\n;products')
 // As described by the models of the other branches of this update.

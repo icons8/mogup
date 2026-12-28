@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
 const { svgPath, roundBox, pdfFile, pdfPath, boardNeighbor } = new Function(
-  read('board-svg.js') + read('case-board-export.js') + read('case-board-view.js') + '\nreturn { svgPath, roundBox, pdfFile, pdfPath, boardNeighbor }')()
+  read('src/board-svg.js') + read('src/case-board-export.js') + read('src/case-board-view.js') + '\nreturn { svgPath, roundBox, pdfFile, pdfPath, boardNeighbor }')()
 const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-3), a + ' is not ' + b)
 const last = path => path.at(-1).slice(-2)
 

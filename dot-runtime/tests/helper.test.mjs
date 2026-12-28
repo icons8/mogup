@@ -4,8 +4,8 @@ import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {EventEmitter} from 'node:events'
-import {helperReason,localHelper,HELPER_AGENT} from '../../dot-helper.mjs'
-import {attachDotEditor} from '../../dot-native-editor.mjs'
+import {helperReason,localHelper,HELPER_AGENT} from '../../server/dot-helper.mjs'
+import {attachDotEditor} from '../../server/dot-native-editor.mjs'
 
 const at='2026-01-01T00:00:00.000Z',now=Date.parse(at)
 test('the last stage of the helper becomes one known word',()=>{

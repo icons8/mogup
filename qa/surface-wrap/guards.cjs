@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'../..'),v=vm.createContext({console,tr:require('../english.cjs').tr,Float32Array,Uint8Array,AbortController,TextEncoder});
-for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','products.js','surface-wrap.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),v);
+for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','src/products.js','src/surface-wrap.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),v);
 const out=vm.runInContext(`(()=>{const out={};function wall(loop,closed=true){
  const p=[];for(let i=0;i<loop.length-(closed?0:1);i++){const [x,z]=loop[i],[u,w]=loop[(i+1)%loop.length];p.push(x,-1,z,u,-1,w,x,1,z,x,1,z,u,-1,w,u,1,w)}
  return p}function check(p){const g={attributes:{position:{count:p.length/3,getX:i=>p[3*i],getY:i=>p[3*i+1],getZ:i=>p[3*i+2]}}};return !!wrapSection(g,'y',[0,0,1])}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 // The bottom of a pouch is a part of its own, so it can keep the color of the pack where no light gets.
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
-const {T, buildProduct, products} = Function(`${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}\nreturn {T, buildProduct, products}`)()
+const {T, buildProduct, products} = Function(`${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('src/products.js')}\nreturn {T, buildProduct, products}`)()
 
 for (const kind of ['packPouch', 'pouchSpout']) test(`${kind} has a bottom that looks down and spans the pack`, () => {
   const group = buildProduct(products[kind]), below = group.children.filter(m => m.material.renderSlot === 13)

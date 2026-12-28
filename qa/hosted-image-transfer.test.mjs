@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import '../dot-image-transfer.js'
+import '../src/dot-image-transfer.js'
 const {create,maxBytes,partBytes}=globalThis.MogupImageTransfer
 function packet(b,o={}){return {size:b.length,sha256:createHash('sha256').update(b).digest('hex'),part:0,data:b.toString('base64'),mime:'image/png',...o}}
 function png(size=55){const b=Buffer.alloc(size);b.writeUInt32BE(0x89504e47);b.writeUInt32BE(0x0d0a1a0a,4);b.writeUInt32BE(13,8);b.write('IHDR',12);b.writeUInt32BE(2,16);b.writeUInt32BE(2,20);b.write('IEND',size-8);return b}

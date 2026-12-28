@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({assert,TextEncoder,AbortController,Float32Array,Uint8Array,console})
-for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','products.js','surface-decals.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../..',f),'utf8'),ctx)
+for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','src/products.js','src/surface-decals.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../..',f),'utf8'),ctx)
 vm.runInContext(`
 const printWindow=()=>({top:0,height:1152}),printScale=()=>2,isDevice=()=>false,rad=Math.PI/180,obj=0,dimensions=()=>[120,40]
 for(const kind of ['boxTuck','card90','cardUS']){

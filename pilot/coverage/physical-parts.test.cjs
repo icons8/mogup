@@ -1,6 +1,6 @@
 const test=require('node:test'), assert=require('node:assert/strict'), vm=require('node:vm'), fs=require('node:fs')
 const c=vm.createContext({tr:key=>key,builtInName:s=>s,window:{},MOGUP_ANGLE_COAT_V1:true,formats:{glassCase:[],glassPanel:[],phone18Pro:[],boxTuck:[],board6:[],badgeClip:[]}})
-for(const f of ['assets/products.js','fine-paper.js','cloth-finishes.js','packaging-finishes.js','any-material.js','catalog-finishes.js','pilot-scenes.js','material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
+for(const f of ['assets/products.js','src/fine-paper.js','src/cloth-finishes.js','src/packaging-finishes.js','src/any-material.js','src/catalog-finishes.js','src/pilot-scenes.js','src/material-library.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c)
 vm.runInContext("const finishes=[['matte',6,0],['satin',42,14],['gloss',88,0],['metal',76,96]]",c)
 const o=kind=>({kind,physicalParts:1,color:'#1899df',logo:'ink',layers:{logo:{x:17}}})
 test('real flat glass is not a paper or device screen; optics retain the artwork',()=>{

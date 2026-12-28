@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  def route(r):
   if not r.request.url.startswith(url):return r.abort()
   if r.request.url.split('?')[0].endswith('/renderer.js'):
-   src=(root/'renderer.js').read_text();needle='if (!reflectionPass) return frame()';assert src.count(needle)==1;return r.fulfill(content_type='text/javascript',body=src.replace(needle,(qa/'hookup.js').read_text()+'\n'+needle))
+   src=(root/'src/renderer.js').read_text();needle='if (!reflectionPass) return frame()';assert src.count(needle)==1;return r.fulfill(content_type='text/javascript',body=src.replace(needle,(qa/'hookup.js').read_text()+'\n'+needle))
   return r.continue_()
  p.route('**/*',route);p.goto(url,wait_until='commit');p.wait_for_function('window.studioStarted',timeout=150000)
  p.add_script_tag(content=(qa/'shape.js').read_text());p.evaluate('d=>window.__starData=d',base64.b64encode((qa/'star.filamat').read_bytes()).decode())

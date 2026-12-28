@@ -5,7 +5,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { isLanguageFile, LANGUAGE_LIMIT } from '../../languages.mjs'
+import { isLanguageFile, LANGUAGE_LIMIT } from '../../server/languages.mjs'
 import { studioServer } from '../../server.mjs'
 
 async function start(t, open = async () => '') {
