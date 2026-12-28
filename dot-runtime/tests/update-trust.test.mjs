@@ -6,10 +6,12 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {generateKeyPairSync,sign,createHash} from 'node:crypto'
 import {verifyAllowance,verifyRolePayload,verifyActiveEditor} from '../../dot-trust.mjs'
+// Every path of the policy begins with /, Windows has a policy of its own.
+const posix={skip:process.platform==='win32' && 'a policy with paths of macOS'}
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const pin=x=>'cdhash H"'+x.repeat(40)+'"'
 function setup(){
- const dir=fs.realpathSync(fs.mkdtempSync('/private/tmp/dot-update-fixture-'))
+ const dir=fs.realpathSync(fs.mkdtempSync('/tmp/dot-update-fixture-'))
  const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).toString('base64')
  const runtime=path.join(dir,'Runtime.app'),editor=path.join(dir,'Editor.app')
  const rr=path.join(runtime,'Contents/Resources'),er=path.join(editor,'Contents/Resources'),updates=path.join(dir,'editor-v1'),socket=path.join(dir,'socket')
@@ -29,7 +31,7 @@ function setup(){
  const update={moduleURL:pathToFileURL(path.join(payload,'main.mjs')).href,updateDir:updates,publisherRoot:pub}
  return {dir,policy,pub,envelope,update,payload,metadata,meta,rr,er,cleanup:()=>fs.rmSync(dir,{recursive:true,force:true})}
 }
-test('publisher-signed update policy verifies old bootstrap and actual active signed ASAR; verifier delivered by exact runtime bundle',()=>{
+test('publisher-signed update policy verifies old bootstrap and actual active signed ASAR; verifier delivered by exact runtime bundle',posix,()=>{
  const f=setup();try{
   const p=verifyAllowance(f.envelope(f.policy),f.pub)
   const result=verifyRolePayload(p,'editor',f.er,f.update)
@@ -40,7 +42,7 @@ test('publisher-signed update policy verifies old bootstrap and actual active si
   assert.throws(()=>verifyRolePayload(p,'editor',f.er,{...f.update,moduleURL:f.update.moduleURL.replace('0.2.45','0.2.46')}),/NOT_VERIFIED/)
  }finally{f.cleanup()}
 })
-test('updated ASAR wrong hash/signature, metadata tamper, bootstrap/runtime verifier tamper fail closed',()=>{
+test('updated ASAR wrong hash/signature, metadata tamper, bootstrap/runtime verifier tamper fail closed',posix,()=>{
  const f=setup();try{
   const p=verifyAllowance(f.envelope(f.policy),f.pub)
   fs.writeFileSync(f.metadata,JSON.stringify({...f.meta,signature:Buffer.alloc(64).toString('base64')}))

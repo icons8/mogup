@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     click('[data-do="category:3"]')
     click('[data-do="folder:ampoule"]')
     click('[data-do="start:'+str(ev('vialIndex'))+'"]')
-    assert ev("current().kind==='ampoule' && isMogupMark(current().logo) && cur.s.look==='gallery'")
+    assert ev("current().kind==='ampoule' && isMogupMark(current().logo) && cur.s.look==='white'")
     assert ev("caseScene('mampoule',{mark:mogupWhite},0).items[0].logo===mogupWhite")
     click('[data-do="tab:material"]')
     assert not p.locator('[data-do=frost]').count()
@@ -38,6 +38,8 @@ with sync_playwright() as pw:
       for(const kind of ['ampouleSatin','glassCase','glassPanel']) {
         const s=startScene(kind), o=s.items[0]
         o.frost=true
+        // Presets of that time had flat ink. Raised ink of new frames has a map of its own.
+        for(const layer of Object.values(o.layers)) delete layer.press
         const [face,,,inside]=finalScene(s,320,8).items[0].surfaces
         if(!face.blur || face.blur!==inside.blur || face.detail || face.frost) return false
       }
@@ -104,9 +106,9 @@ with sync_playwright() as pw:
         studio=glass_color()
         click(simple)
         p.wait_for_function("rtFrames.simple?.done",timeout=420000)
-        assert ev("rtFrames.simple.img.naturalWidth===cur.s.w && rtFrames.simple.img.naturalHeight===cur.s.h")
+        assert ev("(i=>(i.naturalWidth??i.width)===cur.s.w && (i.naturalHeight??i.height)===cur.s.h)(rtFrames.simple.img)")
         assert max(abs(a-b) for a,b in zip(studio,glass_color()))<25
-        assert ev("Array.from(photo.getContext('2d').getImageData(4,4,1,1).data)")==[165,214,230,255]
+        assert ev("Array.from(photo.getContext('2d').getImageData(4,4,1,1).data)")==[246,245,242,255]
         click(cycles)
         click('header [data-do=export]')
         assert p.is_checked('#exportRT') and ev('!rtJob')
@@ -146,7 +148,7 @@ with sync_playwright() as pw:
         print('cancel, worker exit',round(time.monotonic()-t,3),flush=True)
         t=time.monotonic()
         click('#ptStart')
-        p.wait_for_function("document.querySelector('#ptStart').textContent==='Render final'",timeout=420000)
+        p.wait_for_function("document.querySelector('#ptStart').textContent==='Start final'",timeout=420000)
         print('UI elapsed',round(time.monotonic()-t,2),ev("document.querySelector('#pt').innerText"),flush=True)
         assert ev("!document.querySelector('#ptSave').disabled")
         write('mogup-pt',ev("document.querySelector('#pt img').src"))
@@ -181,8 +183,14 @@ with sync_playwright() as pw:
     live.check()
     p.keyboard.press('Escape')
     assert ev("rtMode==='cycles' && localStorage.getItem('mogup-rt-mode')==='cycles'")
-    click('[data-do=board]')
-    click('[data-do="frame:0"]')
+    # A single frame has no list of frames: the way out is the library, the way back is its draft.
+    click('[data-do=home]')
+    click('#frameSaveDraft')
+    p.wait_for_function("page==='projects'")
+    click('[data-do=myDrafts]')
+    # The latest draft is first. Its number depends on what else the profile holds.
+    click('.recentCase [data-do^="project:"]')
+    p.wait_for_function("page==='editor'")
     session=ev("rtJob?.live")
     assert session and ev("rtMode==='cycles' && !models[0].gpu.preview")
     quality=ev("viewQuality")
@@ -225,11 +233,11 @@ with sync_playwright() as pw:
         assert ev("rtJob.live")==session and ev("rtJob.sent.samples===1 && rtJob.sent.renderScale===50")
         p.wait_for_function("rtFrames.cycles?.lowRes && !rtFrames.cycles.denoised",timeout=180000)
         p.wait_for_function("rtFrames.cycles?.frame===16 && !rtFrames.cycles.denoised",timeout=180000)
-        assert ev("rtFrames.cycles.img.naturalWidth===cur.s.w && rtFrames.cycles.img.naturalHeight===cur.s.h")
+        assert ev("(i=>(i.naturalWidth??i.width)===cur.s.w && (i.naturalHeight??i.height)===cur.s.h)(rtFrames.cycles.img)")
         p.wait_for_function("rtFrames.cycles?.done && rtFrames.cycles.denoised",timeout=420000)
         assert ev("rtFrames.cycles.frame===32 && photo.width===cur.s.w && photo.height===cur.s.h")
         assert ev('rtJob.live')==session and worker()==pid
-        assert ev("rtFrames.cycles.img.naturalWidth===cur.s.w && rtFrames.cycles.img.naturalHeight===cur.s.h")
+        assert ev("(i=>(i.naturalWidth??i.width)===cur.s.w && (i.naturalHeight??i.height)===cur.s.h)(rtFrames.cycles.img)")
         assert ev("photo.dataset.renderer==='cycles' && photo.dataset.frameState==='current'")
     # A refused render must leave the 3D view and must not loop on one pose.
     attempts=[]

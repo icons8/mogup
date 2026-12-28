@@ -9,7 +9,8 @@ The one addition to this job is a rehearsal of its approvals, `release-approval-
 no key and no write permission.
 
 Only the publisher releases signed builds, following [UPDATES.md](UPDATES.md). Never add private signing keys,
-personal data or client files to the repository.
+personal data or client files to the repository. Public versions start at 0.3.0; lower numbers are for the publisher's
+private builds.
 
 In the development repository `main` is the stage: all work and checks land there, without force pushes. The open repository
 `icons8/mogup` first receives a clean snapshot of the files, without history, and only when the publisher approves it. Once

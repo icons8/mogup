@@ -30,8 +30,9 @@ function item(kind = 'can', i = 0, brand = true) {
     ink: i === 5 ? 1 : 0,
     captionInk: i === 5 ? 1 : 0,
     flavor: flavors[i],
-    gloss: 42,
-    metal: kind === 'can' ? 32 : kind === 'cup' || kind === 'box' ? 0 : 5,
+    gloss: kind === 'can' ? 72 : 42,
+    metal: kind === 'can' ? 100 : // aluminum, the color is a clear lacquer over it
+      kind === 'cup' || kind === 'box' ? 0 : 5,
     cap: '#e9e9e9',
     ring: '#bcbcbc',
     shine: 76,
@@ -53,7 +54,7 @@ function shot(name, kind, i, bg, extra = {}) {
     w: 1600,
     h: 1200,
     style: 0,
-    look: defaultLightPreset,
+    look: 'white', // The catalogue is lit from this one, see libraryLights.
     bg,
     mode: bg === 6 ? 'studio' : 'photo',
     ground: '#deded8',
@@ -75,11 +76,13 @@ const $ = (s) => document.querySelector(s),
 const kindName = kind => builtInName(kinds[kind])
 // A language may shorten the names under the small library tiles.
 const shortKindName = kind => dictionaries[language]?.shortNames?.[kind] || kindName(kind)
+// A size on a tile stays whole: its line may break only between the name and the size.
+const tileName = name => esc(name.replaceAll(' × ', '\u00a0×\u00a0'))
 // The first section of Add object: what a brand identity needs most, in this order. The objects stay in their own
-// sections too. The names are only for these small tiles.
+// sections too. The names are only for these small tiles; an empty one is the name the object has everywhere.
 const popularObjects = {
-  card90:'Business card', phone17:'Smartphone', laptopAir:'Laptop', cup:'Mug', badgeEvent:'Badge',
-  sheetA4:'A4 sheet', penMetal:'Pen', book:'Notebook', folderClosed:'Folder', toteCanvas:'Canvas tote',
+  card90:'', phone17:'Smartphone', laptopAir:'Laptop', cup:'Mug', badgeEvent:'',
+  sheetA4:'', penMetal:'Pen', book:'Notebook', folderClosed:'Folder', toteCanvas:'Canvas tote',
   teeClassic:'T-shirt', cupLatte:'Takeaway cup', box:'Box', bottle:'Bottle', can:'Can',
 }
 // The first, simple objects are not in products and have no category of their own.
@@ -105,7 +108,7 @@ function icon(k, size = 18) {
   // Keep compact controls at their original size around a minimum 16px glyph.
   const px = Math.max(16, Math.min(Math.round(size), 32))
   const inset = size < px ? ` style="margin:${(size-px)/2}px"` : ''
-  return `<svg class="uiIcon" aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24"${inset}>${icons[k]}</svg>`
+  return `<svg class="uiIcon${/Left$|Right$/.test(k) ? ' turns' : ''}" aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24"${inset}>${icons[k]}</svg>`
 }
 function btn(action, text, cls = '', title = '', disabled = false) {
   return (
@@ -136,24 +139,31 @@ const dlg = $('dialog'),
   photo = $('#photo')
 let toastId, anchor
 // undo: takes the action back from the message itself. Such a message stays longer, and waits for an open window.
-function toast(s, undo) {
+function toast(s, undo, action = tr('library.undoAction')) {
   const box = $('#toast')
   box.textContent = s
   if (undo) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = tr('library.undoAction')
+    button.textContent = action
     button.onclick = undo
     box.append(button)
   }
   clearTimeout(toastId)
   const clear = () => {
-    if (undo && dlg.open) toastId = setTimeout(clear, 3300)
-    else box.textContent = ''
+    if (undo && dlg.open) return toastId = setTimeout(clear, 3300)
+    leaveCopy(box)
+    box.textContent = ''
   }
   toastId = setTimeout(clear, undo ? 10000 : 3300)
 }
+// A message about a finished image waits while Undo of a group action is on the screen.
+function toastAfterUndo(text) {
+  if ($('#toast button')) setTimeout(toastAfterUndo, 500, text)
+  else toast(text)
+}
 function modal(name, body, trigger = anchor) {
+  const before = dlg.open ? motionBefore(dlg) : null
   dlg.innerHTML =
     spread('<h2>' + esc(name) + '</h2>', ico('close', 'X', tr('hdri.close'))) +
     '<div class="stack">' +
@@ -163,7 +173,10 @@ function modal(name, body, trigger = anchor) {
     trigger &&
     !body.includes('id="export"') &&
     !body.includes('class="compare"')
-  if (dlg.open && dlg.classList.contains('floating') !== !!floating) dlg.close()
+  if (dlg.open && dlg.classList.contains('floating') !== !!floating) {
+    dlg.close()
+    if (before) dlg.classList.add('entering')
+  }
   dlg.classList.toggle('floating', !!floating)
   if (!dlg.open) floating ? dlg.show() : dlg.showModal()
   if (floating) {
@@ -176,11 +189,15 @@ function modal(name, body, trigger = anchor) {
         10,
         innerHeight - dlg.offsetHeight - 10,
       ) + 'px'
+    dlg.style.setProperty('--dialog-origin', (trigger.left + trigger.right) / 2 - dlg.offsetLeft + 'px ' +
+      (dlg.offsetTop < trigger.top ? '100%' : '0'))
     draw()
   } else {
     dlg.style.left = ''
     dlg.style.top = ''
+    dlg.style.removeProperty('--dialog-origin')
   }
+  motionAfter(dlg, before)
 }
 // Rendering dialog thumbnails also updates the shared picking camera.
 dlg.addEventListener('close', () => {
@@ -192,23 +209,41 @@ function keptThumb(s) {
   const cached = thumbnails.get(s)
   return cached?.waiting && cached.loads !== fontLoads ? null : cached
 }
-function thumb(s, large = false) {
+// The browser shrinks a picture several times over with rough edges, so it gets one of exactly the size it is shown at.
+function shrink(full, width) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = Math.round(full.height * width / full.width)
+  const c = canvas.getContext('2d')
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(full, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+// With a place on the page, the picture is as many pixels wide as the screen shows there.
+function thumb(s, large = false, place) {
   const cached = keptThumb(s)
-  if (!cached || (large && !cached.large)) {
-    const canvas = document.createElement('canvas')
-    const size = large ? 1440 : 550
-    paint(s, canvas, Math.round(size * s.w / Math.max(s.w, s.h)))
-    const src = s.bg === null ? canvas.toDataURL() : canvas.toDataURL('image/jpeg', large ? .96 : .9)
-    thumbnails.set(s, { src, large, loads: fontLoads, waiting: layerFonts([s]).some(f => f.kind === 'google' && !googleReady(f)) })
-  }
-  return thumbnails.get(s).src
+  const fit = !large && place?.clientWidth && Math.round(Math.max(place.clientWidth, place.clientHeight * s.w / s.h) * devicePixelRatio)
+  if (fit ? cached?.sizes?.[fit] : cached?.src && (cached.large || !large)) return fit ? cached.sizes[fit] : cached.src
+  let canvas = document.createElement('canvas')
+  const width = fit || Math.round((large ? 1440 : 550) * s.w / Math.max(s.w, s.h))
+  // Drawn at twice the size or more: thin edges and fine patterns come out smooth on a small card.
+  // As in motion, with the light models: the full ones take 50 times longer.
+  const work = () => large ? paint(s, canvas, width) : paint(s, canvas, width * Math.max(2, Math.ceil(480 / width)), false, false, true)
+  // A card of a shelf does not wait for its shaders: it gets the function that tells when to draw it again.
+  const wait = place ? render.attempt(work) : void work()
+  if (wait) return wait
+  if (!large) canvas = shrink(canvas, width)
+  const src = s.bg === null ? canvas.toDataURL() : canvas.toDataURL('image/jpeg', large ? .96 : .9)
+  thumbnails.set(s, { ...cached, ...(fit ? { sizes: { ...cached?.sizes, [fit]: src } } : { src, large }),
+    loads: fontLoads, waiting: layerFonts([s]).some(f => f.kind === 'google' && !googleReady(f)) })
+  return src
 }
 function frame(s, alternatives = []) {
   return {
     s,
     history: [s, ...alternatives.map((bg) => ({ ...copy(s), bg, mode: 'photo' }))].map((v, i) => ({
       s: copy(v),
-      label: i ? tr('app.variant') : tr('app.original'),
+      label: i ? english('app.variant') : english('app.original'),
     })),
     picked: 0,
     selected: 0,
@@ -270,8 +305,10 @@ function updateFramePreview() {
   draw()
 }
 function change(fn) {
+  const held = holdFloor(cur.s)
   record()
   fn(cur.s, current())
+  held.apply()
   redraw()
 }
 let frameVisit = 0, mcpSceneMutationStamp=0
@@ -334,7 +371,10 @@ for (const id of mogupInks.keys()) {
 }
 const isMogupMark = id => mogupMarks.has(id)
 const isWhiteMark = id => [mogupWhite, savedMogup[2]].includes(swissSymbols.get(id) || id)
+let headerHeld = false, headWaits = false
 function head() {
+  // A button made again under a held pointer would lose its click, so the header waits for the release.
+  if (headerHeld) return void (headWaits = true)
   const home = page === 'projects',
     library = home && !brief,
     edit = page === 'editor',
@@ -344,8 +384,8 @@ function head() {
   const arrow=icon('ChevronRight',12)
   const path = library ? ico('collapseLibrary', 'Sidebar', libraryMenuLabel()) : home ? '' :
     arrow + (standalone() ? frameName(cur) :
-      btn('rename', '<span class="clip">' + esc(project.name) + '</span>' + icon('Pencil', 12),
-        'rename', tr('app.renameCase',{name:project.name})) +
+      btn('rename', '<span class="clip">' + esc(projectName(project)) + '</span>' + icon('Pencil', 12),
+        'rename', tr('app.renameCase',{name:projectName(project)})) +
       (edit ? arrow + btn('board', icon('Grid2X2', 15) + tr('app.frames') +
         ' <small>'+frames().length+'</small>', 'boardLink', tr('app.allProjectFrames')) : ''))
   const tools = [
@@ -360,7 +400,7 @@ function head() {
   const query = previous && previous.dataset.scope === (library ? 'all' : 'case') ? previous.value : ''
   const hint = library ? tr('app.searchMockupsAndCases') : tr('app.searchMockups')
   $('header').classList.toggle('libraryHead', library)
-  $('header').innerHTML =
+  swapHTML($('header'),
     '<div class="breadcrumb group">' + brand + path + '</div>' +
     (search ? '<label class="librarySearch">' + icon('Search', 18) +
       '<input type="search" id="librarySearch" data-scope="' + (library ? 'all' : 'case') +
@@ -381,48 +421,99 @@ function head() {
     (edit ? ico('full', 'Eye', $('main').classList.contains('full') ? tr('app.showPanels') : tr('app.hidePanels'),
       $('main').classList.contains('full')) : '') +
     (library ? btn('startCase', icon('Plus', 18) + tr('app.newCase'), 'primary') :
-      home ? '' : btn('export', icon('Export', 15) + tr('export.export'), 'primary')) + '</div>'
+      home ? '' : btn('export', icon('Export', 15) + tr('export.export'), 'primary')) + '</div>')
   if (search) $('#librarySearch').oninput = overview
 }
-const miniatures = new WeakMap()
-function miniature(kind, item) {
+// Small pictures are drawn one at a time in the pause after an action, so the frame answers first.
+const smallJobs = new Map()
+const emptyPicture = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='100'/%3E"
+let smallTimer
+function smallPicture(id, url, draw) {
+  if (draw) smallJobs.set(id, draw)
+  else smallJobs.delete(id)
+  if (draw) pauseSmall()
+  return '<img alt="" data-small="' + id + '" src="' + (url || emptyPicture) + '">'
+}
+function pauseSmall(wait = 200) {
+  clearTimeout(smallTimer)
+  smallTimer = setTimeout(nextSmall, wait)
+}
+// A picture cannot be stopped halfway, so none is begun while a hand is on its way to the next click.
+for (const type of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown'])
+  addEventListener(type, () => { if (smallTimer) pauseSmall(400) }, { capture: true, passive: true })
+function nextSmall() {
+  smallTimer = 0
+  if (render.unavailable()) return
+  const [job] = smallJobs
+  if (!job && !render.latePrint()) return render.releaseSmall()
+  if (pointerHeld || motionFrame) return pauseSmall()
+  if (render.finishPrint()) {
+    pauseSmall()
+    return draw(false, false)
+  }
+  const [id, picture] = job
+  smallJobs.delete(id)
+  try {
+    const images = document.querySelectorAll('[data-small="' + id + '"]')
+    const url = images.length && picture(images[0])
+    for (const img of images) img.src = url
+  } finally {
+    clearTimeout(smallTimer)
+    smallTimer = setTimeout(nextSmall)
+  }
+}
+const miniatures = new WeakMap(), drawnMiniatures = new Map()
+let miniatureCount = 0
+function miniature(kind, item, shown) {
   const sample = samples.find((s) => s.items[0].kind === kind)
   const key = item || sample
-  const pose = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0, height: 1, scale: 1, hidden: false }
+  const pose = { x: 0, y: 0, z: 0, yaw: item ? foldYaw(item) : 0, roll: 0, pitch: 0, height: 1, scale: 1, hidden: false }
   // The pose goes first too: a field added by the first turn must not change the order of the stamp.
-  const items = item ? [{ ...pose, ...item, ...pose }] : sample.items
-  // Compare what is drawn, not where the object stands. A miniature takes the shared models from the canvas,
-  // which then uploads its full-size prints again.
-  const stamp = item && JSON.stringify([fontLoads, !!catalogPack, items])
-  const previous = miniatures.get(key)
-  if (!previous || stamp !== previous.stamp) {
+  const itemsNow = () => item ? [{ ...pose, ...item, ...pose }] : sample.items
+  // Compare what is drawn, not where the object stands. Undo makes new objects, so the pictures are kept by their stamp.
+  const stampNow = () => item ? JSON.stringify([fontLoads, !!catalogPack, shown === undefined, itemsNow()]) : kind // a row is smaller than a tile
+  if (!miniatures.has(key)) miniatures.set(key, { id: 'object-' + ++miniatureCount })
+  const known = miniatures.get(key), ready = drawnMiniatures.get(stampNow())
+  if (ready) known.url = ready
+  return smallPicture(known.id, known.url || shown, !ready && (place => {
     const canvas = document.createElement('canvas')
+    // An image that has not loaded yet has no height of its own.
+    const width = Math.round(Math.min(place.clientWidth, place.clientHeight * 1.1 || Infinity) * devicePixelRatio) || 128
     const zoom = { cup: 1.35, web: .86, billboard: .8 }[kind] || 1.08
     // The open laptop reaches out of its tile at the common zoom.
     const whole = !item && kind === 'laptopAir' && { zoom: .78, px: -.087, py: -.115 }
-    paint({ ...sample, items, w: 110, h: 100, zoom, ...whole }, canvas, 128, true)
-    miniatures.set(key, { stamp, url: canvas.toDataURL() })
-  }
-  return '<img alt="" src="' + miniatures.get(key).url + '">'
+    render.small(() => paint({ ...sample, items: itemsNow(), w: 110, h: 100, zoom, ...whole }, canvas, width * 3, true))
+    known.url = shrink(canvas, width).toDataURL()
+    if (drawnMiniatures.size > 200) drawnMiniatures.delete(drawnMiniatures.keys().next().value)
+    drawnMiniatures.set(stampNow(), known.url)
+    return known.url
+  }))
 }
 function sidebar() {
   const scroll = $('.sceneList')?.scrollTop || 0
   const rail = $('#series')
+  // An undone edit shows the last picture of the same row until its own is ready.
+  const shown = rail.frame === cur ? [...rail.querySelectorAll('.sceneItem img')].map(i => i.src) : []
+  rail.frame = cur
   const popular = libraryTab === 'popular'
-  const items = popular ? Object.keys(popularObjects) : samples.map(s => s.items[0].kind).filter(k => {
+  const items = popular ? Object.keys(popularObjects) : shelfSamples().map(s => s.items[0].kind).filter(k => {
     const group = products[k]?.category || builtInCategories[k]
     return group === libraryTab || (libraryTab === 'bottle' && group === 'drink') ||
       (k === 'cup' && ['bottle','drink'].includes(libraryTab))
   })
   const rows = cur.s.items.map((o, i) => {
     const name = o.displayName || (project.brand && o.kind === 'can' && o.flavor ? o.flavor : kindName(o.kind) + ' ' + (i + 1))
-    return '<div class="row sceneItem' + (o.hidden ? ' off' : '') + (['item','material'].includes(panel) && i === obj ? ' on' : '') + '">' +
-      btn('object:' + i, miniature(o.kind, o) + '<span class="clip">' + esc(name) + '</span>', '', name) +
+    // A name with a size may take a second line; the size and the number after it stay together there.
+    const size = name.match(/ [\d.]+ × [\d.]+ \d+$/)
+    const label = size ? esc(name.slice(0, size.index)) + ' ' + esc(size[0].slice(1).replaceAll(' ', '\u00a0')) : esc(name)
+    return '<div class="row sceneItem' + (o.hidden ? ' off' : '') + (['item','material'].includes(panel) && i === obj ? ' on' : '') + '" data-motion="row:' + motionId(o) + '">' +
+      btn('object:' + i, miniature(o.kind, o, shown.length === cur.s.items.length && shown[i]) + '<span class="clip' + (size ? ' sized' : '') + '">' + label + '</span>', '', name) +
       ico('visibility:' + i, o.hidden ? 'EyeOff' : 'Eye', (o.hidden ? tr('app.show')+' ' : tr('app.hide')+' ') + name) +
       ico('delete:' + i, 'Trash2', tr('app.delete',{name})) + '</div>'
   })
+  const before = motionBefore(rail)
   rail.innerHTML =
-    '<div class="sceneList">' +
+    '<div class="sceneList" data-unfold="rows">' +
     title(tr('app.inFrame')+' ' + '<small>' + rows.length + '</small>',
       row(ico('add', 'Plus', tr('app.addObjectToFrame')), ico('collapseSeries', 'Sidebar', tr('flow.collapseMenu')))) +
     (rows.length ? rows.join('') : btn('add', icon('Plus', 14) + tr('app.addObject'), 'outline')) +
@@ -432,7 +523,7 @@ function sidebar() {
         .filter(([id])=>Object.values(products).some(p=>p.category===id)).map(([id,n])=>[id,categoryName(n)]))
     }).map(([id,name])=>'<option value="'+id+'"'+(libraryTab===id?' selected':'')+'>'+name+'</option>').join('')+'</select>' +
     '<div class="products">' +
-    items.map(k => btn('insert:' + k, miniature(k) + '<span>' + esc(popular ? builtInName(popularObjects[k]) : shortKindName(k)) + '</span>' , 'product',
+    items.map(k => btn('insert:' + k, miniature(k) + '<span>' + tileName(popular && popularObjects[k] ? builtInName(popularObjects[k]) : shortKindName(k)) + '</span>' , 'product',
       tr('app.addToFrame')+' · ' + kindName(k))).join('') +
     '</div>'+findMore()+'</div>' +
     btn('brand', icon('SwatchBook') + tr('app.projectBrand'), 'brandKit') +
@@ -440,6 +531,7 @@ function sidebar() {
   showBrandJobs()
   $('#modelGroup').onchange = e => run('library:' + e.target.value)
   $('.sceneList').scrollTop = scroll
+  motionAfter(rail, before)
   for (const button of rail.querySelectorAll('.product')) {
     button.draggable = true
     button.ondragstart = (e) => {
@@ -489,7 +581,7 @@ function updateCameraPanel(s) {
   const index = currentView(s), name = builtInName(views[index]?.[0] || 'Free')
   const label = $('#context [data-do="popup:camera"] span')
   if (label.textContent !== name) label.textContent = name
-  const menu = $('#context .popover.camera') || $('#panel .cameraPanel')
+  const menu = $('#context .popover.camera:not(.leaving)') || $('#panel .cameraPanel')
   if (!menu) return
   const value = menu.querySelector('[data-group="cameraViews"] > summary > .groupValue')
   if (value) value.textContent = name
@@ -504,13 +596,14 @@ function updateCameraPanel(s) {
     const degrees = i ? s.elev : angle === -180 ? 180 : angle
     chart.querySelector('.positionArm').setAttribute('transform','rotate('+((i?0:90)-degrees)+')')
     const input = chart.querySelector('input')
-    const number = Math.round(degrees*10)/10
+    const number = Math.round(degrees) || 0
     input.setAttribute('aria-valuenow',number)
-    if (input !== document.activeElement) input.value = String(number).replace('.',tr('app.decimalSeparator'))+'°'
+    if (input !== document.activeElement) input.value = number+'°'
   })
 }
 // s.projection is part of the camera: it is undoable and travels with saved views. Missing means perspective.
-// The picture does not follow it yet, so no menu shows the switch until the update after 0.3.0.
+// The lens changes nothing in parallel lines, so its slider hides and its value waits for the perspective.
+const lensRow = s => isOrtho(s) ? '' : amount('fov',tr('app.lens'),15,85,'°','cam')
 function projectionSwitch(s) {
   const choice = (value,label) => btn('projection:'+value,label,(s.projection || 'perspective')===value ? 'on' : '')
     .replace('<button','<button aria-pressed="'+((s.projection || 'perspective')===value)+'"')
@@ -522,14 +615,14 @@ function angleGallery(inPanel = false) {
   const saved = cur.saved.map((_,i)=>btn('saved:'+i,tr('app.my',{n:i+1}),'outline'))
   if(inPanel){
     const view=tr('app.view'),position=tr('app.cameraPosition'),savedLabel=tr('inspector.savedViews')
-    return groupHeader('cameraViews',view,'Camera',builtInName(views[currentView(cur.s)]?.[0] || 'Free'))+section('<div class="viewCards">'+[0,4,3,1,2,12,8].map(card).join('')+'</div>',
+    return groupHeader('cameraViews',view,'Camera',builtInName(views[currentView(cur.s)]?.[0] || 'Free'))+section(projectionSwitch(cur.s),'<div class="viewCards">'+[0,4,3,1,2,12,8].map(card).join('')+'</div>',
       '<details class="moreViews">'+disclosure('Grid2X2',tr('app.moreViews'))+'<div class="viewCards">'+[5,6,7,9,10,11].map(i=>btn('view:'+i,builtInName(views[i][0]),'outline')).join('')+'</div></details>')+'</details>'+
-      sceneGroup('cameraPosition',position,'Move','<div class="viewCards">'+positionChart(false)+positionChart(true)+'</div>',amount('fov',tr('app.lens'),15,85,'°','cam'),
+      sceneGroup('cameraPosition',position,'Move','<div class="viewCards">'+positionChart(false)+positionChart(true)+'</div>',lensRow(cur.s),
         row(ico('fit','Scan',tr('app.resetView')),btn('cameraMode',icon('Camera',15)+(cameraMode?tr('app.exitOrbit'):tr('inspector.orbitCamera')),'outline')))+
       groupHeader('cameraSaved',savedLabel,'Save',cur.saved.length || '')+section('<small class="viewStatus"></small>',btn('saveCam',tr('app.saveView'),'primary'),
         saved.length ? '<div class="viewCards">'+saved.reverse().join('')+'</div>' : '')+'</details>'
   }
-  return title(tr('app.view'),inPanel ? '' : ico('popup:camera','X',tr('app.closeViews'))) +
+  return title(tr('app.view'),inPanel ? '' : ico('popup:camera','X',tr('app.closeViews'))) + projectionSwitch(cur.s) +
     '<div class="viewCards">' + [0,4,3,1,2,12,8].map(card).join('') + '</div>' +
     '<div class="viewHeading">' + title(tr('app.cameraPosition'),ico('fit','Scan',tr('app.resetView'))) + '</div>' +
     '<div class="viewCards">' + positionChart(false) + positionChart(true) + '</div>' +
@@ -538,12 +631,13 @@ function angleGallery(inPanel = false) {
     btn('saved:'+(saved.length-1),tr('app.return'),'outline',tr('app.returnToLastSavedView'),!saved.length) + '</div>' +
     '<details class="moreViews"><summary>'+tr('app.moreViews') + (saved.length?' '+tr('app.andSaved'):'') + '</summary>' +
     '<div class="viewCards">' + saved.reverse().join('') + [5,6,7,9,10,11].map(i=>btn('view:'+i,builtInName(views[i][0]),'outline')).join('') + '</div></details>' +
-    amount('fov', tr('app.lens'), 15, 85, '°', 'cam') +
+    lensRow(cur.s) +
     btn('cameraMode', icon('Camera',15)+(cameraMode?tr('app.exitOrbit'):tr('app.rotateCameraOnCanvas')), 'outline', tr('app.rotateCameraAltDrag'))
 }
 function preview(s) {
   const c = document.createElement('canvas')
-  paint(s, c, Math.max(1, Math.min(196, Math.round((160 * s.w) / s.h))))
+  render.small(() => paint(s, c, Math.max(1, Math.min(196, Math.round((160 * s.w) / s.h)))))
+  pauseSmall()
   return s.bg === null ? c.toDataURL() : c.toDataURL('image/jpeg', 0.87)
 }
 // Z is up in the editor. Keep the renderer and stored project coordinates Y-up.
@@ -553,7 +647,7 @@ function axes() {
   const root = $('#axis')
   if (!root) return
   updateCameraPanel(cur.s)
-  root.innerHTML = cameraBall()
+  swapHTML(root, cameraBall())
 }
 // The axes of the scene as the camera sees them, or those of an object with this turn.
 function axisBasis(turn) {
@@ -617,7 +711,7 @@ function objectAxes() {
 // The light quick panel occupies the same measured column as Frame. Its
 // width is not the nominal grid track on systems with permanent scrollbars.
 function alignLightInspector() {
-  const popup = document.querySelector('main:not(.full) #context .popover.light')
+  const popup = document.querySelector('main:not(.full) #context .popover.light:not(.leaving)')
   const body = document.querySelector('#inspectorBody')
   if (!popup || !body || innerWidth <= 750) return
   const target = body.getBoundingClientRect(), origin = popup.offsetParent?.getBoundingClientRect()
@@ -636,7 +730,7 @@ function context() {
       icon(ic, 15) + '<span>' + label + '</span>' + icon('ChevronDown', 12),
       pop === name ? 'on' : '',
     )
-  $('#context').innerHTML =
+  swapHTML($('#context'),
     // The panel on the left is hidden: the way back stands first in the bar over the frame.
     '<div class="dock">' + ($('main').matches('.noSeries:not(.full)') ? btn('collapseSeries', icon('Sidebar', 15), 'ico', tr('flow.expandMenu')) + sep : '') + viewSwitch() +
     (cameraMode ? btn('cameraMode',icon('X',14)+tr('app.exitOrbit'),'on') : '') +
@@ -646,24 +740,24 @@ function context() {
     sep + btn('popup:back', icon('Image',15)+'<span>'+tr('shoot.background')+'</span>',pop==='back'?'on':'',tr('shoot.background')) +
     btn('final', icon('Camera',15)+'<span>'+tr('final.final')+'</span>','',tr('final.studioFinal')) +
     btn('popup:light', icon('Sun',15)+'<span>'+tr('hdri.light')+'</span>',pop==='light'?'on':'',tr('hdri.light')) +
-    '</div><div id="axis" aria-label="'+tr('app.cameraRotation')+'" title="'+tr('app.dragToRotateTheCamera')+'"></div>' +
+    '</div><div id="axis" aria-label="'+tr('app.cameraRotation')+'" title="'+tr('app.dragToRotateTheCamera')+'">' + cameraBall() + '</div>' +
     (pop
       ? '<div class="popover ' +
         pop +
-        '">' +
+        '" data-motion="popover:' + pop + '">' +
         (pop === 'camera' ? angleGallery() : pop === 'light' ? lightPanel(s) : quickBackground(s)) +
         '</div>'
-      : '')
+      : ''))
   alignLightInspector()
-  axes()
-  $('#tools').innerHTML =
+  updateCameraPanel(s)
+  swapHTML($('#tools'),
     takeStrip() + '<div class="group">' +
     btn('format', icon('Proportions', 15) + ratio(s), '', tr('app.frameFormat')) +
     sep +
     ico('minus', 'Minus', tr('app.zoomOut')) +
     btn('zoom', Math.round(s.zoom * 100) + '%', 'zoom', tr('app.resetZoomTo100')) +
     ico('plus', 'Plus', tr('app.zoomIn')) +
-    '</div>'
+    '</div>')
   if (stripScroll && $('#takeStrip .takeStripList')) $('#takeStrip .takeStripList').scrollTop = stripScroll
   loadTakes($('#tools'))
 }
@@ -678,7 +772,7 @@ function lightPresets(s) {
   return '<div class="looks">' +
     Object.entries(looks)
       .map(([k, n]) =>
-        btn('look:' + k, '<i class="lightBall ' + k + '"></i>' + builtInName(n), lightPreset(s) === lighting[k] ? 'on' : ''),
+        btn('look:' + k, '<i class="lightBall ' + k + '"></i>' + builtInName(n), presetLit(s) && lightPreset(s) === lighting[k] ? 'on' : ''),
       )
       .join('') +
     '</div>'
@@ -741,9 +835,11 @@ function trackMotion(delta) {
     streak = 0
   }
 }
-let motionFrame, settleTimer
+let motionFrame, settleTimer, drawnSize
+const viewSize = () => $('#viewport').clientWidth + 'x' + $('#viewport').clientHeight
 function motionDraw() {
   clearTimeout(settleTimer)
+  if (smallJobs.size) pauseSmall()
   if (!motionFrame) motionFrame = requestAnimationFrame(time => {
     motionFrame = 0
     if (drag?.op === 'orbit' || angleDrag) axes()
@@ -751,21 +847,42 @@ function motionDraw() {
     draw(true)
     if (viewQuality === 'auto') requestAnimationFrame(next => trackMotion(next - time))
     // On a busy computer the next move comes later than 150 ms. A live render must not start between two moves:
-    // it waits for the release, or for the pause after the last wheel or key step.
+    // it waits for the pause of the hand, the wheel or the keys.
+    const now = performance.now(), pause = rtMode ? Math.max(150, 3 * (now - began)) : 150
     settleTimer = setTimeout(() => {
-      if (rtMode && pointerHeld) settleOnRelease = true
-      else draw()
-    }, rtMode ? Math.max(150, 3 * (performance.now() - began)) : 150)
+      // A turn or a move goes on in the same Cycles scene. Any other edit builds a new one, so it waits for the release.
+      if (rtMode && pointerHeld && rtSceneKey(cur.s) !== heldScene) return void (settleOnRelease = true)
+      handStill = !!rtMode && pointerHeld
+      draw()
+    }, rtMode && pointerHeld ? Math.max(0, pause - (now - handAt.time)) : pause)
   })
 }
+// A hand that holds the button still trembles by a pixel or two. That neither puts off the pause nor ends it.
+let handAt, handStill = false, heldScene
+const handMoved = e => { handAt = { x: e.clientX, y: e.clientY, time: performance.now() }; handStill = false }
+addEventListener('pointermove', e => {
+  if (!rtMode || !pointerHeld) return
+  if (Math.hypot(e.clientX - handAt.x, e.clientY - handAt.y) >= 3) handMoved(e)
+  else if (handStill) e.stopImmediatePropagation()
+}, true)
 // While a list is open the keys belong to it: neither the shortcuts nor the window under it may take them.
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select') && CSS.supports('selector(select:open)') && $('select:open')) e.stopImmediatePropagation()
 }, true)
 let pointerHeld = false, settleOnRelease = false
-addEventListener('pointerdown', () => { pointerHeld = true }, true)
+addEventListener('pointerdown', e => {
+  pointerHeld = true
+  handMoved(e)
+  heldScene = rtMode && page === 'editor' && cur && rtSceneKey(cur.s)
+  headerHeld = !!e.target.closest?.('header')
+}, true)
 function pointerReleased() {
-  pointerHeld = false
+  pointerHeld = headerHeld = handStill = false
+  if (rtJob) sendPose(rtJob)
+  if (headWaits) {
+    headWaits = false
+    setTimeout(head) // The click comes right after the release.
+  }
   if (settleOnRelease) {
     settleOnRelease = false
     settleTimer = setTimeout(() => draw(), 0)
@@ -783,14 +900,18 @@ function draw(motion = false, refreshTools = true) {
   }
   if (page !== 'editor') return
   if(render?.unavailable?.()) {
+    // Every draw comes here: a button made again under the pointer would lose the click.
+    if($('#rtSetup [data-do=saveAndRestart]')) return
     stopRT()
-    $('#rtSetup').textContent=tr('app.gpuUnavailableShowingTheLast')
+    $('#rtSetup').innerHTML='<span>'+tr('app.gpuUnavailableShowingTheLast')+'</span>'+btn('saveAndRestart',tr('app.saveAndRestart'),'outline')
     return
   }
   const s = cur.s,
     area = $('#viewport'),
     w = Math.min(area.clientWidth, (area.clientHeight * s.w) / s.h)
   if (!w) return
+  endGlide()
+  drawnSize = viewSize()
   const profile = viewProfiles.find(p=>p.id === viewQuality) || viewProfiles[autoLevel]
   const limit = motion ? profile.drag : profile.still
   const scale = motion ? profile.scale : profile.density
@@ -806,6 +927,7 @@ function draw(motion = false, refreshTools = true) {
     nativeRT ? s.w : Math.max(1, Math.round(Math.min(w * scale, limit, limit * s.w / s.h))),
     false, false, motion,
   )
+  if (render.latePrint()) pauseSmall()
   if(!motion)syncDecalFaceControls() // inspector thumbnails temporarily reuse the Filament model pool
   showSelection(motion)
   if (refreshTools) showGizmos(motion)
@@ -820,6 +942,7 @@ function draw(motion = false, refreshTools = true) {
   }
 }
 function redraw() {
+  if (part && current() && !partsOf(current())?.[part]) part = 0 // Undo may take a part away.
   head()
   $('main').hidden = page !== 'editor'
   $('#overview').hidden = page === 'editor'
@@ -844,12 +967,14 @@ function ribDensityFromUI(scale) {
   return 10000/Math.max(50,scale)
 }
 function amount(key, label, min, max, unit = '%', target = 'item', disabled = false) {
-  const t = target === 'item' ? current() : target === 'overlay' ? cur.s.overlay : cur.s
+  // Gloss of the cap is a number of the object itself, the rest of its material lies in capLook.
+  if (capView && target === 'item' && key !== 'shine') target = 'cap'
+  const t = target === 'item' ? current() : target === 'cap' ? capItem(current()) : target === 'overlay' ? cur.s.overlay : cur.s
   const dir=lightPreset(cur.s).direction
-  const defaults={ribOffset:0,ribHeight:45.8,keyHeight:Math.round(Math.atan2(-dir[1],Math.hypot(dir[0],dir[2]))*180/Math.PI),edgeAzimuth:145,edgeHeight:15,edgeWidth:18,edgePower:80,worldContrast:100,panelAzimuth:-65,panelHeight:20,panelWidth:45,panelPower:65,exposureEV:0,bubbleDepth:55,bubbleSize:7,glassScatter:t?.glassBlur??0,catalogSize:100,rimPower:48,rimSpread:55,probeBlur:0,wallScale:100,baseScale:100,density:100,through:100,glassTint:glassTintDefault,slit:72,ior:151,reflect:100,repeatMap:100,bounce:lightPreset(cur.s).bounce??0,
-    lightCard:lightPreset(cur.s).card??(lightPreset(cur.s).width?100:0),bankWidth:lightPreset(cur.s).width??65}
+  const defaults={...liquidDefaults,ribOffset:0,ribHeight:45.8,keyHeight:Math.round(Math.atan2(-dir[1],Math.hypot(dir[0],dir[2]))*180/Math.PI),edgeAzimuth:145,edgeHeight:15,edgeWidth:18,edgePower:80,worldContrast:100,panelAzimuth:-65,panelHeight:20,panelWidth:45,panelPower:65,exposureEV:0,bubbleDepth:55,bubbleSize:7,glassScatter:t?.glassBlur??0,catalogSize:100,rimPower:48,rimSpread:55,probeBlur:0,wallScale:100,baseScale:100,density:100,through:100,glassTint:glassTintDefault,slit:72,ior:151,reflect:100,repeatMap:100,bounce:lightPreset(cur.s).bounce??0,
+    fold:canFold(t)?foldAngle(t):0,pull:canFold(t)?pulled(t):0,...Object.fromEntries((canFold(t) && partPlaces(t) || []).map((v,i)=>['part'+i,v])),lightCard:lightPreset(cur.s).card??(lightPreset(cur.s).width?100:0),bankWidth:lightPreset(cur.s).width??65}
   const steps={paper:.05,twist:.5}
-  const v = key==='exposureEV'?sceneEV(t):steps[key]?+(t[key]||0).toFixed(2):key === 'ribScale' ? ribScaleForUI(t.repeatMap) : key === 'ribHeight' ? +(Number.isFinite(t.ribHeight)?t.ribHeight:45.8).toFixed(1) : key === 'catalogRough' ? +(t.catalogRough??50).toFixed(1) : key === 'shadowSharpness' ? 100 - shadowSoftness(t) : key === 'shadowFade' ? shadowFade(t) : Math.round(t[key] ?? defaults[key] ?? (key === 'refraction' ? 60 : key === 'lidAngle' ? 90 : key === 'kelvin' ? 6500 : key === 'power' || key === 'iblPower' ? 100 : 0))
+  const v = key==='exposureEV'?sceneEV(t):steps[key]?+(t[key]||0).toFixed(2):key === 'ribScale' ? ribScaleForUI(t.repeatMap) : key === 'ribHeight' ? +(Number.isFinite(t.ribHeight)?t.ribHeight:45.8).toFixed(1) : key === 'catalogRough' ? +(t.catalogRough??50).toFixed(1) : key === 'shadowSharpness' ? 100 - shadowSoftness(t) : key === 'shadowFade' ? shadowFade(t) : Math.round((key==='metal'&&target==='item'?metalOf(t):t[key]) ?? defaults[key] ?? (key === 'refraction' ? 60 : key === 'lidAngle' ? 90 : key === 'kelvin' ? 6500 : key === 'power' || key === 'iblPower' ? 100 : 0))
   return '<label class="amount">' + label + '<span><output>' + v + '</output>' + unit + '</span>' +
     '<input type="range" aria-label="' + label + '" data-target="' + target + '" data-bind="' + key +
     '" min="' + min + (['catalogRough','ribHeight'].includes(key)?'" step="0.1':key==='exposureEV'?'" step="0.25':steps[key]?'" step="'+steps[key]:'') + '" max="' + max + '" value="' + v + '" style="--p:' +
@@ -870,12 +995,12 @@ function finishChoices(o) {
   return (
     '<div class="finishes">' +
     finishes
-      .slice(0, !part && permitsBaseMetal(o) ? 4 : 3)
+      .slice(0, permitsBaseMetal(o,part) ? 4 : 3)
       .map(([label, g, m], i) =>
         btn(
           'finish:' + i,
           '<i class="finish f' + i + '" style="--paint:' + o[colorKey()] + '"></i>' + builtInName(label),
-          (part ? o.shine === g : !o.glass && !activeTextileId(o) && !selectedShellFinish(o) && !catalogRecipe(o) && o.gloss === g && o.metal === m) ? 'on' : '',
+          (part ? o.shine === g && (i < 3 ? o.capLook?.metal ?? m : o.capLook?.metal) === m : !o.glass && !activeTextileId(o) && !selectedShellFinish(o) && !catalogRecipe(o) && !paperFinishRecipe(o) && o.gloss === g && (metalOf(o)||Math.min(14,o.metal)) === m) ? 'on' : '',
         ),
       )
       .join('') +
@@ -884,7 +1009,7 @@ function finishChoices(o) {
   )
 }
 function finishPanel(o) {
-  if (part === 2) return ''
+  if (part > 1) return ''
   return (
     (panel==='material' ? materialGallery(o,part) : finishChoices(o) +
       (!part && canUseFilm(o) ? [
@@ -894,16 +1019,22 @@ function finishPanel(o) {
     (panel==='material' ? sceneGroup('surfaceSettings',tr('inspector.finishAdjustments'),'Effects',finishAdjustments(o),pressEdge(o)) : finishAdjustments(o))
   )
 }
+let capView = null
 function finishAdjustments(o){
+  if(!part)return finishSettings(o)
+  capView=capItem(o)
+  try{return finishSettings(capView)}finally{capView=null}
+}
+function finishSettings(o){
   return (
-    (!part&&activePolymer(o)?amount('polyScatter',tr('app.scattering'),0,100)+amount('polyTransmit',tr('app.lightPenetration'),0,100)+amount('polyRough',tr('app.surfaceRoughness'),8,100)+'<small>'+tr('app.transmitsExternalLightNotSelf')+'</small>':'')+
-    (!part ? glassProfileControls(o) : '')+
-    (!part && products[o.kind]?.material==='fabric' && (panel!=='material'||activeTextileId(o)) ? '<details class="mapAdjust"'+(activeTextileId(o)?' open':'')+'>'+disclosure('Droplet',tr('app.fabricSettings'))+(panel==='material'?'':'<div class="seg" style="flex-wrap:wrap">'+btn('textile:none',tr('app.none'),activeTextileId(o)?'':'on')+Object.entries(textilePresets).filter(([id])=>textileAvailable(id)).map(([id,r])=>btn('textile:'+id,builtInName(r.name),o.textileId===id?'on':'')).join('')+'</div>')+
+    (activePolymer(o)?amount('polyScatter',tr('app.scattering'),0,100)+amount('polyTransmit',tr('app.lightPenetration'),0,100)+amount('polyRough',tr('app.surfaceRoughness'),8,100):'')+
+    glassProfileControls(o)+
+    ((panel!=='material'&&!part&&products[o.kind]?.material==='fabric'||clothOn(o)) ? '<details class="mapAdjust"'+(activeTextileId(o)?' open':'')+'>'+disclosure('Droplet',tr('app.fabricSettings'))+(panel==='material'?'':'<div class="seg" style="flex-wrap:wrap">'+btn('textile:none',tr('app.none'),activeTextileId(o)?'':'on')+Object.entries(textilePresets).filter(([id])=>textileAvailable(id)).map(([id,r])=>btn('textile:'+id,builtInName(r.name),o.textileId===id?'on':'')).join('')+'</div>')+
       (activeTextileId(o)?'<small>'+tr('app.weaveAppearsInStudio3d')+'</small>'+amount('texScale',tr('app.yarnScale'),35,240)+amount('texBump',tr('app.yarnRelief'),0,150)+amount('texSheen',tr('app.fibreSheen'),0,125)+amount('texAngle',tr('app.direction'),0,360,'°')+
       (textilePresets[o.textileId]?.length?amount('texPile',tr('app.pileLength001Mm'),8,175,'')+amount('texWidth',tr('app.fibreWidth'),18,85,' μm')+amount('texDensity',tr('app.pileDensity'),5,100)+amount('texBend',tr('editing.bend'),0,100)+amount('texJitter',tr('app.fibreSheenVariation'),0,45):''):'')+'</details>':'') +
-    (!part ? catalogControls(o,panel!=='material') : '') +
-    (!part && liveFilm(o) ? amount('finishEffectPct',tr('app.opticalStrength'),0,100) : '') +
-    (!part && selectedShellFinish(o) ? amount('finishBasePct',tr('app.baseRoughness'),8,100)+
+    catalogControls(o,!part&&panel!=='material') +
+    (liveFilm(o) ? amount('finishEffectPct',tr('app.opticalStrength'),0,100) : '') +
+    (selectedShellFinish(o) ? amount('finishBasePct',tr('app.baseRoughness'),8,100)+
       amount('finishCoatPct',tr('app.coatWeight'),0,100)+
       (globalThis.MOGUP_OPAQUE_COAT_V1===true?amount('finishCoatRoughPct',tr('app.coatRoughness'),4,100):'') : '') +
     (!part && !activeTextileId(o) ? '<details class="mapAdjust"'+(o.finishMap==='ribs'?' open':'')+'>'+disclosure('Droplet',tr('app.textureAndVarnish'))+'<div class="seg">'+
@@ -911,19 +1042,17 @@ function finishAdjustments(o){
       (o.finishMap==='ribs'?amount('ribScale',tr('app.ribScale'),50,333)+'<div class="seg" role="group" aria-label="'+tr('app.ribCoverage')+'">'+btn('ribMode:band',tr('app.band'),o.ribFull===true?'':'on')+btn('ribMode:full',tr('app.wholePart'),o.ribFull===true?'on':'')+'</div>'+
         (o.ribFull===true?'':amount('ribOffset',tr('app.moveLowerHigher'),-100,100)+amount('ribHeight',tr('app.bandHeight'),5,95)): '')+
       btn('bubbleRelief',tr('app.raisedCells'),o.bubbleRelief?'on':'outline')+(o.bubbleRelief?amount('bubbleSize',tr('app.cellDiameter'),2,18,' mm')+amount('bubbleDepth',tr('app.reliefInsetRaised'),-100,100):'')+
-      amount('bump',o.finishMap==='ribs'?tr('app.ribDepth'):tr('studioFinish.height'),0,100)+amount('normalMap',tr('studioFinish.normals'),0,100)+
+      amount('bump',o.finishMap==='ribs'?tr('app.ribDepth'):tr('studioFinish.height'),0,100)+amount('normalMap',tr('studioFinish.normals'),0,o.finishMap==='paper'?300:100)+
       (o.glass?'':amount('spot',tr('app.varnishOverPrint'),0,100))+mapButtons(o)+'</details>':'') +
-    (part
-      ? amount('shine', tr('app.gloss'), 0, 100)
-      : (activePolymer(o)||selectedShellFinish(o)||activeTextileId(o)||catalogRecipe(o) ? '' : amount('gloss', tr('app.gloss'), 0, 100)) + (o.glass
+    ((activePolymer(o)||selectedShellFinish(o)||activeTextileId(o)||catalogRecipe(o)||paperFinishRecipe(o) ? '' : amount(part ? 'shine' : 'gloss', tr('app.gloss'), 0, 100)) + (o.glass
         ? amount('glassBlur', tr('app.interiorBlur'), 0, 100) +
           amount('glassScatter',tr('app.glassHaze'),0,100) + (Number.isFinite(o.glassScatter)&&o.glassScatter!==o.glassBlur?'<small>'+tr('app.hazeIsAdjustedSeparatelyIn')+'</small>':'')+
           (o.maskMap ? btn('frost',tr('app.frostMask'),'outline'+(o.frost?' on':'')) : '') +
-          (vialFinishes[o.kind] ? amount('wallScale',tr('app.wallThickness'),30,180)+amount('baseScale',tr('app.baseThickness'),30,180) : '')+
+          (!part && vialFinishes[o.kind] ? amount('wallScale',tr('app.wallThickness'),30,180)+amount('baseScale',tr('app.baseThickness'),30,180) : '')+
           amount('refraction', tr('app.refraction'), 0, 100) +
           amount('ior','IOR × 100',100,210,'') + amount('reflect',tr('app.glassReflection'),0,200)+
           amount('through',tr('app.transmission'),0,100)+amount('density',tr('app.absorption'),0,200)
-        : (activePolymer(o)||selectedShellFinish(o)||activeTextileId(o)||catalogRecipe(o) ? '' : amount('metal', tr('app.metal'), 0, 100))))
+        : (activePolymer(o)||selectedShellFinish(o)||activeTextileId(o)||catalogRecipe(o)||paperFinishRecipe(o)||!permitsBaseMetal(o,0) ? '' : amount('metal', tr('app.metal'), 0, 100))))
   )
 }
 function palette(arr, color, act) {
@@ -940,9 +1069,9 @@ function palette(arr, color, act) {
     '</div>'
   )
 }
-const colorKey = () => ['color', 'cap', 'ring'][part]
+const colorKey = () => partColor(part)
 function setMaterialColor(o,key,value) {
-  if (key === 'color' && isMogupMark(o.logo) && !o.glass) {
+  if (key === 'color' && (!o.logo || isMogupMark(o.logo)) && !o.glass) {
     const { r, g, b } = new T.Color(value)
     const white = r + g + b === 3
     const dark = .2126*r + .7152*g + .0722*b < .18
@@ -952,32 +1081,51 @@ function setMaterialColor(o,key,value) {
       // Next to a wordmark the accent belongs to the numbers. Saved projects keep a coloured wordmark on white.
       o.logo = white && swiss !== swissMarks[0] ? accent : dark ? paper : black
       for (const key of extraKeys(o)) {
-        if (!isSampleText(o,key)) continue
         const layer = o.layers[key]
-        layer.samplePose.color = layer.color = sampleInk(layer.accent, value, dark, swiss !== swissMarks[0])
+        // A cover has a color of its own, the back of a card has not.
+        if (layer.rear && isRearMark(o,key) && products[o.kind]?.style !== 'spread') o[key] = swissMarks[0][swiss.indexOf(o.logo)]
       }
-    } else {
+    } else if (o.logo) {
       const saved = savedMogup.includes(o.logo), [black, accent, paper] = saved ? savedMogup : [mogupBlack, mogupAccent, mogupWhite]
       const ground = String(value).toLowerCase()
-      // The lone symbol is large enough for the quieter pairs: orange on cream, cream on orange.
+      // The lone symbol is large enough for the quieter pairs: orange on cream, cream on orange. On rubber cream is gray.
       o.logo = white || !saved && [tones.cream, tones.stock].includes(ground) ? accent
-        : dark || !saved && [tones.orange, tones.brick].includes(ground) ? paper : black
+        : dark || !saved && [tones.orange, tones.brick].includes(ground) && products[o.kind]?.style !== 'soft' ? paper : black
+      // The back of a card is of the same color and takes the same ink. A cover has a color of its own.
+      if (!products[o.kind]?.open) for (const key of extraKeys(o))
+        if (o.layers[key].rear && isRearMark(o,key)) o[key] = swissMarks[0][[black, accent, paper].indexOf(o.logo)]
+    }
+    // The sample text stays readable next to any Mogup mark and without one.
+    const saved = swiss ? swiss !== swissMarks[0] : savedMogup.includes(o.logo)
+    for (const key of extraKeys(o)) {
+      const layer = o.layers[key]
+      if (isSampleText(o,key) && !layer.rear) layer.samplePose.color = layer.color = sampleInk(layer.accent, value, dark, saved)
     }
   }
   if(key==='color' && isDevice(o) && !pageImage(o))delete o.pages
-  if(key==='cap') {
+  if(key===(canStrap(o.kind)?'strapColor':'cap')) {
     const { r, g, b } = new T.Color(value)
-    for (const k of extraKeys(o)) if (isRearMark(o,k)) {
+    for (const k of extraKeys(o)) if (isRearMark(o,k) && !o.layers[k].rear) {
       const [black, , paper] = savedMogup.includes(o[k]) ? savedMogup : [mogupBlack, mogupAccent, mogupWhite]
       o[k] = .2126*r + .7152*g + .0722*b < .18 ? paper : black
+    }
+  }
+  // The sample on a cover follows the color of the cover, not of the pages.
+  if(key==='ring') {
+    const { r, g, b } = new T.Color(value), dark = .2126*r + .7152*g + .0722*b < .18
+    for (const k of extraKeys(o)) {
+      const layer = o.layers[k]
+      if (!layer.rear) continue
+      if (isRearMark(o,k)) o[k] = dark ? swissWhite : swissBlack
+      else if (isSampleText(o,k)) layer.samplePose.color = layer.color = sampleInk(layer.accent, value, dark)
     }
   }
   o[key]=value
 }
 // Colors come first, then the artwork layers, then the finish library.
 function materials(o) {
-  const col = o[colorKey()],
-    p = parts[o.kind],
+  const col = part === 3 ? strapTone(o) : o[colorKey()],
+    p = partsOf(o),
     finish = finishPanel(o)
   return section(
     title(tr('app.materials'), ico('resetMat', 'RotateCcw', tr('app.resetPartFinish'),false,part===2)),
@@ -988,7 +1136,7 @@ function materials(o) {
           '<i class="ball ' +
             (i ? 'metal' : '') +
             '" style="--color:' +
-            o[['color', 'cap', 'ring'][i]] +
+            (i === 3 ? strapTone(o) : o[partColor(i)]) +
             '"></i>' +
             builtInName(v),
           'part' + (i === part ? ' on' : ''),
@@ -1009,7 +1157,23 @@ function materials(o) {
       ? '<small>'+tr('app.brandColors')+'</small>' + palette(project.colors, col, 'brandColor')
       : !part && holoRecipe(o) ? '' : palette(swatches, col, 'swatch'),
     !part && o.glass ? amount('glassTint', tr('app.colorStrength'), 0, 100) : '',
-  ) + layersPanel(o) + (finish && section(finish))
+  ) + (!part && takesLiquid(o) ? liquidPanel(o) : '') + (canStrap(o.kind) ? strapPanel(o) : '') + (litScreen(o.kind) ? glarePanel(o) : '') + layersPanel(o) + (finish && section(finish))
+}
+// In Object and in Material: a click on a badge keeps the open one of the two.
+function strapPanel(o) {
+  return section('<label class="spread check">' + builtInName('Strap') + '<input type="checkbox" data-do="strap"' +
+    (hasStrap(o) ? ' checked' : '') + '></label>',
+    hasStrap(o) ? btn('bodySticker', icon('ImagePlus', 16) + tr('app.strapArtwork'), 'outline') : '')
+}
+// In Object and in Material, like the strap.
+const glarePanel = o => section('<label class="spread check">' + tr('app.screenGlare') + '<input type="checkbox" data-do="glare"' +
+  (screenGlare(o, neutralScene(cur.s)) ? ' checked' : '') + '></label>')
+function liquidPanel(o) {
+  const label = tr('app.liquidColor'), color = o.liquidColor || liquidDefaults.liquidColor
+  return section('<label class="spread check">' + tr('app.liquid') + '<input type="checkbox" data-do="liquid"' + (o.liquid ? ' checked' : '') + '></label>',
+    o.liquid ? '<label class="row color"><input aria-label="' + label + '" type="color" value="' + color + '" data-bind="liquidColor">' +
+      hexField(color, label) + '<span class="push muted">' + icon('Pipette', 15) + '</span></label>' +
+      amount('liquidLevel', tr('app.liquidLevel'), 0, 100) + amount('liquidDispersion', tr('app.liquidDispersion'), 0, 100) : '')
 }
 function layerName(o, key) {
   if (key === 'art') return tr('app.landscape')
@@ -1055,7 +1219,7 @@ function layersPanel(o) {
             'choose:' + k,
             icon(k === 'art' || printImage(o[k]) ? 'Image' : 'Type', 15) +
               '<span>' +
-              (o.layers[k].sticker ? tr('app.sticker')+' · ' : '') + esc(layerName(o, k)) +
+              (o.layers[k].sticker ? (hasStrap(o) ? builtInName('Strap') : tr('app.sticker'))+' · ' : '') + esc(layerName(o, k)) +
               '</span>',
             'layer',
             layerName(o, k),
@@ -1091,7 +1255,7 @@ const backgroundName = (s) =>
     : s.bg === null
       ? tr('app.noBackground')
       : builtInName(bgNames[s.bg]) || tr('app.customBackground')
-const groundColors = ['#deded8', '#ffffff', '#2b1420', '#efb9c1', '#e9cd68', '#9cbfac', '#ec7a4c']
+const groundColors = ['#deded8', '#ffffff', '#2b1420', '#fbb3be', '#f3cb21', '#92c2a9', '#fb6c2c']
 function floorControls(s) {
   return '<div class="seg floorMode">' +
     btn('stand', s.look === 'horizon' && s.mode === 'studio' ? tr('app.aboveFloor') : tr('app.onFloor'), !s.floating && s.bg !== null ? 'on' : '') +
@@ -1258,12 +1422,13 @@ function formatTiles(s) {
       .replace('<button','<button aria-pressed="'+on+'"')
   }).join('') + '</div>'
 }
+// The even gray map under a lit lamp has nothing to name or to turn: the lamp is the light here.
+const evenFill = s => s.hdri === 'roomtone' && sceneKeyPower(s) > 0 && s.iblPower !== 0
 function lightInspector(s) {
-  const active=Object.entries(looks).find(([id])=>lighting[id]===lightPreset(s))
-  return groupHeader('light',tr('inspector.lightingPresets'),'Sun',active?builtInName(active[1]):'') +
+  return groupHeader('light',tr('inspector.lightingPresets'),'Sun',presetLit(s)?builtInName(looks[presetId(s)]):'') +
     section(lightPresets(s))+'</details>' + groupHeader('lamps',tr('inspector.lampAndShadows'),'Effects')+section(lightAdjustments(s),
     btn('hdri:default',icon('RotateCcw',14)+tr('app.resetLight'),'outline field'),
-  )+'</details>' + groupHeader('hdri','HDRI','Orbit',s.iblPower===0 ? tr('hdri.off') : mapName(studioMaps[environmentId(s)]) || tr('hdri.original'))+section(environmentControls(s))+'</details>' +
+  )+'</details>' + groupHeader('hdri','HDRI','Orbit',s.iblPower===0 ? tr('hdri.off') : s.hdri && !evenFill(s) ? mapName(studioMaps[s.hdri]) || tr('hdri.original') : '')+section(environmentControls(s))+'</details>' +
     section(userLightPresets.panel(),btn('lightScheme:new',icon('Plus',15)+tr('hdri.saveLightRig'),'outline field'))
 }
 function groundColor(s) {
@@ -1307,6 +1472,14 @@ function inspector() {
       const spec = products[o.kind]
       if (spec) body += modelInfo(o.kind, spec)
       if (o.kind === 'laptop' || spec?.device === 'laptop') body += section(amount('lidAngle', tr('app.lidAngle'), 0, 135, '°'))
+      if (canFold(o)) {
+        const angle = foldAngle(o), {max, half, unit, names, controls} = openingOf(o)
+        const [closed, partly, open, slide] = names === 'peel' ? [tr('app.flat'),tr('app.peeled'),tr('app.foldedBack'),tr('app.peel')]
+          : [tr('app.closed'),tr('app.partlyOpen'),tr('app.open'),spec?.opens ? esc(spec.opens) : spec?.shape==='folder' ? tr('app.fold') : tr('app.opening')]
+        body += section('<div class="seg">'+btn('fold:0',closed,angle===0?'on':'')+
+          btn('fold:'+half,partly,angle>0&&angle<max?'on':'')+btn('fold:'+max,open,angle===max?'on':'')+'</div>',
+          controls ? controls.map((c,i)=>amount('part'+i, esc(c.name), 0, c.max, c.unit)).join('') : amount('fold', slide, 0, max, unit), openingOf(o).sheet ? amount('pull', tr('app.sheet'), 0, 100) : '')
+      }
       const stack = paperStack(o), off = stack?.sheets > 1, hint = off ? '<small>'+tr('app.bendWorksWithOneSheet')+'</small>' : ''
       if (stack) body += sceneGroup('sheets',tr('app.sheets'),'Layers',
         amount('paper',tr('app.thickness'),newPaper(o.kind).paper===.38?.08:.05,newPaper(o.kind).paper===.38?1.98:2,' mm'),
@@ -1324,7 +1497,9 @@ function inspector() {
           btn('wave:reverse',tr('editing.reverse'),'','',off)+'</div>',
         amount('waveX',tr('app.width'),-100,100,'%','item',off), amount('waveY',tr('app.height'),-100,100,'%','item',off))
       if (formats[o.kind]) body += screenPanel(o)
-      if (canSticker(o)) body += section(btn('bodySticker', icon('ImagePlus', 16) + tr('app.bodySticker'), 'outline'))
+      if (litScreen(o.kind)) body += glarePanel(o)
+      if (canStrap(o.kind)) body += strapPanel(o)
+      else if (canSticker(o)) body += section(btn('bodySticker', icon('ImagePlus', 16) + tr('app.bodySticker'), 'outline'))
     }
   }
   if (panel === 'shoot') body = shootPanel()
@@ -1350,11 +1525,11 @@ function inspector() {
     return btn('tab:' + key, glyphSvg + '<span>' + name + '</span>', active ? 'on' : '', name)
       .replace('<button', '<button aria-pressed="' + active + '"')
   }
-  root.innerHTML = '<nav aria-label="'+tr('app.inspector')+'">' + tab('scene','Scan',tr('shoot.frame')) +
+  swapHTML(root, '<nav aria-label="'+tr('app.inspector')+'">' + tab('scene','Scan',tr('shoot.frame')) +
     tab('bg','Image',tr('shoot.background')) + tab('camera','Camera',tr('app.camera')) + tab('light','Sun',tr('hdri.light')) + tab('overlay','Effects',tr('app.effects')) +
     '<hr>' + tab('item','Box',tr('app.object')) + tab('material','Droplet',tr('editing.material')) +
     '<hr>' + tab('shoot','Sparkles',tr('app.generate')) +
-    '</nav><div id="inspectorBody">' + body + '</div>'
+    '</nav><div id="inspectorBody" data-motion="panel:' + panel + '">' + body + '</div>')
   loadTakes(root)
   if (panel === 'camera') updateCameraPanel(s)
   root.scrollTop = old
@@ -1367,10 +1542,13 @@ function neighbor(index, step) {
   while (project.folio && list[next] && !list[next].show) next += step
   return list[next] ? next : -1
 }
+const shownFrameName = s => s.ownName ? s.name : builtInName(s.name)
+// The name of a project is the person's own, unless it is still the one Mogup gave.
+const projectName = p => p.name === english('app.newCase') || p.frames.some(f => !f.s.ownName && f.s.name === p.name) ? builtInName(p.name) : p.name
 function frameName(f, index) {
   return btn(index === undefined ? 'renameFrame' : 'renameFrame:' + index,
-    '<span class="clip">' + esc(builtInName(f.s.name)) + '</span>' + icon('Pencil', 12), 'frameName',
-    tr('app.renameFrame',{name:builtInName(f.s.name)}))
+    '<span class="clip">' + esc(shownFrameName(f.s)) + '</span>' + icon('Pencil', 12), 'frameName',
+    tr('app.renameFrame',{name:shownFrameName(f.s)}))
 }
 // The automatic "Original" is not a choice: until a person picks a version, or a
 // generated result becomes the default, the portfolio follows the working frame.
@@ -1386,41 +1564,61 @@ function setCover(f, index) {
   f.coverPinned = true
   markDirty()
 }
+// A case opens on its board, or on the grid when all its frames are off the board and nothing else is there.
+// The view picked during this visit stays while the person goes to a frame and back.
+let visitedCase = null
+function visitCase() {
+  if (visitedCase === project) return
+  visitedCase = project
+  project.folio = false
+  project.boardView = !frames().length || boardFrames(project).length > 0
+}
+// A name being typed on the page of a case is finished before a finished image redraws it.
+function overviewAfterTyping() {
+  const field = document.activeElement
+  if (field?.matches?.('#overview :is(input,textarea)')) field.addEventListener('blur', () => setTimeout(overviewAfterTyping, 500), {once: true})
+  else if (page === 'board') overview()
+}
 function overview() {
   const root = $('#overview')
-  if (page === 'projects') return projectShelf(root)
-  const folio = project.folio
+  if (page === 'projects') {
+    if (!brief) visitedCase = null
+    return projectShelf(root)
+  }
+  const board = boardShown(), folio = project.folio && !board, empty = board && !frames().length
+  const before = motionBefore(root)
   root.innerHTML =
     spread(
       row('<h1>' + frameCount(frames().filter(f => !folio || f.show).length) + '</h1>',
         '<div class="seg">' +
-          btn('grid', icon('Squares', 15) + tr('app.grid'), !folio ? 'on' : '') +
+          btn('boardView', icon('PanelsTopLeft', 15) + tr('board.board'), board ? 'on' : '') +
+          btn('grid', icon('Squares', 15) + tr('app.grid'), !folio && !board ? 'on' : '') +
           btn('folio', icon('Gallery', 15) + tr('export.portfolio'), folio ? 'on' : '') +
           '</div>'),
       row(
-        folio || !frames().length ? '' : btn('selectFrames', icon('Scan', 15) + tr('library.select'), 'outline'),
-        btn('brand', icon('SwatchBook', 15) + tr('brandImport.brandKit'), 'outline'),
-        folio || !frames().length ? '' : btn('applyKit', icon('Droplet', 15) + tr('library.applyBrandKit'), 'outline'),
-        btn('newFrame', icon('Plus', 15) + tr('app.newFrame'), 'primary'),
+        folio || board || !frames().length ? '' : btn('selectFrames', icon('Scan', 15) + tr('library.select'), 'outline'),
+        empty ? '' : btn('brand', icon('SwatchBook', 15) + tr('brandImport.brandKit'), 'outline'),
+        folio || board || !frames().length ? '' : btn('applyKit', icon('Droplet', 15) + tr('library.applyBrandKit'), 'outline'),
+        empty ? '' : btn('newFrame', icon('Plus', 15) + tr('app.newFrame'), 'primary'),
       ),
-    ) +
+    ) + (board ? boardPage() :
     '<div class="boardTools"><p class="note boardHelp">' + (!folio ? frames().length ? tr('app.theStarPutsAFrame') : '' :
       frames().filter(f => f.show).length > 1 ? tr('library.dragToReorder') : '') + '</p></div>' +
     '<div class="board ' +
     (folio ? 'portfolio' : '') +
-    '">' +
+    '" data-motion="view:' + (folio ? 'portfolio' : 'frames') + '">' +
     frames()
       .map((f, i) => {
         if (folio) return f.show ? libraryPresentation.portfolio(f,i) : ''
         const shot=f.s
         return (
-          '<div class="card' + (cur === f ? ' active' : '') + '">' +
-          btn('frame:' + i, '<img alt="' + esc(f.s.name) + '" src="' + thumb(shot) + '">' +
+          '<div class="card' + (cur === f ? ' active' : '') + '" data-motion="card:' + motionId(f) + '">' +
+          btn('frame:' + i, '<img alt="' + esc(shownFrameName(f.s)) + '" src="' + thumb(shot) + '">' +
             (shootStatus(f) ? '<span>' + shootBadge(f) + '</span>' : cur === f ? '<span>'+tr('shoot.current')+'</span>' : '')) +
           spread(
             frameName(f, i),
             row(
-              ico('copy:' + i, 'Copy', tr('app.duplicateFrame',{name:f.s.name})),
+              ico('copy:' + i, 'Copy', tr('app.duplicateFrame',{name:shownFrameName(f.s)})),
               ico('left:' + i, 'ArrowLeft', tr('app.moveEarlier'), false, neighbor(i, -1) < 0),
               ico('right:' + i, 'ArrowRight', tr('app.moveLater'), false, neighbor(i, 1) < 0),
               ico('main:' + i, 'Star', tr('app.setAsCover'), frames().find((v) => v.show) === f),
@@ -1432,12 +1630,14 @@ function overview() {
       })
       .join('') +
     '</div>' +
-    (folio && !frames().some((f) => f.show) ? tr('app.addFramesFromTheGrid') : '') + settingsEntry()
+    (folio && !frames().some((f) => f.show) ? tr('app.addFramesFromTheGrid') : '')) + settingsEntry()
   libraryGroups.mount(root)
   libraryPresentation.mountPortfolio(root)
+  mountBoard(root)
+  motionAfter(root, before)
 }
 function versionName(f, i) {
-  return '№ ' + (i + 1) + ' · ' + f.history[i].label
+  return '№ ' + (i + 1) + ' · ' + storedLabel(f.history[i].label)
 }
 function versionPreview(s, name) {
   return spread('<strong class="clip">' + esc(name) + '</strong>', '<small>' + s.w + ' × ' + s.h + ' px</small>') +
@@ -1449,7 +1649,7 @@ function history(f = cur) {
       esc(versionName(f, i)) + '<small></small></span>',
       'frame', tr('shoot.compare')+' ' + versionName(f, i) + (idea ? ' · ' + idea : ''))
   ).reverse().join('')
-  modal(tr('app.versions')+' · ' + f.s.name,
+  modal(tr('app.versions')+' · ' + shownFrameName(f.s),
     '<div id="versions" data-frame="' + frames().indexOf(f) + '" class="stack">' +
       '<div class="versionList">' + versions + '</div>' +
       '<div class="versionCompare"><div class="stack">' + versionPreview(f.s, tr('app.workingFrame') + (f.show && portfolioVersion(f) < 0 ? ' · ' + tr('shoot.inPortfolio') : '')) +
@@ -1498,7 +1698,12 @@ function generate() {
 const cameraOrigin = {cameraX:0,cameraY:0,cameraZ:0}
 const cameraKeys = ['angle', 'elev', 'cameraRoll', ...Object.keys(cameraOrigin), 'px', 'py', 'zoom', 'fov', 'projection']
 function objectWidth(o) {
-  const [w,h] = products[o.kind] ? productSize(products[o.kind]).map(v=>v*productScale(products[o.kind])) : formats[o.kind]?.slice(1) || [o.kind === 'cup' ? 3.2 : 2.26, 3.56]
+  let [w,h] = products[o.kind] ? productSize(products[o.kind]).map(v=>v*productScale(products[o.kind])) : formats[o.kind]?.slice(1) || [o.kind === 'cup' ? 3.2 : 2.26, 3.56]
+  // Between closed and flat the two covers of a standing folder reach this far to the sides.
+  if (isFolder(o) && folded(o) !== null) {
+    const cover = products[o.kind].size[0] * productScale(products[o.kind])
+    w = Math.max(cover, 2 * cover * Math.sin(folded(o) * rad / 2))
+  }
   const a = (o.roll || 0) * rad
   return Math.abs(w * o.scale * Math.cos(a)) + Math.abs(h * o.height * Math.sin(a))
 }
@@ -1522,7 +1727,7 @@ function layout(s, mode) {
     o.x = left + steps[i] / 2
     left += steps[i]
     o.z = mode === 1 && i ? -0.95 : 0
-    o.yaw = mode === 2 ? (planes ? (o.x < 0 ? 12 : -12) : i * 25 - 17) : 0
+    o.yaw = foldYaw(o) + (mode === 2 ? (planes ? (o.x < 0 ? 12 : -12) : i * 25 - 17) : 0)
     // Only the yaw is placed here: a tilt made by hand stays a turn.
     if (o.start) o.start = { ...o.start, yaw: o.yaw }
   })
@@ -1535,8 +1740,17 @@ function applyFinishTexture(o,val) {
   Object.assign(o,{finishMap:val,heightMap:null,tangentMap:null,maskMap:null,
     bump:val==='paper'?55:val==='ribs'?15:0,normalMap:val==='paper'?27:val==='ribs'?68:0,spot:val==='paper'?80:0})
 }
+// A material picked by hand, body and cap: it goes along to another mockup. What the model came with stays behind.
+function chosenLook(o) {
+  const own=startScene(o.kind).items[0]
+  return [0,1].map(slot=>{
+    const look=materialSnapshot(o,slot), was=materialSnapshot(own,slot)
+    if (slot) return o.capLook ? look : null
+    return look.family!==was.family || look.id!==was.id || look.family==='base' && look.values.metal>14 && look.values.metal!==was.values.metal ? look : null
+  })
+}
 function replaceSceneItem(o,val) {
-  const next=startScene(val).items[0]
+  const next=startScene(val).items[0], look=chosenLook(o)
   clearSampleText(o)
   // Artwork keeps its look on a wall of another texture density. An empty caption has not been placed yet.
   for (const [key, layer] of Object.entries(o.layers)) {
@@ -1559,15 +1773,36 @@ function replaceSceneItem(o,val) {
   if (products[val] || products[o.kind]) {
     o.refraction=next.refraction
     o.glassBlur=next.glassBlur
+    delete o.foil
     Object.assign(o,{color:next.color,metal:next.metal,gloss:next.gloss,glass:!!next.glass,cap:next.cap,ring:next.ring})
   }
+  if (!canStrap(val)) {
+    for (const key of Object.keys(o.layers)) if (canStrap(o.kind) && o.layers[key].sticker) {
+      delete o[key]
+      delete o.layers[key]
+    }
+    delete o.strap
+    delete o.strapColor
+  }
+  // A folder keeps its angle. Another standing object makes room for a new folder, which comes partly open.
+  const folder = isFolder(o), angle = (folder ? folded(o) : null) ?? (o.pitch || o.roll ? undefined : next.fold), was = foldYaw(o)
+  const paper = finePaperEligible({kind:o.kind})
   o.kind = val
+  if (isFolder(o) && angle !== undefined) o.fold = angle
+  else if (folder || isFolder(o) || !canFold(o)) delete o.fold
+  if (!o.pitch && !o.roll) turnBy(o, foldYaw(o) - was)
+  // A sheet that was plain stays plain. A mug or a phone that becomes one comes as from the library.
+  if (!paper && next.paperFinishId) startFinePaper(o)
+  if (!permitsBaseMetal(o)) delete o.anyFinish
+  look.forEach((l,slot)=>l&&applyMaterialSnapshot(o,slot,l))
   for (const key of ['paper','sheets','twist']) delete o[key]
   Object.assign(o,newPaper(val))
   if (!sheetBends(o)) {delete o.bendStart; for (const key of Object.keys(flatSheet)) delete o[key]}
   if (val !== 'laptop' && products[val]?.device !== 'laptop') delete o.lidAngle
+  if (!openingOf(o)?.sheet) delete o.pull
+  delete o.apart
   delete o.deck
-  if (formats[val] && (!products[val] || (products[val].opening && products[val].category!=='merch'))) {
+  if (formats[val] && (!products[val] || (products[val].opening && products[val].category!=='merch' && !products[val].polymer))) {
     o.page ??= 0
     o.scroll = 0
   } else delete o.pages
@@ -1588,10 +1823,11 @@ function run(action) {
     if (brief) {dlg.close();run('cancelCase')}
     return run('projects')
   }
+  if (key === 'saveAndRestart') return saveAndRestart()
   if (key === 'saveInfo' && temporary) return temporaryDialog(false)
   if (key === 'projects' && temporary) {
     if (temporary.owner.frames.some(f=>f.rendering)) return toast(tr('flow.waitForGenerationToFinish'))
-    if (temporaryChanged()) return temporaryDialog(true)
+    if (temporaryToSave()) return temporaryDialog(true)
     temporary = null
     idleScene()
   }
@@ -1738,7 +1974,7 @@ function run(action) {
     search.oninput = () => {
       const query = search.value.trim().toLowerCase()
       dlg.querySelectorAll('.product').forEach((option,i) => {
-        option.hidden = !matchesMockup(samples[i],query)
+        option.hidden = !matchesMockup(shelfSamples()[i],query)
       })
       dlg.querySelector('[role=status]').hidden = !!dlg.querySelector('.product:not([hidden])')
     }
@@ -1777,7 +2013,7 @@ function run(action) {
   if (key === 'mockup') return openTemporaryFrame(variants[i])
   if (key === 'collapseLibrary') {
     compactLibrary=!compactLibrary
-    $('.library').classList.toggle('compact',compactLibrary)
+    glide(['.librarySearch', '.shelf', 'body > #chat'], () => $('.library').classList.toggle('compact',compactLibrary))
     const control=$('[data-do=collapseLibrary]')
     control.title=libraryMenuLabel()
     control.setAttribute('aria-label',control.title)
@@ -1813,7 +2049,7 @@ function run(action) {
     const t = $('[data-do="' + action + '"]'), input = document.createElement('input')
     input.className = t.className
     input.maxLength = 48
-    const shown = isFrame ? builtInName(data.name) : data.name
+    const shown = isFrame ? shownFrameName(data) : projectName(data)
     input.value = shown
     input.setAttribute('aria-label', isFrame ? tr('app.frameName') : tr('app.caseName'))
     t.replaceWith(input)
@@ -1825,6 +2061,7 @@ function run(action) {
     }
     input.onblur = () => {
       const name = input.value.trim()
+      const data = isFrame ? target.s : project // a finished image may have replaced the scene
       if (name && name !== shown) {
         data.name = name
         if (isFrame && standalone()) project.name=name
@@ -1836,8 +2073,8 @@ function run(action) {
         }
         markDirty()
       }
-      t.querySelector('span').textContent = isFrame ? builtInName(data.name) : data.name
-      t.title = isFrame ? tr('app.renameFrame',{name:builtInName(data.name)}) : tr('app.renameCase',{name:data.name})
+      t.querySelector('span').textContent = isFrame ? shownFrameName(data) : projectName(data)
+      t.title = isFrame ? tr('app.renameFrame',{name:shownFrameName(data)}) : tr('app.renameCase',{name:projectName(data)})
       t.setAttribute('aria-label', t.title)
       input.replaceWith(t)
     }
@@ -1865,7 +2102,7 @@ function run(action) {
   }
   if (['board', 'editor', 'projects'].includes(key)) {
     if (key === 'board' && standalone()) return
-    if (key === 'board') project.folio = false
+    if (key === 'board') visitCase()
     if (key === 'projects') {
       if ($('#librarySearch')) $('#librarySearch').value = ''
       kitPage=kitPageNext
@@ -1885,13 +2122,14 @@ function run(action) {
     if (!projects[i]) return
     project = projects[i]
     missingFontsToast(frames())
+    visitedCase = null
     if (!frames().length) {
       if (isFrameDraft(project)) return toast(tr('library.thisDraftHasNoFrames'))
+      visitCase()
       cur = emptyLibraryDemo.frames[0]; page='board'; return redraw()
     }
     if (key === 'projectShoot') return selectFrame(frames()[frameIndex], true)
     if (isFrameDraft(project)) return selectFrame(project.last || frames()[0])
-    // A case opens on its frames; a click on a frame opens the editor.
     project.opened = Date.now()
     markDirty()
     cur = frames().includes(project.last) ? project.last : frames()[0]
@@ -1916,17 +2154,17 @@ function run(action) {
     return selectFrame(f, key === 'frame' && page === 'board' && !!shootStatus(f))
   }
   if (key === 'newFrame') {
-    const cards = samples.map((sample, j) => {
-      const v = caseScene('s' + j, project, frames().length)
-      return btn('make:' + v.items[0].kind, miniature(v.items[0].kind, v.items[0]) + esc(sample.name), 'product')
+    const cards = shelfSamples().map(sample => {
+      const v = caseScene('s' + samples.indexOf(sample), project, frames().length)
+      return btn('make:' + v.items[0].kind, miniature(v.items[0].kind, v.items[0]) + tileName(builtInName(sample.name)), 'product')
     })
     return modal(tr('app.newFrame'), '<div class="products" id="newFrame">' + cards.join('') + '</div>', null)
   }
   if (key === 'make' || key === 'copy') {
     const v =
       key === 'copy'
-        ? { ...copy((f || cur).s), name: (f || cur).s.name.slice(0, 40) + ' · '+tr('hdri.copy') }
-        : { ...startScene(val, project.mark, s.w, s.h), style: project.style ?? s.style }
+        ? { ...copy((f || cur).s), name: (f || cur).s.name.slice(0, 40) + ' · '+english('hdri.copy') }
+        : { ...freshScene(val, project.mark, s.w, s.h), style: project.style ?? s.style }
     markDirty()
     if (key === 'make') caseItem(v.items[0], project, frames().length)
     const next = frame(v)
@@ -1967,7 +2205,7 @@ function run(action) {
   if (key === 'history') return history()
   if (key === 'saveVersion') {
     markDirty()
-    const label = (dlg.open && $('#versionName')?.value.trim()) || tr('app.manual')
+    const label = (dlg.open && $('#versionName')?.value.trim()) || english('app.manual')
     cur.history.push({ s: copy(s), label, idea: s.mode === 'generate' ? s.prompt : '' })
     cur.picked = cur.history.length - 1
     dlg.close()
@@ -1985,7 +2223,7 @@ function run(action) {
     }
     dlg.close()
     cur = target
-    if (cur.picked < 0) cur.history.push({ s: copy(cur.s), label: tr('app.beforeRestoring') })
+    if (cur.picked < 0) cur.history.push({ s: copy(cur.s), label: english('app.beforeRestoring') })
     record()
     cur.s = copy(cur.history[i].s)
     cur.picked = i
@@ -1995,15 +2233,14 @@ function run(action) {
   }
   if (key === 'tab' && $('main').classList.contains('full')) $('main').classList.remove('full')
   if (key === 'collapseSeries') {
-    $('main').classList.toggle('noSeries')
-    redraw()
+    togglePanels(() => { $('main').classList.toggle('noSeries'); redraw() })
     // The button moved between the panel and the bar. Keyboard focus goes with it.
-    return [...document.querySelectorAll('[data-do=collapseSeries]')].find(b => b.offsetParent)?.focus()
+    const open = !$('main').classList.contains('noSeries')
+    return [...document.querySelectorAll('[data-do=collapseSeries]')].find(b => b.offsetParent && !!b.closest('#series') === open)?.focus()
   }
   if (key === 'full') {
-    $('main').classList.toggle('full')
     pop = ''
-    return redraw()
+    return togglePanels(() => { $('main').classList.toggle('full'); redraw() })
   }
   if (key === 'tool') {
     cameraMode = false
@@ -2084,6 +2321,14 @@ function run(action) {
     const [bendX,bendY] = [[-110,0],[0,-110],[-145,140]][i]
     return change(()=>Object.assign(o,{bendX,bendY}))
   }
+  if (key === 'fold' && canFold(o)) {
+    if (foldAngle(o) === i && !apartOf(o)) return
+    const whole = inFrame(s, itemBox(o))
+    return change(()=>{
+      setFold(s,o,i)
+      if (whole) showWhole(s,[o],false)
+    })
+  }
   if (key === 'wave' && sheetBends(o)) {
     const {waveX=0,waveY=0} = o
     const strength = waveX || waveY || 50
@@ -2111,31 +2356,29 @@ function run(action) {
     return
   }
   if(key==='bubbleRelief'&&!part&&!activeTextileId(o))return change(()=>{o.bubbleRelief=!o.bubbleRelief})
-  if(key==='polymer'&&!part&&val==='scatter'&&canUsePolymer(o))return change(()=>choosePolymer(o))
-  if(key==='studioGlass'&&!part&&o.glass&&Object.hasOwn(studioGlassProfiles,val))return change(()=>chooseStudioGlass(o,val))
-  if(key==='textile'&&!part&&products[o.kind]?.material==='fabric'&&(val==='none'||textileAvailable(val)))return change(()=>selectTextile(o,val))
-  if(key==='catalogFinish' && !part && Object.hasOwn(finishCatalog,val) && catalogEligible(o,val)){
-    const originalFrame=cur
-    return loadCatalogPack().then(()=>{if(cur===originalFrame&&current()===o)change(()=>setCatalog(o,val))}).catch(()=>toast(tr('app.couldNotLoadTheFinish')))
+  const worn=part===1?capItem(o):o, tuneLook=fn=>change(()=>{if(part!==1)return fn(o);fn(worn);takeCap(o,worn)})
+  if(key==='studioGlass'&&part<2&&worn.glass&&Object.hasOwn(studioGlassProfiles,val))return tuneLook(c=>chooseStudioGlass(c,val))
+  if(key==='textile'&&part<2&&val==='none')return tuneLook(c=>selectTextile(c,val))
+  if(['polymer','textile','shellFinish','glass','catalogFinish'].includes(key)&&part<2&&finishCards(o,part).some(r=>r.action===key+(val?':'+val:''))){
+    const originalFrame=cur, slot=part
+    if(key!=='catalogFinish')return change(()=>wearCard(o,slot,key,val))
+    return loadCatalogPack().then(()=>{if(cur===originalFrame&&current()===o)change(()=>wearCard(o,slot,key,val))}).catch(()=>toast(tr('app.couldNotLoadTheFinish')))
   }
-  if(key==='catalogSize' && !part && catalogRecipe(o) && catalogRecipe(o).mode!==8){
-    const pct=Number(val);if(!catalogScaleStops.includes(pct)||catalogScale(o)===pct)return
-    return change(()=>{o.catalogSize=pct})
+  if(key==='catalogSize' && part<2 && catalogRecipe(worn) && catalogRecipe(worn).mode!==8){
+    const pct=Number(val);if(!catalogScaleStops.includes(pct)||catalogScale(worn)===pct)return
+    return tuneLook(c=>{c.catalogSize=pct})
   }
-  if(key==='holoTint' && !part && holoRecipe(o) && holoTints[i])return change(()=>setMaterialColor(o,'color',holoTints[i]))
-  if(key==='catalogSwatch' && !part && catalogRecipe(o))return change(()=>setMaterialColor(o,colorKey(),catalogRecipe(o).swatch))
-  if(key==='shellFinish' && !part && shellFinishAllowed(o,val))
-    return change(()=>selectShellFinish(o,val))
-  if (key === 'glass' && !part && permitsStudioGlass(o)) return change(()=>{clearTextile(o);resetShellFinish(o);Object.assign(o,{glass:true,metal:0,gloss:95})})
+  if(key==='holoTint' && part<2 && holoRecipe(worn) && holoTints[i])return change(()=>setMaterialColor(o,colorKey(),holoTints[i]))
+  if(key==='catalogSwatch' && part<2 && catalogRecipe(worn))return change(()=>setMaterialColor(o,colorKey(),catalogRecipe(worn).swatch))
   if (key === 'finish') {
-    if(!finishes[i]||i===3&&(part||!permitsBaseMetal(o)))return
+    if(!finishes[i]||i===3&&!permitsBaseMetal(o,part))return
     litPart = null
     selected = 'object'
     tool = 'select'
     const [, g, m] = finishes[i]
     return change(() => {
-      if (part) o.shine = g
-      else { clearTextile(o);resetShellFinish(o); Object.assign(o, { gloss: g, metal: m, glass:false }) }
+      if (part) capFinish(o,g,m)
+      else baseFinish(o,g,m)
     })
   }
   if (key === 'swatch') { litPart = null; return change(() => setMaterialColor(o,colorKey(),swatches[i])) }
@@ -2147,13 +2390,17 @@ function run(action) {
         o.glass = !!origin.glass
         if(o.physicalParts===1 && activeTextileId(origin))for(const k of clothFields)if(Object.hasOwn(origin,k))o[k]=origin[k]
         for (const key of ['refraction','glassBlur','glassScatter','bubbleSize','bubbleDepth','bubbleRelief','density','through','reflect','ior','glassTint','frost','bump','normalMap','spot',
-          'heightMap','tangentMap','maskMap','finishMap','repeatMap','ribFull','ribOffset','ribHeight','baseScale','wallScale']) {
+          'heightMap','tangentMap','maskMap','finishMap','repeatMap','ribFull','ribOffset','ribHeight','baseScale','wallScale','liquid','liquidLevel','liquidColor','liquidDispersion']) {
           if (origin[key] === undefined) delete o[key]
           else o[key] = origin[key]
         }
       }
-      for (const k of [['color', 'gloss', 'metal'], ['cap', 'shine'], ['ring']][part]) setMaterialColor(o,k,origin[k])
+      if (part===1) delete o.capLook
+      for (const k of [['color', 'gloss', 'metal'], ['cap', 'shine'], ['ring'], ['strapColor']][part]) setMaterialColor(o,k,k === 'strapColor' ? strapTone(origin) : origin[k])
     })
+  if (key === 'liquid') return change(() => { if (o.liquid) delete o.liquid; else o.liquid = true })
+  if (key === 'glare') return change(() => { o.glare = !screenGlare(o, neutralScene(s)) })
+  if (key === 'strap') return change(() => setStrap(s, o, !hasStrap(o)))
   if (key === 'bodySticker') {
     $('#upload').dataset.role = 'bodySticker'
     return $('#upload').click()
@@ -2187,7 +2434,7 @@ function run(action) {
   if (key === 'face')
     return change(() => {
       if (o.layers[selected]?.anchor) return lookAtAnchor(s,o,o.layers[selected].anchor)
-      if (o.layers[selected]?.sticker) return faceSticker(s, o)
+      if (o.layers[selected]?.sticker && !hasStrap(o)) return faceSticker(s, o)
       const period = printPeriod(o.kind)
       const angle = o.yaw + (period ? o.layers[selected].x * 360 / period : 0)
       s.angle = ((angle + 2340) % 360) - 180
@@ -2355,8 +2602,10 @@ function run(action) {
   if (key === 'suggest') return suggestIdea()
   if (key === 'generate') return generate()
 
-  if (key === 'grid' || key === 'folio') {
+  if (key === 'grid' || key === 'folio' || key === 'boardView') {
     project.folio = key === 'folio'
+    project.boardView = key === 'boardView'
+    visitedCase = project
     return overview()
   }
   if (key === 'show') {
@@ -2454,8 +2703,10 @@ document.addEventListener('keydown', (e) => {
     $('#librarySearch').select()
     return
   }
-  if (page !== 'editor' && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ' &&
-    !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable && libraryGroups.undo()) return e.preventDefault()
+  if (page !== 'editor' && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ' &&
+    (e.target.dataset?.pick || !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) && !e.target.isContentEditable &&
+    (boardShown() ? undoBoardView(e.shiftKey) || !e.shiftKey && libraryGroups.undo() :
+      e.shiftKey ? libraryPresentation.undoOrder(true) : libraryGroups.undo() || libraryPresentation.undoOrder())) return e.preventDefault()
   if (gesture || drag || angleDrag || dlg.open || e.isComposing || e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || page !== 'editor')
     return
   if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -2484,6 +2735,7 @@ document.addEventListener('keydown', (e) => {
 // Authored HDR maps are lighting resources, not material frames. Scrubbing their
 // numeric control should never rebuild hundreds of thousands of cube texels per pixel of motion.
 const commitWorldMap=new Set(['worldContrast','worldColor','panelPower','panelWidth','panelAzimuth','panelHeight','panelColor','edgePower','edgeWidth','edgeAzimuth','edgeHeight','edgeColor'])
+let sliderFloor = null
 document.addEventListener('input', (e) => {
   const el = e.target,
     k = el.dataset.bind
@@ -2493,7 +2745,7 @@ document.addEventListener('input', (e) => {
     cur.idea = el.value
     markDirty()
     const button = $('#panel [data-do=shootNow]')
-    if (button) button.disabled = !modelCanGenerate() || !hasShootInput() || !!cur.rendering
+    if (button) button.disabled = !modelCanGenerate() || !!cur.rendering
   }
   if (!k) return
   if (!el.value) return
@@ -2506,20 +2758,34 @@ document.addEventListener('input', (e) => {
   if (!el.dataset.dirty) {
     record()
     el.dataset.dirty = 'true'
+    sliderFloor = null
   }
   const target =
     el.dataset.target === 'overlay' ? cur.s.overlay : el.dataset.target === 'cam' ? cur.s : current()
+  if (target && target === current()) sliderFloor ??= holdFloor(cur.s)
+  // The parts of an opening object find the floor from where they are now.
+  if (!/^(fold|pull|part\d)$/.test(k)) sliderFloor?.reset()
   if (k === 'ground' && target === cur.s) useGroundColor(target)
   if (el.type === 'range') {
     if (k === 'ribScale') target.repeatMap=ribDensityFromUI(el.valueAsNumber)
     else if (k === 'shadowSharpness') target.softness = 100 - el.valueAsNumber
-    else if (['paper','sheets','twist'].includes(k)) {
-      // The corners of a twisted stack may not sink into the floor.
-      const rest = restHeight(target)
+    else if (k === 'fold') {
+      if (!el.dataset.whole) el.dataset.whole = inFrame(cur.s, itemBox(target)) ? 'yes' : 'no'
+      setFold(cur.s, target, el.valueAsNumber)
+      if (openingOf(target).sheet) syncAmount($('[data-bind=pull]'), pulled(target))
+    } else if (k === 'pull') {
+      if (!el.dataset.whole) el.dataset.whole = inFrame(cur.s, itemBox(target)) ? 'yes' : 'no'
+      setPull(cur.s, target, el.valueAsNumber)
+      syncAmount($('[data-bind=fold]'), foldAngle(target))
+    } else if (/^part\d$/.test(k)) {
+      if (!el.dataset.whole) el.dataset.whole = inFrame(cur.s, itemBox(target)) ? 'yes' : 'no'
+      setParts(cur.s, target, [[+k.slice(4), el.valueAsNumber]])
+    } else if (['paper','sheets','twist'].includes(k)) {
       if (!el.dataset.whole) el.dataset.whole = inFrame(cur.s, itemBox(target)) ? 'yes' : 'no'
       target[k] = el.valueAsNumber
-      settle(cur.s, target, rest, true)
-    } else target[k] = el.valueAsNumber
+    } else if (el.dataset.target === 'cap') setCap(target,k,el.valueAsNumber)
+    else if (k === 'metal' && target === current()) setMetal(target,el.valueAsNumber)
+    else target[k] = el.valueAsNumber
     document.querySelectorAll('[type=range][data-bind]').forEach(input => {
       if (input.dataset.bind === k && input.dataset.target === el.dataset.target) syncAmount(input, el.valueAsNumber)
     })
@@ -2527,6 +2793,7 @@ document.addEventListener('input', (e) => {
     if(target===current() && k==='color')setMaterialColor(target,k,el.value)
     else target[k] = el.value
   }
+  sliderFloor?.apply()
   motionDraw()
 })
 document.addEventListener('change', (e) => {
@@ -2544,7 +2811,7 @@ document.addEventListener('change', (e) => {
       if (cur.s.zoom !== zoom) { context(); draw() }
     }
     delete el.dataset.whole
-    if(['catalogSize','sheets'].includes(el.dataset.bind))inspector()
+    if(['catalogSize','sheets','fold','pull'].includes(el.dataset.bind) || /^part\d$/.test(el.dataset.bind))inspector()
     if (el.type === 'color') redraw()
     else updateFramePreview()
   }
@@ -2569,7 +2836,7 @@ async function loadArtwork(file, role, hit) {
     if (role === 'background') {
       bgTab = ''
       const id = bgNames.length
-      bgNames.push(tr('app.myBackground',{n:id - 6}))
+      bgNames.push(english('app.myBackground',{n:id - 6}))
       customImages.set(id, img)
       return change((s) => {
         s.mode = 'photo'

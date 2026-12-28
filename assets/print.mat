@@ -29,7 +29,13 @@ material {
     {type: float, name: printed},
     {type: float, name: rough},
     {type: float, name: metal},
+    // 1 for a screen that gives its own light, 0 for everything else.
+    {type: float, name: glow},
+    // White softboxes in a glossy face, see glare.glsl. All zeros for none.
+    {type: float4, name: glare, precision: high},
     {type: float, name: coat},
+    // Extra mirror of a fired glaze, 0 for everything else.
+    {type: float, name: glaze},
     {type: float, name: finishCoatRough},
     {type: float4, name: angleCoat},
     {type: float, name: tooth},
@@ -43,6 +49,9 @@ material {
 }
 fragment {
   #include "neighbours.glsl"
+#ifndef MOGUP_SSS
+  #include "glare.glsl"
+#endif
 #ifdef MOGUP_TRACE
   #include "print-reflections.glsl"
 #endif
@@ -75,7 +84,8 @@ fragment {
     if (materialParams.finish.w > 0.0) m.normal = surfaceDetail(uv,detail.xy);
 #ifdef MOGUP_FINE
     // Filament flips both UV channels by default; undo the flip only on the physical chart.
-    highp vec2 chart=vec2(getUV1().x,1.0-getUV1().y);
+    // A size given by hand adds paper, it does not stretch the fibres. build.py declares fineSpan.
+    highp vec2 chart=vec2(getUV1().x,1.0-getUV1().y)*materialParams.fineSpan;
     highp vec4 fiber=texture(materialParams_grain,chart);
     highp vec2 slope=(fiber.ba*255.-128.)/127.;
     highp vec3 paperNormal=finePaperNormal(chart,slope);
@@ -129,6 +139,15 @@ fragment {
     m.metallic = mix(mix(materialParams.metal,.91,micaCoverage),0.0,printedInk);
     m.roughness=mix(m.roughness,.15,micaCoverage);
     m.roughness=mix(m.roughness,.40,printedInk);
+    // Ink on a finished metal thing (4th number 2) is not metal, so none of the metal terms below darken it. A foil paper keeps its look.
+    float bodyMetal = materialParams.metal;
+#ifndef MOGUP_SSS
+    if (materialParams.angleCoat.w > 1.5) {
+        bodyMetal *= 1.0 - printedInk;
+        // The lights set for metal are strong: a cream ink would burn out to plain white.
+        m.baseColor.rgb *= 1.0 - .3 * printedInk;
+    }
+#endif
 #ifdef MOGUP_TRACE
     {
         vec3 ray=mat3(getUserWorldFromWorldMatrix())*getWorldReflectedVector();
@@ -148,7 +167,7 @@ fragment {
         vec3 direction = R + offset * 0.42;
         float roughness = m.roughness;
         float edge = pow(1.0 - getNdotV(), 4.0);
-        float metal = materialParams.metal;
+        float metal = bodyMetal;
         vec4 local = textureLod(materialParams_neighbours, direction, clamp(roughness * 7.0 - 0.4 + (materialParams.probe.w-1.0), 0.0, 6.0));
         float spec = mix(0.075 + 0.06 * materialParams.coat, 0.92, metal) + edge * 0.5;
         spec = min(spec,0.96) * (1.0 - smoothstep(0.27,0.76,roughness));
@@ -159,10 +178,10 @@ fragment {
     } else if (materialParams.shapeA.w > 0.0 && materialParams.polish > 0.08) {
         vec4 local = nearbyLight(getWorldReflectedVector());
         float edge = pow(1.0 - getNdotV(), 3.0);
-        float spec = 0.19 + 0.13 * edge + 0.12 * materialParams.metal;
+        float spec = 0.19 + 0.13 * edge + 0.12 * bodyMetal;
         spec *= mix(0.38, 1.0, smoothstep(0.0, 0.12, max(base.r, max(base.g,base.b))));
         m.baseColor.rgb *= 1.0 - local.a * spec;
-        m.emissive = vec4(local.rgb * spec * mix(vec3(1.0),base,materialParams.metal), 0.0);
+        m.emissive = vec4(local.rgb * spec * mix(vec3(1.0),base,bodyMetal), 0.0);
     }
 
 #endif
@@ -170,7 +189,7 @@ fragment {
     vec4 floorLight = materialParams.groundLight;
     float height = max(0.0,getUserWorldPosition().y) * floorLight.w;
     float weight = max(0.0,1.0-normal.y) / (1.0 + height*height);
-    vec3 specular = mix(vec3(0.075 + 0.09*materialParams.coat),base,materialParams.metal);
+    vec3 specular = mix(vec3(0.075 + 0.09*materialParams.coat),base,bodyMetal);
     // The reflector also occupies a solid angle in the specular hemisphere.
     // Keep the neutral source visible above it, even on a tinted set.
     vec3 wr = mat3(getUserWorldFromWorldMatrix()) * getWorldReflectedVector();
@@ -179,14 +198,14 @@ fragment {
     float side = smoothstep(-.68-spread,.74+spread,wr.x);
     float wrap = clamp(materialParams.surround.a * 3.8,0.,1.)*(.28+.44*lower+.21*side);
     vec3 colour=materialParams.surround.rgb;
-    m.baseColor.rgb *= mix(vec3(1.),colour,wrap*materialParams.metal);
+    m.baseColor.rgb *= mix(vec3(1.),colour,wrap*bodyMetal);
     // A vertical black flag cuts a dark line into reflected studio light.
     vec3 L=materialParams.bank.xyz;
     vec3 U=normalize(cross(vec3(0.,1.,0.),L));
     float angle=dot(wr,U);
     float flag=1.-smoothstep(.10,.24+spread*.88,abs(angle-.88));
     float band=flag*smoothstep(-.65,.0,dot(wr,L));
-    float metal=materialParams.metal*clamp(materialParams.surround.a*5.,0.,1.);
+    float metal=bodyMetal*clamp(materialParams.surround.a*5.,0.,1.);
     float distance = max(0.,getUserWorldPosition().y)*materialParams.groundLight.w;
     float floorCoverage=1./(1.+distance*.21);
     float rim = smoothstep(.68,.98,1.-getNdotV());
@@ -207,16 +226,36 @@ fragment {
 #ifdef MOGUP_TRACE
     card*=mix(vec3(1.),colour,metal*.6);
 #endif
-    m.emissive.rgb += floorLight.rgb * base * weight * (1.0-materialParams.metal)
+    m.emissive.rgb += floorLight.rgb * base * weight * (1.0-bodyMetal)
                       + card * specular*(1.+1.9*metal);
 #ifdef MOGUP_SSS
-    m.subsurfaceColor = base * (.32 * (1.0 - materialParams.metal));
+    m.subsurfaceColor = base * (.32 * (1.0 - bodyMetal));
     m.subsurfacePower = 12.0;
     m.thickness = .55;
 #else
     m.clearCoat = materialParams.coat;
+    m.reflectance = 0.5 + 0.5 * materialParams.glaze;
     // Keep untouched legacy appearances until an opt-in authoring value is set.
     m.clearCoatRoughness = materialParams.finishCoatRough > 0.0 ? materialParams.finishCoatRough : materialParams.rough * 0.66;
+    // The picture of a screen gives its own light. The studio neither dims it nor lies on it as a haze.
+    if (materialParams.glow > 0.0) {
+        m.baseColor.rgb = vec3(0.0);
+        m.metallic = 1.0;
+        m.clearCoat = 0.0;
+        m.emissive = vec4(label * 1.2, 0.0);
+    }
+    // Off the softboxes the picture keeps its own color.
+    if (materialParams.glare.z > 0.0) {
+        mat3 world = mat3(getUserWorldFromWorldMatrix());
+        highp vec3 n = world * getWorldGeometricNormalVector(), r = reflect(-(world * getWorldViewVector()), n);
+        // On a rounded edge the ray jumps over several softboxes in one pixel, and they would show there as white dots.
+        float calm = 1.0 - smoothstep(0.02, 0.08, length(fwidth(r)));
+        vec3 white = glareShare(materialParams.glow > 0.0 ? m.emissive.rgb : base, glareBand(r, n, materialParams.glare) * calm);
+        m.baseColor.rgb *= 1.0 - white;
+        // A foil shines by its own light here, so that gives way as well, or the two add up to twice the white.
+        vec3 foil = 1.0 - white * smoothstep(0.15, 0.5, bodyMetal);
+        m.emissive.rgb = materialParams.glow > 0.0 ? mix(m.emissive.rgb, max(m.emissive.rgb, vec3(1.04)), white) : m.emissive.rgb * foil + white;
+    }
 #endif
   }
 }

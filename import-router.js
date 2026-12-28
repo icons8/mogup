@@ -24,17 +24,28 @@ async function fileInMemory(file) {
   return new File([await file.arrayBuffer()], file.name, {type:file.type})
 }
 
+// A Mac has a reader for the pictures that the browser does not open. It answers with a PNG.
+async function systemArtwork(file) {
+  const response = await fetch('/picture', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+  if (response.status === 413) throw Object.assign(Error(tr('importRouter.chooseAnImageUpTo2')), { large: true })
+  if (!response.ok) throw Error('picture')
+  return createImageBitmap(await response.blob())
+}
+// A larger file is a photo with more detail than a mockup shows, so the project keeps a smaller copy of it.
+const heavyArtwork = 12e6, heavySide = 6000
 async function decodeArtwork(file, format) {
-  if (file.size > 12e6) throw Error(tr('importRouter.chooseAnImageUpTo'))
+  if (file.size > (format === 'SVG' ? heavyArtwork : 100e6)) throw Error(tr('importRouter.chooseAnImageUpTo', { count: format === 'SVG' ? 12 : 100 }))
   if (format !== 'SVG') {
-    const image = await createImageBitmap(file).catch(() => {
-      if (/^(HEIC|HEIF|TIFF?)$/.test(format))
-        throw Error(tr('importRouter.couldNotOpenOnThis',{format}))
+    const system = /^(HEIC|HEIF|TIFF?)$/.test(format)
+    const image = await createImageBitmap(file).catch(error => { if (system) return systemArtwork(file); throw error }).catch(error => {
+      if (error.large) throw error
+      if (system) throw Error(tr('importRouter.couldNotOpenOnThis',{format}))
       throw Error(tr('importRouter.couldNotReadTheFile'))
     })
-    if (image.width * image.height <= 64e6) return image
-    image.close()
-    throw Error(tr('importRouter.chooseAnImageUpTo2'))
+    const { width, height } = image, k = heavySide / Math.max(width, height)
+    if (width * height > 64e6) { image.close(); throw Error(tr('importRouter.chooseAnImageUpTo2')) }
+    if (file.size <= heavyArtwork || k >= 1) return image
+    try { return await createImageBitmap(image, { resizeWidth: Math.round(width * k), resizeHeight: Math.round(height * k), resizeQuality: 'high' }) } finally { image.close() }
   }
   // SVG runs only in the browser's isolated image decoder. Keep just the raster.
   const image = new Image()
@@ -48,7 +59,10 @@ async function decodeArtwork(file, format) {
     const ctx = surface(Math.max(1, Math.round(w*k)), Math.max(1, Math.round(h*k)))
     ctx.drawImage(image, 0, 0, ctx.canvas.width, ctx.canvas.height)
     ctx.getImageData(0, 0, 1, 1) // Reject tainted canvases before storing or exporting.
-    return await createImageBitmap(ctx.canvas)
+    const bitmap = await createImageBitmap(ctx.canvas)
+    // The source stays with the picture, so a PDF can carry the logo as shapes. It is only parsed there, never run.
+    if (file.size <= 1e6) bitmap.svg = await file.text()
+    return bitmap
   } finally {
     URL.revokeObjectURL(url)
   }
@@ -131,7 +145,7 @@ async function openImportRouter(file, hit = null) {
       const name = kinds[o.kind]
       if (formats[o.kind]) option('screen', 'PanelsTopLeft', isDevice(o) ? tr('importRouter.onTheScreen') : tr('importRouter.replaceDesign'),
         name + (o.deck ? ' · '+tr('importRouter.wholeCascade') : ' · '+tr('importRouter.replaceImage')))
-      if (canSticker(o)) option('sticker', 'Box', tr('importRouter.stickerOnTheBody'), name)
+      if (canSticker(o)) option('sticker', 'Box', hasStrap(o) ? tr('app.strapArtwork') : tr('importRouter.stickerOnTheBody'), name)
       if (!isDevice(o)) option('print', 'Layers', tr('importRouter.onTheMockup'), name+' · '+tr('importRouter.newArtwork'))
     }
     option('brand', 'SwatchBook', tr('importRouter.toTheBrandKit'), pdf ? tr('importRouter.choosePagesAndElements') : tr('importRouter.thisImageOnly'))
@@ -164,12 +178,12 @@ async function openImportRouter(file, hit = null) {
           brandKits.push(set)
           if (page!=='projects') project.imageKit=set.id
         }
-        set.entries.push({img:image,name,thumb:preview.firstChild.toDataURL()})
+        set.entries.push({img:image,...(image.svg && {svg:image.svg}),name,thumb:preview.firstChild.toDataURL()})
         markDirty()
       }
       if (destination === 'brand' && page === 'projects') {
         if (!brief) return brandLibrary(brandKits.at(-1))
-        mergeBrand('', {}, [], [{img:image, name, thumb:preview.firstChild.toDataURL()}])
+        mergeBrand('', {}, [], [{img:image, ...(image.svg && {svg:image.svg}), name, thumb:preview.firstChild.toDataURL()}])
         return
       }
       const id = storeBrandImage(image, name)

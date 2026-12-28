@@ -82,9 +82,11 @@ offers Install. What the publisher's installer does with such a program is up to
   Mogup does not check it separately.
 
 **Environment.** The installers, and both programs when they answer a request, get a short list of variables: folders, the
-user name, the language and similar. API keys from your environment are not on it. The installers also get your proxy
-settings, with a password if the address has one. On Linux `codex login`, and no other command of Codex, also gets the
-variables of your desktop, such as `DISPLAY`, so that it can open the browser.
+user name, the language and similar. API keys from your environment are not on it. The installers and Claude Code also get
+your proxy settings, with a password if the address has one, and Claude Code gets the path of your own certificate file
+(`NODE_EXTRA_CA_CERTS`). Requests to an API that you connect with a key go through the same proxy.
+On Linux `codex login`, and no other command of Codex, also gets the variables of your desktop, such as `DISPLAY`, so that
+it can open the browser.
 The Claude sign-in window is an ordinary terminal window with your
 environment, except variables that start with `MOGUP_`, `MOCKK_`, `OPENAI_`, `ANTHROPIC_`, `CLAUDE_CODE_OAUTH_`,
 `CLAUDE_CODE_USE_`, `CLAUDE_CODE_API_KEY_` or `CLAUDE_CODE_PROVIDER_`. So a key or a cloud service set there does not replace

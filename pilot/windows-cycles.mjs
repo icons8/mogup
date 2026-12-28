@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -15,14 +15,38 @@ const system32=join(process.env.SystemRoot || 'C:\\Windows','System32')
 const root=join(process.env.LOCALAPPDATA || join(homedir(),'AppData','Local'),'Mogup','Cycles')
 const run=promisify(execFile)
 
-export async function installCycles(dir, notify, signal, execute=run) {
+// Mogup ended by force leaves its temporary folder. Another copy of Mogup may be downloading right now, and its folder
+// changes at least every minute until the archive is unpacked, so only a folder that has been still for an hour is removed.
+async function removeLeftovers(dir) {
+  for(const entry of await readdir(dir,{withFileTypes:true}).catch(()=>[])) {
+    if(!entry.isDirectory() || !/^p-\w{6}$/.test(entry.name)) continue
+    const temp=join(dir,entry.name)
+    const times=await Promise.all([temp,join(temp,'rt.zip'),join(temp,'app')].map(path=>stat(path).then(info=>info.mtimeMs,e=>e.code==='ENOENT'?0:Infinity)))
+    if(Date.now()-Math.max(...times)>3600000) await rm(temp,{recursive:true,force:true,maxRetries:3}).catch(()=>{})
+  }
+}
+
+// With again, an installed copy that does not work is replaced, and stays until the new one is ready.
+export async function installCycles(dir, notify, signal, execute=run, again=false, move=rename) {
   const dest=join(dir,version), exe=join(dest,'blender.exe')
-  if(existsSync(exe)) return exe
+  await removeLeftovers(dir)
+  if(existsSync(exe) && !again) return exe
   await mkdir(dir,{recursive:true})
   const temp=await mkdtemp(join(dir,'p-'))
   const zip=join(temp,'rt.zip'), unpack=join(temp,'app')
+  // A folder without blender.exe is in the way too. It goes with the temporary one.
+  const old=join(temp,'old')
+  const setAside=async()=>{
+    if(existsSync(dest)) await move(dest,old).catch(e=>{
+      throw ['EPERM','EACCES','EBUSY'].includes(e.code) ? Object.assign(Error('Blender is in use.',{cause:e}),{code:'BLENDER_IN_USE'}) : e
+    })
+  }
+  const putBack=async()=>{if(existsSync(old) && !existsSync(dest)) await rename(old,dest)}
   const options={cwd:temp, windowsHide:true, signal}
   try {
+    // Windows does not move a folder with a running program, for example from another Mogup. Find out before the download.
+    await setAside()
+    await putBack()
     let percent=-1
     const progress=async()=>{
       const info=await stat(zip).catch(()=>null)
@@ -60,9 +84,13 @@ export async function installCycles(dir, notify, signal, execute=run) {
     signal.throwIfAborted()
     if(!existsSync(join(unpack,'blender.exe'))) throw Error('There is no Blender in the archive.')
     // Only expose a complete runtime. Never replace a system installation.
-    if(!existsSync(exe)) await rename(unpack,dest)
+    if(again || !existsSync(exe)) {
+      await setAside()
+      await move(unpack,dest)
+    }
     return exe
   } finally {
+    await putBack().catch(()=>{})
     await rm(temp,{recursive:true,force:true,maxRetries:3}).catch(()=>{})
   }
 }
@@ -75,14 +103,15 @@ export function stopInstall() {
 }
 
 // Reuse the download across viewport redraws. Give the next render time to attach.
-export function windowsCycles(notify,signal) {
+// The live view keeps it to the end: leaving the editor is not a wish to stop. A canceled export stops its own.
+export function windowsCycles(notify,signal,{keep=false,again=false,install=installCycles}={}) {
   if(!pending || pending.controller.signal.aborted) {
     const controller=new AbortController()
     const job=pending={controller,notify}
-    job.result=installCycles(root,status=>{
+    job.result=install(root,status=>{
       job.status=status
       job.notify?.(status)
-    },controller.signal).finally(()=>{
+    },controller.signal,undefined,again).finally(()=>{
       clearTimeout(job.timer)
       if(pending===job) pending=null
     })
@@ -90,12 +119,13 @@ export function windowsCycles(notify,signal) {
   const job=pending
   clearTimeout(job.timer)
   job.notify=notify
+  job.keep||=keep
   if(job.status) notify(job.status)
   return new Promise((resolve,reject)=>{
     const cancel=()=>{
       if(job.notify===notify) {
         job.notify=null
-        job.timer=setTimeout(()=>job.controller.abort(),2000)
+        if(!job.keep) job.timer=setTimeout(()=>job.controller.abort(),2000)
       }
       resolve(null)
     }

@@ -51,7 +51,11 @@ function kitTone(entry) {
     const cutout=solid && solid<540
     kitTones.set(img,paper ? ' paper' : cutout && light/solid>205 ? ' dark' : cutout && light/solid<90 ? ' ink' : '')
   }
-  return kitTones.get(img)
+  const tone=kitTones.get(img)
+  if(tone===' paper' || tone===' dark') return tone
+  // A case knows only the picture: the drawing found in a PDF is in the kit.
+  const drawn=entry.svg ? entry : brandKits.flatMap(k=>k.entries || []).find(e=>e.svg && (e.img===img || e.uploadId && e.uploadId===entry.uploadId))
+  return !drawn ? tone : pdfLogoForDark(drawn.svg) ? ' dark' : pdfLogoForLight(drawn.svg) ? ' ink' : tone
 }
 // role: what the pictures dropped here are in the kit. A place for one picture takes no PDF.
 const kitFiles=(label,one)=>'<input type="file" class="kitFiles" accept="'+(one ? 'image/*,.svg"' : '.pdf,application/pdf,image/*,.svg" multiple')+' aria-label="'+label+'">'
@@ -129,7 +133,7 @@ function mountKitTiles(root,kit,changed=()=>{}) {
   if(!kit) return
   const save=(el,fn)=>{el.oninput=()=>{fn(el.value);markDirty();changed()}}, name=root.querySelector('#kitName'), color=root.querySelector('#kitNewColor')
   save(name,v=>{kit.title=v})
-  if(kit!==kitDraft) name.onblur=()=>{if(!kit.title.trim()) {kit.title=tr('library.untitled');name.value=kit.title;markDirty()}}
+  if(kit!==kitDraft) name.onblur=()=>{if(!kit.title.trim()) {kit.title=english('library.untitled');name.value=kit.title;markDirty()}}
   for(const el of root.querySelectorAll('[data-kit-entry]')) save(el,v=>{kit.entries[el.dataset.kitEntry].name=v})
   for(const el of root.querySelectorAll('[data-kit-font]')) save(el,v=>{
     const role=el.dataset.kitFont
@@ -238,7 +242,7 @@ async function importKitFiles(files,kit=null,role='') {
       const name=file.name.replace(/\.[a-z0-9]+$/i,'')
       if(!kit) { fresh=kit={title:name,entries:[],colors:[]}; brandKits.push(kit) }
       if(fresh) kit.colors=[...new Set([...kit.colors,...imageColors(img)])].slice(0,6)
-      addKitPicture(kit,{img,name,thumb:c.canvas.toDataURL()},role)
+      addKitPicture(kit,{img,name,thumb:c.canvas.toDataURL(),...(img.svg && {svg:img.svg})},role)
       added=true
     } catch(error) { failed.push(file.name+': '+(error.name==='Error' ? error.message : tr('importRouter.couldNotReadTheFile'))) }
   } finally { kitImport=false }

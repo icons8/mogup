@@ -93,7 +93,7 @@ mogup-take-surface[data-open] .takeRim { border-radius:10px }
   background:linear-gradient(90deg, transparent 18%, #7de6ff66 34%, #ffffffb3 50%, #c9b3ff80 64%, transparent 80%);
 }
 #tools .shootOpen::after {
-  content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s ease-out;
+  content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity var(--motion-fast) var(--ease-out);
   background:radial-gradient(120% 90% at 30% 0, #ffffff5c, transparent 60%), linear-gradient(transparent 45%, #00b48a4d);
 }
 #tools .shootOpen:hover::after { opacity:1 }
@@ -170,7 +170,7 @@ mogup-take-surface[data-open] .takeRim { border-radius:10px }
 .takeWorkingImage img { width: 100%; height: 100%; object-fit: cover; filter: blur(8px); transform: scale(1.08); opacity: .65 }
 .takeWorkingImage::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 28%, #fff9, transparent 52%), radial-gradient(ellipse at 60% 80%, #22f5bd55, transparent 55%); transform: translateX(-100%) }
 @media (prefers-reduced-motion: no-preference) {
-  .takeWorkingImage::after { animation: takeShimmer 2.6s ease-in-out infinite alternate }
+  .takeWorkingImage::after { animation: takeShimmer var(--motion-shimmer) ease-in-out infinite alternate }
 }
 @keyframes takeShimmer { to { transform: translateX(100%) } }
 .covers { display: flex; overflow-x: auto; gap: 6px; padding: 4px 2px }
@@ -185,7 +185,7 @@ mogup-take-surface[data-open] .takeRim { border-radius:10px }
   border: 2px solid currentColor; border-right-color: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .shootProgress::before { animation: shootSpin 1s linear infinite }
+  .shootProgress::before { animation: shootSpin var(--motion-spin) linear infinite }
 }
 @keyframes shootSpin { to { transform: rotate(1turn) } }
 .stylePicker { display:grid; gap:7px; padding-bottom:6px }

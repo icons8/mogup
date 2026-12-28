@@ -1,0 +1,22 @@
+{
+  "id": "plasticCardChip",
+  "name": "Bank card with a chip",
+  "category": "print",
+  "source": "https://cdn.standards.iteh.ai/samples/70483/16f04de1cda3494f9e12567b7d1aa541/ISO-IEC-7810-2019.pdf",
+  "ref": "ISO/IEC 7810:2019, ID-1",
+  "material": "plastic",
+  "color": "#283772",
+  "shape": "card",
+  "style": "plastic",
+  "size": [85.6, 53.98, 0.76],
+  "opening": [85.6, 53.98],
+  "board": 0.76,
+  "corner": 3.18,
+  "aliases": ["bank card", "credit card", "debit card", "chip card", "payment card", "smart card"],
+  "measured": "The standard gives 85.60 × 53.98 × 0.76 mm for ID-1 cards and corners of 2.88 to 3.48 mm. The centre of the contacts, 15.06 mm from the left and 23.89 mm from the top edge, follows the positions of ISO/IEC 7816-2 (https://instantcard.net/card-layout-and-artwork/).",
+  "estimated": "The 3.18 mm corner is the middle of the range. The 13 × 11.8 mm module, the shape of its eight contacts and the gaps between them are chosen for the mockup. The chip lies 0.05 mm above the surface.",
+  "chip": [15.06, 23.89, 13, 11.8, 1.6],
+  "trimColor": "#f3dba4",
+  "detailColor": "#6f5a33",
+  "parts": ["Card", "Contacts", "Gaps"]
+}

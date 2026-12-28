@@ -22,22 +22,23 @@ def run(page):
         if page.locator('[data-do=allCases]:visible').count():
             page.locator('[data-do=allCases]:visible').first.click()
         page.locator(f'[data-do="project:{index}"]:visible').first.click()
-        # A case opens on its frames; the frame opens the editor.
+        # A case opens on its board; a frame of the grid opens the editor.
+        page.click('[data-do=grid]')
         page.locator('#overview [data-do^="frame:"]:visible').first.click()
 
     assert ev("""()=>{
       beginProject(startScene('laptopAir'))
-      for (const k of ['laptopAir15','laptopPro14','laptopPro16','laptopThinkPad']) run('insert:'+k)
+      for (const k of ['laptopAir15','laptopPro14','laptopPro16','laptopSurface','laptopThinkPad']) run('insert:'+k)
       cur.s.cameraRoll = 17
       draw()
       const prompt = shootSubject(cur.s)
-      const five = models.length === 5 && prompt.includes('roll°') &&
+      const six = models.length === 6 && prompt.includes('roll°') &&
         prompt.includes(',17]') &&
-        ['laptopAir15','laptopPro14','laptopPro16','laptopThinkPad'].every(k=>prompt.includes(products[k].ref)) &&
-        prompt.split('yaw/pitch/roll°').length === 6
+        ['laptopAir15','laptopPro14','laptopPro16','laptopSurface','laptopThinkPad'].every(k=>prompt.includes(products[k].ref)) &&
+        prompt.split('yaw/pitch/roll°').length === 7
       beginProject(shot('Laptop','laptop',0,6))
       draw()
-      return five && shootSubject(cur.s).includes(products.laptopAir.ref+' (shape reference only, no logo)')
+      return six && shootSubject(cur.s).includes(products.laptopAir.ref+' (shape reference only, no logo)')
     }""")
 
     for kind, count, layers in [('book', 16, 12), ('noteWire', 19, 3)]:
@@ -111,8 +112,33 @@ def run(page):
     assert set(styled) == {
         'posterA2', 'sheetA3', 'sheetA4', 'sheetA5', 'sheetA6', 'bookletA5', 'flyerDL',
         'book', 'noteWire', 'folderClosed', 'folderPFI', 'card90', 'cardEuro', 'cardUS',
-        'cardPortrait', 'cardSquare', 'badgeClip', 'badgeEvent',
+        'cardPortrait', 'cardSquare', 'badgeClip', 'badgeEvent', 'brochureOpen',
+        'magazineA4', 'magazineOpen', 'posterFrame', 'stickerSquare', 'bagCoffee', 'boxPizza',
     }, styled
+    # Every way artwork comes to the box and the notebook keeps its proportions, a saved layer keeps its equal scales.
+    # Both faces are 2.2 by 3.56: a unit of print is wider there than it is high.
+    squashed = ev("""()=>{
+      const id='\\0round', round=surface(80,80).canvas, unit=2.2*2.7/2048/(3.56/1152), bad=[]
+      round.filename='round.png'; uploads.set(id,round)
+      const brand={mark:id,title:'North star',colors:[],previous:[],fonts:[],contacts:{phone:'+1 555 0100',email:'hi@north.example',site:'north.example'}}
+      const kit=(o,start)=>applyKitItem(o,brand,{old:new Set(),demo:false,palette:[],roles:{},index:0,spot:0,initial:copy(start)})
+      const look=(what,o,ratio=1)=>{for(const k of layerKeys(o)){const l=o.layers[k], r=l.sx/l.sy*(ratio===1?unit:1);if(Math.abs(r-1)>.002)bad.push([what,o.kind,k,r])}}
+      for(const kind of ['box','book']) {
+        const open=()=>{const s=startScene(kind);beginProject(s);obj=0;return current()}
+        look('sample',open())
+        open(); addPrint(id); look('a picture',current())
+        for(const k of layerKeys(open())) { open(); addPrint(id,undefined,undefined,undefined,current().layers[k]); look('a picture for '+k,current()) }
+        open(); addPrint('Words'); look('words',current())
+        look('a case with a brand',caseItem(startScene(kind).items[0],{mark:id,colors:[]},0))
+        const o=startScene(kind).items[0]; kit(o,o); look('a brand kit',o)
+        const saved=startScene(kind).items[0]
+        for(const l of Object.values(saved.layers)) { l.sy=l.sx; if(l.samplePose) l.samplePose.sy=l.samplePose.sx }
+        kit(saved,saved); look('a brand kit on a saved one',saved,0)
+      }
+      uploads.delete(id)
+      return bad
+    }""")
+    assert not squashed, squashed
     assert ev("""()=>samples.every(s=>{
       const o=copy(s.items[0])
       const number=extraKeys(o).find(k=>o.layers[k].accent)
@@ -128,15 +154,42 @@ def run(page):
         const l=x-(w/2-ink.left)*sx, r=x+(w/2-ink.right)*sx, t=y-(h/2-ink.top)*sy, b=y+(h/2-ink.bottom)*sy
         if (!(l<r && t<b)) return false
         if (l < -width/2 || r > width/2 || t<0 || b>bottom) return false
-        if (boxes.some(a=>l<a.r && r>a.l && t<a.b && b>a.t)) return false
-        boxes.push({l,r,t,b})
+        // The back of a tag or of a card is a sheet of its own: its mark cannot run into the front.
+        const side=JSON.stringify(o.layers[k].anchor||0)
+        if (boxes.some(a=>a.side===side && l<a.r && r>a.l && t<a.b && b>a.t)) return false
+        boxes.push({l,r,t,b,side})
       }
+      // The color of a clear bag goes to its zip and rim: the print stays on clear film.
+      if (o.glass) return true
       for (const [bg,ink] of [[tones.orange,tones.cream],['#ffffff',tones.orange]]) {
         setMaterialColor(o,'color',bg)
         if (o.layers[number].color!==ink || !isSampleText(o,number)) return false
       }
       return true
     })""")
+    # Sample text stays readable on any color, also next to a lone symbol and without a mark. A person's own text and logo stay.
+    lost = ev("""()=>{
+      const lum=c=>{const {r,g,b}=new T.Color(c); return .2126*r+.7152*g+.0722*b+.05}, bad=[]
+      for (const s of samples) for (const bg of [tones.orange,tones.navy,tones.brown,'#ffffff']) {
+        const o=copy(s.items[0]), keys=extraKeys(o).filter(k=>isSampleText(o,k) && !o.layers[k].rear)
+        if (o.glass || !keys.length) continue
+        const own=copy(o)
+        for (const k of keys) own[k]='My words'
+        const inks=keys.map(k=>own.layers[k].color)
+        setMaterialColor(o,'color',bg)
+        setMaterialColor(own,'color',bg)
+        for (const k of keys) {
+          const {color,accent}=o.layers[k], a=lum(color), b=lum(bg)
+          if (Math.max(a,b)/Math.min(a,b)<(accent?2.3:4.5) || !isSampleText(o,k)) bad.push([o.kind,k,bg,color])
+        }
+        if (keys.some((k,i)=>own.layers[k].color!==inks[i])) bad.push([o.kind,'own text',bg])
+        const mine=copy(s.items[0]); mine.logo='My logo'
+        setMaterialColor(mine,'color',bg)
+        if (mine.logo!=='My logo') bad.push([o.kind,'own logo',bg])
+      }
+      return bad
+    }""")
+    assert not lost, lost
     assert ev("""()=>{
       const can = buildObject('can')
       can.updateMatrixWorld(true)
@@ -163,8 +216,12 @@ def run(page):
       }
       // Bare steel keeps the colour of its own metal.
       const steel=products[o.kind]?.material==='metal' && o.color===products[o.kind].color
-      return (o.glass ? o.color==='#ffffff' : steel || Object.values(tones).includes(o.color)) &&
-        fresh.color===o.color && fresh.logo===o.logo && !!printImage(o.logo) && startScene(o.kind).ground===s.ground
+      // The blue box of the shop front is the owner's choice and sits outside the palette.
+      const box=o.kind==='shopFront' && o.color==='#1f4dff'
+      // The cloud sticker has no mark by design: the three words of the slogan fill it.
+      const words=o.kind==='stickerCloud' && o.logo==='' && extraKeys(o).map(k=>o[k]).join(' ')==='To mog all mockups'
+      return (o.glass ? o.color==='#ffffff' : steel || box || Object.values(tones).includes(o.color)) &&
+        fresh.color===o.color && fresh.logo===o.logo && (words || !!printImage(o.logo)) && startScene(o.kind).ground===s.ground
     })""")
     assert ev("""()=>{
       const colors=new Set(samples.map(s=>s.items[0].color))
@@ -172,7 +229,8 @@ def run(page):
       if (!sets.every((s,i)=>s.ground===covers[i].ground &&
           (s.items.length===1 || new Set(s.items.map(o=>o.color)).size>1))) return false
       for (const s of [...samples,...variants,...sets]) for (const o of s.items) {
-        if (!isMogupMark(o.logo)) return false
+        // The cloud sticker carries the slogan instead of the mark. Its words go through the same checks below.
+        if (!isMogupMark(o.logo) && !(o.kind==='stickerCloud' && o.logo==='' && extraKeys(o).length===3)) return false
         if (o.glass) continue
         const {r,g,b}=new T.Color(o.color)
         const lum=.2126*r+.7152*g+.0722*b
@@ -182,7 +240,7 @@ def run(page):
         // The lone symbol is large, so orange and cream may pair up. Everything else reads as text.
         const accent=[mogupAccent,swissAccent].includes(o.logo)
         const pair=accent || o.logo===mogupWhite && [tones.orange,tones.brick].includes(o.color)
-        if (ratio(accent?mogupOrange:white?mogupBeige:mogupBrown)<(pair?2.3:4.5)) return false
+        if (ratio(accent?mogupOrange:white?mogupBeige:mogupBrown)<(pair?2.3:o.color==='#d54637'?3.8:4.5)) return false // the owner accepted the dark mark on brick, 3.89
         for (const k of extraKeys(o)) {
           const layer=o.layers[k]
           if (isRearMark(o,k)) continue
@@ -202,21 +260,20 @@ def run(page):
       caseItem(o,{mark:'Custom',colors:['#657895']},0)
       return o.logo==='Custom' && (isDevice(o) || o.color==='#657895')
     })""")
-    # Two mockups side by side never share a backdrop, in any list of the program.
-    same = ev("""()=>{
-      const root=document.createElement('div'), kept=[landing,category,folder,loadShelf], same=[]
+    # The whole library stands on one backdrop: every card, folder and Popular object, in any list of the program.
+    seen, other = ev("""()=>{
+      const root=document.createElement('div'), kept=[landing,category,folder,loadShelf], other=[]
+      let seen=0
+      const check=(place,s)=>{ seen++; if (s.ground!=='#f6f5f2') other.push([place,s.name,s.ground]) }
       const lists={start:samples,mockup:variants,set:covers,featured:featured.map(f=>f.s)}
       const read=()=>{
         projectShelf(root)
-        for (const list of root.querySelectorAll('.recent,.products,.folderCards')) {
-          const grounds=[...list.children].map(b=>(b.dataset.do||'').split(':')).filter(([k])=>k==='folder' || lists[k])
-            .map(([k,i])=>(k==='folder' ? folderSample(i) : lists[k][i]).ground)
-          // Neighbours across, then the picture below at every number of columns the list gets as the window narrows.
-          const columns=list.closest('.homePopular') ? [3,6] : list.matches('.singles') ? [2,3,4,5,6,7]
-            : list.matches('.collection') ? [2,3,4,5] : list.matches('.folderCards') ? [2,3,4,5,6] : []
-          for (const n of [1,...columns])
-            grounds.forEach((g,i)=>{ if (g===grounds[i-n]) same.push([landing,category,folder,n,i,g]) })
-        }
+        const place=landing ? 'Home' : folder || categories[category]
+        for (const list of root.querySelectorAll('.recent,.products,.folderCards'))
+          for (const b of list.children) {
+            const [k,i]=(b.dataset.do||'').split(':')
+            if (k==='folder' || lists[k]) check(place,k==='folder' ? folderSample(i) : lists[k][i])
+          }
         return [...root.querySelectorAll('[data-do^="folder:"]')].map(b=>b.dataset.do.slice(7))
       }
       loadShelf=()=>{}
@@ -226,12 +283,11 @@ def run(page):
         for (const id of read()) { folder=id; read() }
       }
       ;[landing,category,folder,loadShelf]=kept
-      // The Objects panel shows two in a row.
-      const popular=Object.keys(popularObjects).map(kind=>samples.find(s=>s.items[0].kind===kind).ground)
-      popular.forEach((g,i)=>{ if (g===popular[i-1] || g===popular[i-2]) same.push(['Popular',i,g]) })
-      return same
+      for (const [place,list] of Object.entries(lists)) for (const s of list) check(place,s)
+      for (const kind of Object.keys(popularObjects)) check('Popular',samples.find(s=>s.items[0].kind===kind))
+      return [seen,other]
     }""")
-    assert not same, f'same backdrops: {same}'
+    assert seen > 100 and not other, f'cards off the library backdrop, {seen} seen: {other}'
     # A person's logo on an open folder keeps off the fold, the pockets and everything that lies on the folder.
     assert ev("""()=>{
       const place=(mark,w,h)=>{uploads.set(mark,surface(w,h).canvas);return mark}
@@ -281,7 +337,8 @@ def run(page):
       return [.25,.75].map(y=>surface(.5,y).z-surface(.5,.5).z)
     }"""
     assert min(ev(depth)) > .05
-    page.locator('.quickActions [data-do="bend:back"]').click()
+    assert not page.locator('.quickActions [data-do^="bend:"]').count()
+    click('bend:back')
     assert max(ev(depth)) < -.05
     click('wave:y')
     page.locator('[data-bind="waveY"]').press('End')

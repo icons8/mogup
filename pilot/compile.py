@@ -17,4 +17,5 @@ f.write_text('const filamentData='+json.dumps(data,separators=(',',':'))+'\nglob
 
 glass=pathlib.Path('assets/glass.js')
 display=glass.read_text().split('const displayData = ')[1]
-glass.write_text('const glassData = "'+compile_mat('glass')+'"\nconst displayData = '+display)
+# Liquid slows the shader down, so an empty vessel has its own.
+glass.write_text('const glassData = "'+compile_mat('glass')+'"\nconst wetGlassData = "'+compile_mat('glass','-DMOGUP_LIQUID')+'"\nconst displayData = '+display)

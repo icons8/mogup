@@ -1,10 +1,12 @@
 // Closing Mogup: the page is asked first, because only it knows what is not saved and can save it.
-// It gets one question and gives one of four fixed answers: shown (its window is on screen), close, stay, saved.
-export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,stay=()=>{},wait=4000,endingWait=1500,holdWait=4000}) {
+// again: Mogup is about to start anew, so the question is about a restart.
+// The page gets one question and gives one of four fixed answers: shown (its window is on screen), close, stay, saved.
+export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,stay=()=>{},again=()=>false,wait=4000,endingWait=1500,holdWait=4000}) {
   const web=win.webContents, trusted=event=>event.sender===web && event.senderFrame===web.mainFrame && web.getURL()===origin+'/'
   // asking: no answer yet. shown: the person is looking at the window of the page. left: Mogup is closing.
   // held: Windows is shutting down and waits until the page has saved. Then Mogup closes, whatever else happens.
-  let state='idle', timer, system=null, ending=null, held=false
+  // stayed: the person has chosen Stay in the system box and has not tried to close Mogup since.
+  let state='idle', timer, system=null, ending=null, held=false, stayed=false
   function settle(next) {
     clearTimeout(timer)
     system?.abort()
@@ -26,12 +28,14 @@ export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,s
     if(system || state==='left')return
     const box=system=new AbortController()
     show()
-    const {response}=await dialog.showMessageBox(win,{type:'warning',buttons:['Stay','Close'],defaultId:0,cancelId:0,signal:box.signal,
-      message:'Close Mogup?',detail:'Mogup is not responding. Changes that are not saved yet will be lost.'}).catch(()=>({response:0}))
+    const {response}=await dialog.showMessageBox(win,{type:'warning',buttons:['Stay',again()?'Restart':'Close'],defaultId:0,cancelId:0,signal:box.signal,
+      noLink:true, // or Windows shows its own Close, in the language of the system, next to the English Stay
+      message:again()?'Restart Mogup?':'Close Mogup?',detail:'Mogup is not responding. Changes that are not saved yet will be lost.'}).catch(()=>({response:0}))
     if(system!==box)return // the page has answered in the meantime
     system=null
-    if(response===1)go()
-    else remain()
+    if(response===1)return go()
+    stayed=true
+    remain()
   }
   // True while the page has the word: Mogup must not close yet.
   function ask() {
@@ -48,11 +52,12 @@ export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,s
     }
     show()
     if(system)return true
+    stayed=false
     state='asking'
     if(web.isCrashed()) { void askInstead(); return true }
     clearTimeout(timer)
     timer=setTimeout(askInstead,wait)
-    web.send('mogup-exit:ask',false)
+    web.send('mogup-exit:ask',false,again())
     return true
   }
   function answer(event,value) {
@@ -65,7 +70,12 @@ export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,s
     else if(value==='stay')remain()
   }
   ipcMain.on('mogup-exit:answer',answer)
-  web.on('render-process-gone',()=>{ if(held)go(); else if(state==='asking' || state==='shown')void askInstead() })
+  web.on('render-process-gone',()=>{
+    if(held)go()
+    // The page answered after Stay and showed its window: nobody needs to choose Stay twice, the editor just opens again.
+    else if(stayed && state==='shown')settle('idle')
+    else if(state==='asking' || state==='shown')void askInstead()
+  })
   win.on('close',event=>{
     // The cross is pressed by a person: the shutdown was stopped.
     clearTimeout(ending)
@@ -75,6 +85,8 @@ export function attachExitQuestion({win,ipcMain,dialog,origin,ready,show,leave,s
   win.on('closed',()=>{ settle('left'); clearTimeout(ending); ipcMain.removeListener('mogup-exit:answer',answer) })
   return {
     ask,
+    // Closing is being decided, or decided already.
+    asked:()=>state!=='idle',
     // The computer is shutting down or the person is signing out: no questions, the page only saves what it can.
     end() {
       if(state==='left' || !ready() || web.isCrashed())return

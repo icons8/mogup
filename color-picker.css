@@ -12,8 +12,9 @@
   background:#fffffff0; box-shadow:none; color:var(--ink); font:inherit; font-size:11px; font-variant-numeric:tabular-nums; text-transform:uppercase; cursor:text
 }
 :is(#sourceKit,.kitPalette) > div input.hexField:focus { background:#fff; outline:2px solid var(--accent); outline-offset:0 }
-@container (max-width:78px) { :is(#sourceKit,.kitPalette) > div input.hexField { padding-inline:4px } }
-@container (max-width:66px) { :is(#sourceKit,.kitPalette) > div input.hexField { display:none } }
+@container (max-width:94px) { :is(#sourceKit,.kitPalette) > div input.hexField { padding-inline:4px } }
+@container (max-width:72px) { :is(#sourceKit,.kitPalette) > div input.hexField { padding-inline:1px } }
+@container (max-width:62px) { :is(#sourceKit,.kitPalette) > div input.hexField { display:none } }
 
 .colorPicker {
   position:fixed; inset:auto; margin:0; box-sizing:border-box; width:232px; max-height:calc(100vh - 16px); padding:10px; overflow:auto;

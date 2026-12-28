@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
-import { apiImages, codexImages, googleRatio, longFetch, pixelSize, wholeRatio } from './image-providers.mjs'
+import { apiImages, codexImages, googleRatio, longFetch, pixelSize, proxyFetch, wholeRatio } from './image-providers.mjs'
 import { mmxProfile } from './mmx.mjs'
 import { studioServer } from './server.mjs'
 
@@ -322,6 +322,44 @@ test('a page that leaves stops the request, and a second one waits', async t => 
   assert.equal(api.calls.length, 1)
 })
 
+test('a reply that stops halfway ends with the reason of the time limit', async t => {
+  const server = http.createServer((_req, res) => { res.writeHead(200); res.write('{') }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { server.closeAllConnections(); server.close() })
+  const { body } = await longFetch('http://127.0.0.1:' + server.address().port, { method: 'POST', body: '{}', signal: AbortSignal.timeout(300) })
+  await assert.rejects(new Response(body).text(), { name: 'TimeoutError' })
+})
+
+test('Gemini: chat and images go through the proxy, a refusal and a silent proxy are said in words', async t => {
+  const timeout = AbortSignal.timeout
+  t.mock.method(AbortSignal, 'timeout', () => timeout.call(AbortSignal, 1000))
+  const seen = [], sockets = new Set()
+  let silent = false
+  const proxy = http.createServer().on('connect', (req, socket) => {
+    sockets.add(socket)
+    seen.push(req.url + ' ' + JSON.stringify(req.headers))
+    if (!silent) socket.end('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n')
+  }).listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  t.after(() => { for (const socket of sockets) socket.destroy(); proxy.close() })
+  const asked = []
+  const { post } = await start(t, {}, proxyFetch(async url => { asked.push(url); return { HTTPS_PROXY: 'http://127.0.0.1:' + proxy.address().port } }))
+  const id = (await (await post('/connections', { url: apis.Google[0], models: 'gemini-helium', token: secret })).json()).selected
+  const chat = () => post('/agent', { provider: id, model: 'gemini-helium', messages: [{ role: 'user', content: 'Hi' }], images: [] })
+  const image = () => post('/shoot/scoped', scoped(id))
+  for (const [send, status, words] of [[chat, 502, /Check the connection/], [image, 503, /Could not reach Google/]]) {
+    const response = await send()
+    assert.equal(response.status, status)
+    assert.match((await response.json()).error, words)
+  }
+  silent = true
+  for (const send of [chat, image]) assert.equal((await send()).status, 504)
+  assert.equal(seen.length, 4)
+  for (const line of seen) assert.match(line, /^generativelanguage\.googleapis\.com:443 /)
+  assert.ok(asked.every(url => url.startsWith('https://generativelanguage.googleapis.com/')))
+  assert.ok(!seen.join().includes(secret))
+})
+
 // The bodies follow the Gemini documents: OpenAI compatibility for the chat, the Interactions API for images.
 test('Gemini: chat and images say what to do on every answer, keep working and hide the key', async t => {
   const timeout = AbortSignal.timeout
@@ -362,7 +400,9 @@ test('Gemini: chat and images say what to do on every answer, keep working and h
   await says(chat, old(400, 'INVALID_ARGUMENT', 'API key not valid. Please pass a valid API key.'), 502, /Check the key/)
   await says(chat, old(402, 'PAYMENT_REQUIRED'), 402, /balance/)
   await says(chat, old(403, 'PERMISSION_DENIED'), 502, /Check the key and the access/)
-  await says(chat, old(404, 'NOT_FOUND'), 502, /Check the model settings/)
+  await says(chat, old(401, 'UNAUTHENTICATED'), 502, /Check the key.* A new key can take a minute/)
+  await says(chat, old(400, 'FAILED_PRECONDITION', 'User location is not supported for the API use.'), 502, /does not work in your country/)
+  await says(chat, old(404, 'NOT_FOUND'), 502, /model may be retired\. Check the model settings/)
   await says(chat, old(429, 'RESOURCE_EXHAUSTED'), 429, /limit/)
   await says(chat, old(503, 'UNAVAILABLE'), 502, /not available right now\. Try again/)
   await says(chat, old(504, 'DEADLINE_EXCEEDED'), 504, /timed out/)
@@ -386,7 +426,8 @@ test('Gemini: chat and images say what to do on every answer, keep working and h
   await says(image, json({ error: { code: 'authentication', message: secret } }, 401), 401, /Check the Google key/)
   await says(image, json({ error: { code: 'permission_denied', message: secret } }, 403), 403, /access to this model/)
   await says(image, json({ error: { code: 'model_not_found', message: secret } }, 404), 403, /access to this model/)
-  await says(image, json({ error: { code: 'rate_limit_exceeded', message: secret } }, 429), 429, /limit or balance/)
+  await says(image, json({ error: { code: 'rate_limit_exceeded', message: secret } }, 429), 429, /limit or balance.* A free key makes no images: turn on billing/)
+  await says(image, old(400, 'FAILED_PRECONDITION', 'User location is not supported for the API use.'), 403, /does not work in your country/)
   await says(image, json({ error: { code: 'service_unavailable', message: secret } }, 503), 503, /overloaded\. Try again/)
   await says(image, cut, 502, /broke before the result/)
   await says(image, () => {}, 504, /did not reply in time/)

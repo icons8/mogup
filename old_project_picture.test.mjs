@@ -10,7 +10,7 @@ const cut = (text, name) => text.match(new RegExp(`^function ${name}\\(.*?^}`, '
 function open(s) {
   const c = vm.createContext({s, uploads:new Map(), renamedModels:{oldCup:'cup'}, replacedScreens:{}})
   const shoot = read('./shoot.js')
-  vm.runInContext([cut(shoot, 'shootKey'), cut(shoot, 'activeTreatment'), cut(read('./flow.js'), 'upgradeFoliage')].join('\n'), c)
+  vm.runInContext([cut(shoot, 'shootKey'), cut(shoot, 'activeTreatment'), cut(shoot, 'upgradeShootKey'), cut(read('./flow.js'), 'upgradeFoliage')].join('\n'), c)
   vm.runInContext(`if (!s.treatment.key) s.treatment.key = shootKey(s)
     upgradeFoliage(s); uploads.set('picture', {})`, c)
   return vm.runInContext('!!activeTreatment(s)', c)

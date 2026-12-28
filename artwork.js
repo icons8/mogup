@@ -110,7 +110,7 @@ function selectionAction(action) {
     return backLabelAction('backLabelToggle',current(),cur.s)
   }
   const frame=cur, item=current(), key=selected, layer=item.layers[key]
-  const hit=selectedFace?.item===item && selectedFace.part===part ? selectedFace.hit : null
+  const hit=selectedFace?.item===item && selectedFace.part===part && faceInView(selectedFace) ? selectedFace.hit : null
   const name=(item.displayName || kindName(item.kind))+' '+(obj+1)
   const label=layer && !samplePlace(item,layer) ? tr('artwork.newLayer')+' · '+name : name
   const valid=()=>page==='editor' && frame===cur && cur.s.items.includes(item) && !item.hidden &&
@@ -141,7 +141,7 @@ function selectionAction(action) {
     if (hit?.anchor) return apply(getId,'print',hit)
     const choices=[]
     if (formats[item.kind]) choices.push(['screen',isDevice(item)?tr('artwork.replaceScreen'):tr('artwork.replaceArtwork')])
-    if (canSticker(item)) choices.push(['sticker',tr('artwork.stickerOnTheBack')])
+    if (canSticker(item)) choices.push(['sticker',hasStrap(item) ? tr('app.strapArtwork') : tr('artwork.stickerOnTheBack')])
     if (!isDevice(item)) choices.push(['print',tr('artwork.newArtworkLayer')])
     if (!hit && canPlaceOnFace(item,'logo') && (parts[item.kind].length>1 || formats[item.kind]))
       choices.push(['pick',tr('artwork.pickASpotOnThe')])

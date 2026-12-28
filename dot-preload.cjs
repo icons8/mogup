@@ -11,11 +11,13 @@ if(process.argv.includes('--mogup-share-scene-preload'))contextBridge.exposeInMa
   })
 }})
 
-// Damaged project storage: three fixed requests, no paths or arguments from the page.
+// Damaged project storage: five fixed requests, no paths or arguments from the page.
 if(process.argv.includes('--mogup-storage-preload'))contextBridge.exposeInMainWorld('mogupStorage',{
   check:()=>ipcRenderer.invoke('mogup-storage:action','check'),
   setAside:()=>ipcRenderer.invoke('mogup-storage:action','setAside'),
-  reveal:()=>ipcRenderer.invoke('mogup-storage:action','reveal')
+  setAsideUnreadable:()=>ipcRenderer.invoke('mogup-storage:action','setAsideUnreadable'),
+  reveal:()=>ipcRenderer.invoke('mogup-storage:action','reveal'),
+  told:()=>ipcRenderer.invoke('mogup-storage:action','told')
 })
 
 // The question before the window closes: the page is asked and gives one of four fixed answers.
@@ -24,7 +26,7 @@ if(process.argv.includes('--mogup-exit-preload'))contextBridge.exposeInMainWorld
   listen(handler){
     if(exitListening||typeof handler!=='function')return
     exitListening=true
-    ipcRenderer.on('mogup-exit:ask',(_event,ending)=>{handler(ending===true)})
+    ipcRenderer.on('mogup-exit:ask',(_event,ending,again)=>{handler(ending===true,again===true)})
   },
   answer(value){if(['shown','close','stay','saved'].includes(value))ipcRenderer.send('mogup-exit:answer',value)}
 })

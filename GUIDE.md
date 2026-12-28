@@ -38,13 +38,14 @@ The desktop app in [native/desktop](native/desktop) is the same editor in Electr
 ## From a brand to a series
 
 1. Click a preview on the home screen to open that mockup at once. For a series with one look press **New case**.
-2. Give the case a name and upload a logo: PNG, JPG or WebP, up to 12 MB. A PNG with a transparent background works best.
+2. Give the case a name and upload a logo: SVG, PNG, JPG or WebP, up to 12 MB. An SVG or a PNG with a transparent background works best.
    You can also start without a logo. Pick colors from the palette under the image, click a point of the image, or take
    them from another picture with **Pick from image**.
 3. Mark the objects and compositions you need. Their previews show your logo and colors. One mockup opens in the editor,
-   several open as a grid.
-4. In the grid **New frame** adds another mockup with the same brand. To try a variant of one frame, duplicate it.
-5. Export the whole series from the grid.
+   several open as a board. **Grid** and **Portfolio** are next to it. A case with none of its frames on the board opens in
+   **Grid**.
+4. **New frame** adds another mockup with the same brand. To try a variant of one frame, duplicate it in **Grid**.
+5. **Export** saves what is open: the board as one picture from **Board**, the whole series from **Grid**.
 
 **Brand kits** keep logos, colors and other material for later cases. A kit can be filled from a PDF: Mogup asks the connected
 ChatGPT model to find the logos and colors in it. Leave the app open while it reads the file; you can go on working.
@@ -60,10 +61,11 @@ in them.
 - **Add.** Drag an object from the library to its place, or click it to have it placed for you.
 - **Move, rotate, scale.** Select an object and pull an arrow or a ring: they follow the object's own axes and turn with it.
   **Reset rotation** in the corner of the frame turns the object back as it was. Keys: G moves, R rotates, S scales.
-  A moving object snaps to zero and to its neighbors; hold Alt (Option) to turn snapping off. Shift rotates in steps of 15°,
-  and while moving it changes depth.
+  A moving object snaps to zero and to its neighbors; hold Alt (Option) to turn snapping off. An object turns in steps
+  of 10°, with Shift in steps of 15° and with Alt by whole degrees. Shift while moving changes depth.
 - **Camera.** Drag the compass or an empty place, or hold Alt (Option) and drag anywhere. Space and drag shifts the frame,
-  the wheel zooms. A click on the end of a compass axis shows that side. The camera menu holds the lens and saved views.
+  the wheel zooms. A click on the end of a compass axis shows that side. The camera menu holds the projection,
+  the lens and saved views. In the orthographic projection parallel edges stay parallel, and there is no lens to set.
 - **Material.** Select a part of the object, then choose a sample or set gloss and metal by hand.
 - **Background.** The **Frame** tab has the color, your own photo, **Transparent background**, **On floor** and **Floating**.
   **Background blur** keeps the object sharp.
@@ -100,7 +102,7 @@ nutrition facts and barcode are there for the look only. Replace them with check
 
 ## Library
 
-81 models: packaging, bottles, mugs, stationery, cards, badges, bags, devices and outdoor advertising.
+127 models: packaging, bottles, mugs, stationery, cards, badges, bags, devices and outdoor advertising.
 [The catalog](model-lab/CATALOG.md) lists their sizes and sources.
 
 - **Laptops** follow the sizes published by their makers. **Lid angle** goes from 0° to 135°, at 90° the screen
@@ -113,18 +115,18 @@ nutrition facts and barcode are there for the look only. Replace them with check
 
 ## Light and shadow
 
-Open **Light** above the canvas or in the right panel. **White studio** is the light of a new frame. **Soft studio** gives a wide
-side highlight, **Contour** narrow reflections with a dark edge on metal and gloss, **Window** daylight with a longer
+Open **Light** above the canvas or in the right panel. **Product studio** is the light of a new frame; a mockup from
+the library keeps the light of its card. **White studio** is brighter and softer, **Soft studio** gives a wide side highlight, **Contour** narrow reflections with a dark edge on metal and gloss, **Window** daylight with a longer
 shadow, **Horizon** suits packs in the air. Choosing a setup resets manual light settings; the background, camera and artwork
 stay.
 
 - **Tint shadows to background** takes the color of the shadow from what lies under it. Turn it off for a denser shadow.
 - **Shadow sharpness** sets the edge. **Shadow fade** makes the shadow lighter away from the object; at 0 it is even.
-- **Reset light** goes back to **White studio**.
+- **Reset light** goes back to **Product studio**.
 - On the canvas, the light handle sets the strength and direction of the lamp together with its shadow. The HDRI handle
   turns the reflections when dragged sideways and strengthens them when dragged up.
 
-The light map can be changed on its own. The library has Mogup's own studio maps and maps by [Poly Haven](https://polyhaven.com/hdris)
+An HDRI lights the frame instead of the preset: the lamp goes out, and the button under the map brings the preset back. The library has Mogup's own studio maps and maps by [Poly Haven](https://polyhaven.com/hdris)
 under [CC0](https://polyhaven.com/license); more can be found by name or tag, for example `studio`. You can load your own 2:1
 panorama, HDR or RGB EXR, up to 4096 × 2048 and 64 MB. The visible background is chosen separately.
 

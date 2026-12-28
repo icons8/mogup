@@ -62,6 +62,12 @@ the editor. `node installers.mjs --mac`, `--linux` or `--windows` then makes the
 straight from `dist`, because `chrome-sandbox` there lacks the permissions it needs: build the `.deb` package and install it.
 [UPDATES.md](UPDATES.md) lists what each installer needs and describes how the publisher releases.
 
+## Translations
+
+A language is one file, `i18n/<code>.json`, for example `i18n/ru.json`. In Mogup open Settings, General, Language: let your agent
+translate, or put a file of your own into the languages folder, named by the language code. Then press **Send to GitHub**, paste
+the copied text on the page that opens and propose the change. Lines you leave out stay in English.
+
 ## Pull requests
 
 - One change per pull request, with a test when it fixes a bug and a picture when it changes how something looks.

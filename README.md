@@ -42,7 +42,7 @@ with ChatGPT (through the [Codex CLI](https://developers.openai.com/codex/cli/))
 address of your own. [Some of them also make images](AGENT.md#another-model): you can generate a background, and your objects
 and artwork stay as they are. The library, manual editing and export work without a connected model.
 
-- The library has 81 objects: packaging, bottles, mugs, stationery, business cards, badges, clothes, tote bags, phones,
+- The library has 127 objects: packaging, bottles, mugs, stationery, business cards, badges, clothes, tote bags, phones,
   laptops, posters and billboards. It also has 23 ready compositions, and you can search
   [Poly Haven](https://polyhaven.com) for free 3D models.
 - Put a logo, text, an image or a PDF page on an object and it wraps around the shape. Move, scale and rotate it right there.
@@ -68,6 +68,15 @@ and artwork stay as they are. The library, manual editing and export work withou
   src="examples/Readme-can-pines.webp" alt="Yellow soda can among grapefruit slices and pine branches" width="50%" align="top"></p>
 
 All the objects here were rendered in Mogup. In the bottom two pictures, an image model drew the surroundings and the water drops.
+
+### Example brand
+
+<p align="center"><a href="examples/Stackbolt-example-brand.pdf"><img
+  src="examples/Readme-example-brand.webp" alt="Six pages of the Stackbolt brand book: the cover, a set of branded objects, a billboard, stationery, a holographic box, a tote bag and a bottle" width="900"></a></p>
+
+Stackbolt is a made-up brand, and all the objects on its pages were rendered in Mogup. Download the
+[brand book as a PDF](examples/Stackbolt-example-brand.pdf), drop it into Mogup, select the pages and choose
+**To the brand kit**. With ChatGPT connected, Mogup finds the logos and colors, and you can make your own mockups with them.
 
 ## Install
 
@@ -156,6 +165,17 @@ desktop app in `native/desktop` is the same editor in Electron.
 | [UPDATES.md](UPDATES.md) | Desktop builds and signed updates |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to run the tests and send a change |
+
+## Contributors
+
+Created by Eugene Stepanov ([@Eugenius-S](https://github.com/Eugenius-S))
+
+With (the same list is in [CONTRIBUTORS.md](CONTRIBUTORS.md)):
+
+- Pavel Malai ([@flagman](https://github.com/flagman))
+- Sergey Golyshev ([@Serjiios](https://github.com/Serjiios))
+- Pavel Putinikhin ([@GreatMedivack](https://github.com/GreatMedivack))
+- Ilnur Kalimullin ([@kalimullin](https://github.com/kalimullin))
 
 ## License
 

@@ -38,7 +38,8 @@ function freshLayers(font) {
   return { logo: {...transform(0,266),...typography}, art: transform(0,799), caption:{...transform(0,440),...typography} }
 }
 const measure = surface(1, 1)
-const extraKeys = (o) => Object.keys(o.layers).filter((k) => k.startsWith('print'))
+// Artwork of a badge strap waits in the layers while the strap is off.
+const extraKeys = (o) => Object.keys(o.layers).filter((k) => k.startsWith('print') && !(o.layers[k].sticker && canStrap(o.kind) && !o.strap))
 const layerKeys = (o) => [...extraKeys(o).reverse(), 'logo', 'caption', 'art'].filter((k) => o[k])
 function printInk(o, k) {
   return o.layers[k].color || inks[k === 'logo' ? o.ink : k === 'caption' ? o.captionInk : o.layers[k].ink]
@@ -100,16 +101,62 @@ function blockText(o, key, ctx, inset) {
   }
   return [w * scale, h * scale]
 }
+// Library lettering holds on to the corner of the sheet it was laid out from, so longer words and new lines grow
+// inward and do not run over the lines beside it. Projects saved without the corner take it from the place.
+const letteringCorner = layer => layer.corner ??= [layer.samplePose.x > 20 ? 1 : -1, layer.samplePose.y < 576 ? -1 : 1]
+const letteringPlaced = ({ samplePose:pose, x, y }) => pose?.x === x && pose.y === y
+function setLettering(o, key, text) {
+  const layer = o.layers[key]
+  if (!layer.samplePose || layer.anchor || layer.sticker) return void (o[key] = text)
+  const [right, bottom] = letteringCorner(layer), placed = letteringPlaced(layer), row = layer.y
+  const move = (l, x, y) => {
+    const free = letteringPlaced(l)
+    l.x += x
+    l.y += y
+    if (free) Object.assign(l.samplePose, { x: l.x, y: l.y })
+  }
+  const [w, h] = blockText(o, key)
+  o[key] = text
+  const [width, height] = blockText(o, key), turn = layer.angle * Math.PI / 180
+  const grown = (height - h) * layer.sy, x = right * (w - width) * layer.sx / 2, y = -bottom * grown / 2
+  move(layer, x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn))
+  // The next lines of the same corner make room, except the ones a person has moved.
+  if (placed && !layer.angle && grown) for (const k of extraKeys(o)) {
+    const l = o.layers[k]
+    if (k === key || !o[k] || l.anchor || l.sticker || !letteringPlaced(l)) continue
+    const [side, end] = letteringCorner(l)
+    if (side === right && end === bottom && (row - l.y) * bottom > 0) move(l, 0, -bottom * grown)
+  }
+}
 // Artwork dragged from another object is drawn as it was there: a logo stays a logo, whatever its new key.
 const printRole = (o, key) => o.layers[key]?.as || (key.startsWith('print') ? 'print' : key)
-// The walls of the mug and the bottle have different horizontal and vertical texture densities.
+// The walls of the mug and the bottle and the fronts of the box and the notebook have different horizontal and vertical texture densities.
 // A layer printed on them needs this height to keep its proportions. Stickers and face anchors are not on the wall.
-const wallStretch = { cup:1.55, bottle:.92 }
+const wallStretch = { cup:1.55, bottle:.92, box:.9385, book:.9385 }
 const layerStretch = (kind, layer) => layer.anchor || layer.sticker ? 1 : wallStretch[kind] || 1
 // Moves a layer from a surface of one stretch to another so that it keeps its look.
 // Equal scales on a stretched wall come from a project saved before new artwork was corrected: they stay equal.
 function restretch(layer, was, now) {
-  if (was === 1 || layer.sy !== layer.sx) layer.sy = layer.sy * now / was
+  if (was === now) return
+  // On the box and the notebook they were off by 6 % only, so elsewhere such a layer gets its true proportions, as before.
+  if ((was === wallStretch.box || was === wallStretch.book) && layer.sy === layer.sx) was = 1
+  if (was !== 1 && layer.sy === layer.sx) return
+  // Turned artwork meets the stretch along its other side.
+  const upright = Math.cos((layer.angle || 0) * Math.PI / 180) ** 2
+  layer.sx *= (now / was) ** (1 - upright)
+  layer.sy *= (now / was) ** upright
+}
+// Turns a layer so that it keeps its proportions at any angle. Equal scales of a saved project stay as they are.
+function turnLayer(kind, layer, angle) {
+  const stretch = layerStretch(kind, layer)
+  if (stretch !== 1 && layer.sx !== layer.sy) {
+    const [was, now] = [layer.angle, angle].map(a => Math.cos(a * Math.PI / 180) ** 2)
+    layer.sx *= stretch ** (was - now)
+    layer.sy *= stretch ** (now - was)
+    // At 45 degrees the scales meet. They must not pass for the equal ones of a saved project.
+    if (Math.abs(layer.sy / layer.sx - 1) < 1e-9) layer.sy = layer.sx * (1 + 1e-6)
+  }
+  layer.angle = angle
 }
 function dimensions(o, key) {
   const role = printRole(o, key), value = o[key]
@@ -211,9 +258,12 @@ function basePrintSize(kind, preview) {
   if (products[kind]?.profile) {
     const height = Math.min(2048, Math.round(864 * printWindow(kind).height / 1152))
     if (preview) return [768, Math.round(height / 2)]
-    return products[kind].shape === 'pen' ? [1536, height] : balanced(3072 * Math.min(height, 1536))
+    // Long and thin: most of the budget goes along it, or a small logo gets few rows.
+    return products[kind].shape === 'pen' ? [1024, 3072] : balanced(3072 * Math.min(height, 1536))
   }
   if (flatModel({kind})) return balanced(preview ? 768 * 432 : 2048 * 1152)
+  // The page of a wristband is a long strip: the same pixel budget, laid along it.
+  if (products[kind]?.shape === 'band') return preview ? [2048,162] : [4096,324]
   if (preview) return [768,432]
   if (['can', 'cup', 'bottle'].includes(kind)) return balanced(3072 * 1280)
   return products[kind] ? [1536,864] : [2048,1152]
@@ -325,22 +375,6 @@ function print(o, preview, label = o.backLabel, renderPixels = 0, onlyKey = null
   c.save()
   c.scale(width / 2048, height / 1152)
   if (!onlyKey && o.pages) drawPage(c, o)
-  else if (!onlyKey && isMogupMark(o.logo) && isDevice(o)) {
-    // Wallpaper belongs to the sample only. Replacing the mark clears it.
-    c.save()
-    c.fillStyle = [mogupBlack, mogupWhite, savedMogup[0]].includes(o.logo) ? '#ffffff' : savedMogup.includes(o.logo) ? mogupGreen : mogupOrange
-    c.globalAlpha = .16
-    for (let i=0; i<2; i++) {
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.lineTo(1500, 0)
-      c.bezierCurveTo(920, 50, 670, 415, 0, 428)
-      c.fill()
-      c.translate(2048, 1152)
-      c.rotate(Math.PI)
-    }
-    c.restore()
-  }
   c.translate(1024, 0)
   c.scale(printScale(o.kind), 1)
   const dark = printInk(o, 'logo'),
@@ -387,7 +421,9 @@ function print(o, preview, label = o.backLabel, renderPixels = 0, onlyKey = null
 }
 function buildObject(kind, o) {
   if (paperStack(o)) return buildPaper(o)
+  if (folded(o) !== null) return buildOpened(o)
   if (products[kind]?.profile) return buildProduct({ ...products[kind], print: printWindow(kind).wall })
+  if (hasStrap(o)) return buildProduct({ ...products[kind], strapped: true })
   if (products[kind]) return buildProduct(products[kind])
   const group = new T.Group()
   group.name = kind
@@ -738,14 +774,20 @@ const customImages = new Map()
 let foliageMap
 function leafShadow(tint) {
   if (!foliageMap || foliageMap.tint !== tint) {
-    const c = surface(1440, 1440),
+    // Every leaf is blurred apart: one blur of the whole drawing changes the places where they cross.
+    // So soft a picture loses nothing at a quarter of the size, where the blurs are ten times faster.
+    const q = surface(360, 360),
       r = randomSequence(491)
-    c.strokeStyle = tint ?? '#19251a'
-    c.fillStyle = tint ?? '#182415'
-    c.filter = 'blur(18px)'
-    foliage(c, r, -103, 957, -0.88, 1100)
-    foliage(c, r, 244, -136, 0.43, 950)
-    foliage(c, r, 1552, 386, 2.1, 700)
+    q.scale(.25, .25)
+    q.strokeStyle = tint ?? '#19251a'
+    q.fillStyle = tint ?? '#182415'
+    q.filter = 'blur(4.5px)'
+    foliage(q, r, -103, 957, -0.88, 1100)
+    foliage(q, r, 244, -136, 0.43, 950)
+    foliage(q, r, 1552, 386, 2.1, 700)
+    const c = surface(1440, 1440)
+    c.imageSmoothingQuality = 'high'
+    c.drawImage(q.canvas, 0, 0, 1440, 1440)
     foliageMap = {tint, canvas:c.canvas}
   }
   return foliageMap.canvas
@@ -793,14 +835,14 @@ function paper(index) {
   backgrounds.set(index, c.canvas)
   return c.canvas
 }
-const camera = new T.PerspectiveCamera(32, 1, 0.1, 100)
+const camera = new StudioCamera(32, 1, 0.1, 100)
 const models = []
 // Filament's temporal dithering can otherwise change pixels on identical repeated stills.
 // Keep only the most recent export, so previews cannot evict its protected subject.
 let previousExport
 // Measure only the reflected light, in full-frame coordinates even for tiled exports.
 // Keep the sharp artwork and the final silhouette in the normal high-resolution pass.
-function reflectedLight(f, w, h, editing) {
+function reflectedLight(f, w, h, editing, screen) {
   if (!f.reflections || f.localMirrors===false) return
   const items = f.items.filter(o => !o.hidden)
   // Skip proof masks and lone convex objects. Handles and open lids can reflect their own body.
@@ -812,7 +854,7 @@ function reflectedLight(f, w, h, editing) {
   if (!items.some(o => !o.glass && (o.gloss > 30 || o.shine > 50))) return
   const scale = 960 / Math.max(w, h)
   const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale))
-  const field = render.draw(f, width, height, null, false, editing, true)
+  const field = render.draw(f, width, height, null, false, editing, true, false, false, false, screen)
   // Soften thin, discontinuous screen-space hits, never the printed image.
   const soft = document.createElement('canvas')
   soft.width = width
@@ -873,13 +915,13 @@ function exportSubject(f, w, h, supersample, transparent) {
     h,
     f.items,
     f.look,
-    f.power, f.keyHeight,f.keyColor,f.nightLighting,f.worldColor,f.edgePanel,f.edgeAzimuth,f.edgeHeight,f.edgeWidth,f.edgePower,f.edgeColor,f.edgeShape,f.panelShape, f.exposureEV, f.colorView, f.sidePanel, f.panelAzimuth, f.panelHeight, f.panelWidth, f.panelPower, f.panelColor, f.worldContrast,
+    f.power, f.mapShadow, f.keyHeight,f.keyColor,f.nightLighting,f.worldColor,f.edgePanel,f.edgeAzimuth,f.edgeHeight,f.edgeWidth,f.edgePower,f.edgeColor,f.edgeShape,f.panelShape, f.exposureEV, f.colorView, f.sidePanel, f.panelAzimuth, f.panelHeight, f.panelWidth, f.panelPower, f.panelColor, f.worldContrast,
     f.direction,
     f.reflections, f.localMirrors, f.probeBlur, f.floatingRim, f.rimPower, f.rimSpread, f.rimBackdrop, f.rimColor, f.softness, f.hdri, f.iblAngle, f.iblPower, f.kelvin,
     f.angle,
     f.elev,
     f.cameraRoll || 0, f.cameraX, f.cameraY, f.cameraZ,
-    f.fov,
+    f.fov, f.projection,
     f.zoom,
     f.px,
     f.py,
@@ -991,6 +1033,20 @@ function shadowShape(m) {
     }
     return {base, parts, points:parts.flat()}
   }
+  // A lid that is off stands apart. It has a shadow and a foot of its own.
+  const moves = foldOf(m)?.rest.moves
+  if (moves) {
+    const up = new T.Vector3(0, 1, 0).applyQuaternion(m.quaternion.clone().invert()), parts = [[], []]
+    m.children.forEach((child, i) => {
+      const {position} = child.geometry.attributes
+      child.updateMatrix()
+      for (let j = 0; j < position.count; j += Math.max(1, Math.floor(position.count / 220)))
+        parts[+!!moves[i]].push(new T.Vector3().fromBufferAttribute(position, j).applyMatrix4(child.matrix))
+    })
+    const low = Math.min(...parts[1].map(p => p.dot(up)))
+    const feet = [parts[0].filter(p => p.y < .04), parts[1].filter(p => p.dot(up) < low + .04)]
+    return {base: feet[0], feet, parts, points: parts.flat()}
+  }
   if (products[m.name]) {
     const points=[], base=[]
     // Sheets are kept in the axes of the top one. The floor needs their height in the object.
@@ -1004,13 +1060,48 @@ function shadowShape(m) {
       }
       if (!g.boundingBox) g.computeBoundingBox()
       const min=g.boundingBox.min.y+child.position.y
-      for(let i=0;i<pos.count;i+=Math.max(1,Math.floor(pos.count/220))) {
+      const step=Math.max(1,Math.floor(pos.count/220)), every=products[m.name].polymer ? 1 : step
+      for(let i=0;i<pos.count;i+=every) {
         const v=new T.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)).applyMatrix4(child.matrix)
-        points.push(v)
+        // A round molded base needs its whole outline, or the contact shadow comes out faceted.
+        if(!(i%step)) points.push(v)
         if(top ? v.clone().applyMatrix4(top).y<.04 : min<.025 && v.y<.04) base.push(v)
       }
     }
     const parts = handle && [points, ...handle]
+    // A case and its carabiner stand apart, so the floor between them stays open.
+    if (products[m.name].shape === 'sleeve') {
+      const feet = m.children.filter(child => child.geometry.attributes.position).map(child => {
+        const {position} = child.geometry.attributes, all = []
+        for (let i = 0; i < position.count; i++) all.push(new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(child.matrix))
+        const low = Math.min(...all.map(p => p.y))
+        return all.filter(p => p.y < low + .04)
+      }).filter(foot => foot.length > 2)
+      return {points, base: base.length > 2 ? base : points, feet}
+    }
+    // An opened folder stands on the edges of its covers and its spine, the floor between them stays open.
+    const {rest} = foldOf(m) || {}
+    if (rest && products[m.name].shape === 'folder') {
+      const {open, spine} = products[m.name], edge = (spine / 2 + foldBend) * productScale(products[m.name]), feet = [[], [], []]
+      m.children.forEach((child, i) => {
+        const {position} = child.geometry.attributes, flat = rest.children[i]?.geometry.attributes.position
+        if (!flat) return
+        for (let j = 0; j < position.count; j++) {
+          const v = new T.Vector3().fromBufferAttribute(position, j).applyMatrix4(child.matrix), x = flat.getX(j)
+          if (v.y < .04) feet[open ? x < -edge ? 0 : x > edge ? 1 : 2 : [0, 1, 2, 0, 1][i]].push(v)
+        }
+      })
+      return {points, base: base.length > 2 ? base : points, feet: feet.filter(f => f.length > 2)}
+    }
+    // The floor inside a band stays open: it stands on short arcs, not on a disc.
+    if (products[m.name].shape === 'band') {
+      const feet = Array.from({length: 24}, () => [])
+      for (const v of base) {
+        const i = Math.floor((Math.atan2(v.z, v.x) / Math.PI + 1) * 12)
+        feet[i % 24].push(v); feet[(i + 1) % 24].push(v) // each arc overlaps the next
+      }
+      return {points, base, feet: feet.filter(f => f.length > 2)}
+    }
     return {points: parts ? parts.flat() : points, base: base.length > 2 ? base : points, parts}
   }
   const body = m.children[0].geometry
@@ -1112,6 +1203,17 @@ function shadowGradient(c, base, points, floor, dx, dz, fade, project, color = [
   g.addColorStop(1, `rgba(${color},${1 - .9 * fade})`)
   return g
 }
+// Plus Darker with a black source: max(0, backdrop - opacity * coverage), clipped per channel.
+const shadowOpacity = .4
+// A file without a backdrop holds a black shadow with alpha instead. It matches Plus Darker exactly on #eee
+// and closely from white to light grey.
+const matteOpacity = shadowOpacity * 255 / 238
+// Under an object on a dark backdrop, below #6f6f6f, the full opacity ends in pure black: there it follows the backdrop down.
+const shadowRoom = (r, g, b) => Math.min(1, 2.3 * (.2126 * r + .7152 * g + .0722 * b))
+// Projects saved before this shadow keep theirs (see keepOldShadow), and so does a shadow without the tint.
+const plusDarker = f => f.tintShadows !== false && !f.oldShadow
+// The layer holds the subtracted colour at this level, so a bounce can also take more of one channel.
+const shadowInk = .6
 const floorSubject = document.createElement('canvas').getContext('2d')
 let shadowPlate = document.createElement('canvas').getContext('2d')
 // Near-field diffuse colour on the existing studio receiver. This is not full GI:
@@ -1132,7 +1234,8 @@ function receiverBounce(layer, f) {
   // then add single-bounce radiance in linear RGB, not a painted solid tint.
   const ground=receiver.toArray(), pedestal=ground.map(c=>decode(Math.max(0,.8*encode(c)-58/255)))
   const proj=(x,y,z)=>{const p=new T.Vector3(x,y,z).project(camera);return [(p.x+1)*w*.5,(1-p.y)*h*.5]}
-  const visible=models.filter(m=>!m.item.glass&&!m.item.hidden)
+  // Under a molded translucent body the lobes read as separate spots, so it keeps the plain shadow. The first keyrings stay as they were.
+  const visible=models.filter(m=>!m.item.glass&&!m.item.hidden&&!products[m.item.kind]?.lightBox&&!(products[m.item.kind]?.polymer&&activePolymer(m.item)))
   let processed=0
   layer.save();layer.globalCompositeOperation='source-atop'
   for(const m of visible){
@@ -1142,7 +1245,7 @@ function receiverBounce(layer, f) {
     const shape=m.shadowShape??=shadowShape(m)
     if(!shape.base?.length)continue
     const foot=shape.base.map(p=>p.clone().applyMatrix4(m.matrixWorld)),xs=foot.map(p=>p.x),zs=foot.map(p=>p.z),ys=foot.map(p=>p.y)
-    const loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs),floor=Math.min(0,...ys)
+    const loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs),floor=Math.min(f.floorY??0,...ys)
     const rx=(hiX-loX)*.5,rz=(hiZ-loZ)*.5,r=Math.min(rx,rz),cx=(loX+hiX)*.5,cz=(loZ+hiZ)*.5
     if(r<.025||!isFinite(r)||camera.position.y<=floor+.02)continue
     const lift=Math.max(0,Math.min(...ys)-floor),atten=1/(1+(2.8*lift/r)**2)
@@ -1151,7 +1254,10 @@ function receiverBounce(layer, f) {
     // The scalar receiver already contains the neutral bounce; transfer only
     // the difference to an equal-luminance diffuse colour. No global exposure lift.
     const Y=.2126*colour[0]+.7152*colour[1]+.0722*colour[2]
-    const rgb=colour.map((c,i)=>Math.round(255*encode(Math.max(0,Math.min(1,pedestal[i]+ground[i]*(c-Y)*.20*diffuse*incoming)))))
+    const lit=colour.map((c,i)=>encode(Math.max(0,Math.min(1,pedestal[i]+ground[i]*(c-Y)*.20*diffuse*incoming))))
+    // Plus Darker subtracts its layer: keep the same share of colour in the lighter shadow.
+    const rgb=lit.map((v,i)=>Math.round(255*(plusDarker(f)
+      ? shadowInk*shadowRoom(...ground.map(encode))*Math.max(0,Math.min(1/shadowInk,1-(v-encode(pedestal[i]))/(.2*encode(ground[i])+58/255))) : v)))
     for(let j=0;j<8;j++){
       const a=(j+.5)*Math.PI*.25,nx=Math.cos(a),nz=Math.sin(a)
       // Actual projected support, not its bounding ellipse, anchors each side sample.
@@ -1174,7 +1280,8 @@ function receiverBounce(layer, f) {
 function claimShadowLayer(f, w, h) {
   if (f.tintShadows !== false) claimCanvas(shadowPlate.canvas, w, h)
 }
-function castShadow(c, f, drawMask) {
+// Colored: drawMask gives an opaque picture of what the shadow takes from each channel, at shadowInk.
+function castShadow(c, f, drawMask, colored = false) {
   c.save()
   if (f.tintShadows === false) {
     c.globalCompositeOperation = 'multiply'
@@ -1187,10 +1294,35 @@ function castShadow(c, f, drawMask) {
       layer.canvas.height = height
     } else layer.clearRect(0, 0, width, height)
     layer.save()
+    if (colored) {
+      layer.fillStyle = '#000'
+      layer.fillRect(0, 0, width, height)
+    }
     drawMask(layer)
     layer.restore()
+    if (plusDarker(f)) {
+      layer.save()
+      layer.globalCompositeOperation = colored ? 'multiply' : 'source-in'
+      layer.filter = `grayscale(1) brightness(2.3) brightness(${colored ? 1 : shadowInk})` // shadowRoom of every pixel
+      layer.drawImage(c.canvas, 0, 0)
+      layer.restore()
+      // backdrop - layer, stopped at zero: invert, add, invert.
+      const invert = () => {
+        c.globalCompositeOperation = 'difference'
+        c.fillStyle = '#fff'
+        c.fillRect(0, 0, width, height)
+      }
+      invert()
+      c.globalCompositeOperation = 'lighter'
+      c.globalAlpha = shadowOpacity / shadowInk
+      c.drawImage(layer.canvas, 0, 0)
+      c.globalAlpha = 1
+      invert()
+      c.restore()
+      return
+    }
     layer.save()
-    // Plus Darker in display RGB: max(0, backdrop + source - 1).
+    // The shadow of old projects, Plus Darker in display RGB: max(0, backdrop + source - 1).
     // Source = 1 - .2 * backdrop - offset. Apply coverage only after per-channel clipping.
     const contrast = 1 + 2 * (f.look === 'sun' ? 39 : 58) / 255
     layer.filter = `brightness(${.8 / contrast}) contrast(${contrast})`
@@ -1228,9 +1360,9 @@ function placeModel(model, o) {
   model.quaternion.multiply(top.quaternion)
 }
 function itemBox(o) {
-  // A model on screen already has its lid open and its sheet bent.
+  // A model on screen already has its lid open, its sheet bent and its folder folded.
   const stack = paperStack(o)
-  let model = models.find(m => m.item === o && m.name === o.kind && (!stack || m.gpu.paper?.pose === sheetPose(o)))
+  let model = models.find(m => m.item === o && m.name === o.kind && !!m.userData.strap === hasStrap(o) && (!stack && !canFold(o) || (m.gpu.paper?.pose || '') === sheetPose(o)))
   if (!model) {
     model = buildObject(o.kind, o)
     if (stack && sheetBent(o)) bendSheet(model.children[0].geometry, o)
@@ -1248,13 +1380,109 @@ function settle(s, o, rest, turned) {
   if (!hasFloor(s) || !(turned || o.roll || o.pitch)) return
   o.y = +(o.y + rest - lowestPoint(o)).toFixed(6) || 0
 }
-// On floor: a tilted object that was only turned in the air comes down.
-function settleScene(s) {
-  for (const o of s.items) if ((o.roll || o.pitch) && (!o.y || s.items.length === 1)) settle(s, o, 0)
+// A closed model that never opened has other parts. Artwork goes to the part that has its side.
+function movePrints(o) {
+  if (openingOf(o).adopt) return openingOf(o).adopt(o)
+  const parts = openingOf(o).rest(o.kind, o).children
+  // The point of a triangle nearest to {p}: on its plane, or on one of its edges.
+  const nearest = (p, corners, n) => {
+    const flat = p.clone().addScaledVector(n, corners[0].dot(n) - p.dot(n)), edges = corners.map((a, i) => [a, corners[(i + 1) % 3].clone().sub(a)])
+    if (edges.every(([a, along]) => along.clone().cross(flat.clone().sub(a)).dot(n) >= 0)) return flat
+    return edges.map(([a, along]) => a.clone().addScaledVector(along, Math.min(1, Math.max(0, flat.clone().sub(a).dot(along) / along.dot(along)))))
+      .sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]
+  }
+  for (const {anchor} of Object.values(o.layers || {})) {
+    if (!anchor) continue
+    const n = new T.Vector3(...anchor.normal), from = new T.Vector3(...anchor.origin), best = {far: Infinity}
+    // Measured from just outside the model: of two layers of paper the outer one shows the artwork.
+    from.addScaledVector(n, .01)
+    parts.forEach(({geometry: {attributes: {position}}}, child) => {
+      for (let i = 0; i < position.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(j => new T.Vector3().fromBufferAttribute(position, i + j)), face = b.clone().sub(a).cross(c.clone().sub(a))
+        if (!(face.length() > 0) || face.normalize().dot(n) < .9) continue
+        const at = nearest(from, [a, b, c], face), far = at.distanceTo(from)
+        if (far < best.far - 1e-6) Object.assign(best, {far, child, lift: at.sub(from).dot(n)})
+      }
+    })
+    if (best.far === Infinity) continue
+    anchor.child = best.child
+    // The pocket of an envelope is a little deeper than the closed model.
+    if (Math.abs(best.lift + .01) > 1e-4) anchor.origin = from.addScaledVector(n, best.lift).toArray()
+  }
+}
+// The sheet comes out over the open flap, so it opens the flap first.
+const setPull = (s, o, pull) => setFold(s, o, pull > 0 ? openingOf(o).max : foldAngle(o), pull)
+const turnBy = (o, yaw) => {o.yaw = +(((o.yaw + yaw + 540) % 360 + 360) % 360 - 180).toFixed(6) || 0}
+// Moves the named parts in the list of [number, place], the others stay. Equally far open, they are on one slider again.
+// {fold} is then their middle, never an end, so that Closed and Open stay for all of them together.
+function setParts(s, o, list) {
+  const {controls, max} = openingOf(o), at = partPlaces(o)
+  for (const [i, place] of list) at[i] = Math.min(controls[i].max, Math.max(0, place))
+  const far = at.map((v, i) => v / controls[i].max), middle = far.reduce((sum, v) => sum + v, 0) / far.length
+  if (far.every(v => Math.abs(v - far[0]) < .001)) return setFold(s, o, +(far[0] * max).toFixed(3))
+  setFold(s, o, Math.min(max - 1, Math.max(1, Math.round(middle * max))), undefined, at)
+}
+// The covers of a lying folder turn above the floor, not through it. Sheets in its pockets go with their cover.
+function setFold(s, o, angle, pull = o.pull, apart = null) {
+  angle = Math.min(openingOf(o).max, Math.max(0, angle))
+  const rest = restHeight(o), p = products[o.kind]
+  if (openingOf(o).parts) {
+    if (folded(o) === null) {
+      if (!openingOf(o).same) movePrints(o)
+      // Nothing had the third color of an envelope before the sheet. Saved ones keep the default of other objects there.
+      if (openingOf(o).sheet && o.ring === '#3b3937') o.ring = p.detailColor
+    }
+    o.fold = angle
+    if (apart) o.apart = apart
+    else delete o.apart
+    // A flap that is not fully open would cut into the sheet, so the sheet goes back.
+    if (pull > 0 && openingOf(o).sheet && angle === openingOf(o).max) o.pull = Math.min(100, pull)
+    else delete o.pull
+    return settle(s, o, rest, true)
+  }
+  const stand = (from, a) => {
+    const g = new T.Group()
+    placeModel(g, from)
+    g.updateMatrix()
+    const frame = foldFrames(p, a)
+    return [-1, 1].map(side => {
+      const m = frame(0, side * (p.size[0] + p.spine) / 2 * productScale(p))
+      const turn = new T.Group().quaternion.setFromRotationMatrix(m).premultiply(g.quaternion)
+      return {place: g.matrix.clone().multiply(m), turn}
+    })
+  }
+  const middle = sheet => (formats[sheet.kind]?.[2] ?? 3.56) * sheet.height / 2
+  const covers = stand(o, foldAngle(o)), k = productScale(p), held = []
+  if (p.open) for (const sheet of s.items) {
+    if (!sheetBends(sheet)) continue
+    const g = new T.Group()
+    g.rotation.set((sheet.pitch || 0) * rad, sheet.yaw * rad, (sheet.roll || 0) * rad, 'YXZ')
+    const near = covers.map(({place, turn}, i) => {
+      const at = new T.Vector3(sheet.x, sheet.y + middle(sheet), sheet.z).applyMatrix4(place.clone().invert())
+      const own = turn.clone().invert().multiply(g.quaternion), out = new T.Vector3(0, 0, 1).applyQuaternion(own)
+      const inside = Math.abs(out.z) > .99 && Math.abs(at.x * (i * 2 - 1) - (p.size[0] + p.spine) / 2 * k) < p.size[0] / 2 * k && at.y > 0 && at.y < p.size[1] * k
+      return {i, at, own, far: inside ? Math.abs(at.z) : Infinity}
+    }).sort((a, b) => a.far - b.far)[0]
+    if (near.far < 4 * k) held.push({sheet, ...near})
+  }
+  // One cover of a lying folder stays on the table. A standing one turns both ways, so no cover hides the other.
+  const was = foldYaw(o)
+  o.fold = angle
+  for (const turn of [o, o.start]) if (turn && !turn.pitch && !turn.roll) turnBy(turn, foldYaw(o) - was)
+  settle(s, o, rest, true)
+  const now = stand(o, angle)
+  for (const {sheet, i, at, own} of held) {
+    const g = new T.Group(), to = at.applyMatrix4(now[i].place), n = v => +v.toFixed(6) || 0
+    g.rotation.order = 'YXZ'
+    g.quaternion.copy(now[i].turn).multiply(own)
+    Object.assign(sheet, {x: n(to.x), y: n(to.y - middle(sheet)), z: n(to.z),
+      pitch: n(g.rotation.x / rad), yaw: n(g.rotation.y / rad), roll: n(g.rotation.z / rad)})
+  }
 }
 // Filament and Cycles receive the same plane. Moving this receiver never
 // changes a saved object pose (including old scenes intersecting world Y=0).
-function receiverFloorY(bounds=worldModelBounds()){return Math.min(0,bounds.min.y)-.002}
+// The hair below the sole keeps the light behind a glass bottom off two surfaces in one place. At .002 it was a slit in a close-up.
+function receiverFloorY(bounds=worldModelBounds(),f){return Math.min(f?.floorY??0,bounds.min.y)-.0001}
 // The tallest point of a tilted sole is not its height above the floor:
 // the near edge can still touch. Clip the projected support to a near-floor
 // slab instead of switching the shadow for the whole object off at 0.5.
@@ -1290,11 +1518,37 @@ function nearFloorFootprint(foot,floor) {
   }
   return points.length>=3?{points,opacity}:null
 }
-function floorBounds(c,dx,dz,casterBox) {
+// A thing that lies touches the floor with its side or its back. Its own sole is then one end of it, and the rest had no contact.
+// Every vertex is read once per pose: moving the thing over the floor only shifts the points.
+function lyingFeet(m) {
+  const shape=m.shadowShape??=shadowShape(m),[ox,oy,oz]=m.matrixWorld.elements.slice(12),parts=[]
+  for(const child of m.children) {
+    if(!child.geometry?.attributes.position || child.visible===false)continue
+    child.updateMatrixWorld()
+    parts.push(child)
+  }
+  const pose=[...m.matrixWorld.elements.slice(0,12),...parts.flatMap(child=>[child.id,child.geometry.id,...child.matrix.elements])].join()
+  if(shape.lying?.pose!==pose) {
+    const feet=[]
+    for(const {geometry:{attributes:{position:pos}},matrixWorld} of parts) {
+      const e=matrixWorld.elements,ys=new Float64Array(pos.count),near=[]
+      let low=Infinity
+      for(let i=0;i<pos.count;i++)low=Math.min(low,ys[i]=e[1]*pos.getX(i)+e[5]*pos.getY(i)+e[9]*pos.getZ(i)+e[13]-oy)
+      for(let i=0;i<pos.count;i++)if(ys[i]<low+.04) {
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+        near.push({x:e[0]*x+e[4]*y+e[8]*z+e[12]-ox,y:ys[i],z:e[2]*x+e[6]*y+e[10]*z+e[14]-oz})
+      }
+      if(near.length>2)feet.push(near)
+    }
+    shape.lying={pose,feet}
+  }
+  return shape.lying.feet.map(near=>near.map(v=>({x:v.x+ox,y:v.y+oy,z:v.z+oz})))
+}
+function floorBounds(c,dx,dz,casterBox,lying=false,f) {
   // Fit the actual geometry, including bent sheets and open lids. Keep the receiver
   // below every triangle so none can obscure the shadow from the underside.
-  const box=casterBox?casterBox.clone():worldModelBounds(),receiver=receiverFloorY(box)
-  const floor=Math.min(0,box.min.y)
+  const box=casterBox?casterBox.clone():worldModelBounds(),receiver=receiverFloorY(box,f)
+  const floor=Math.min(f?.floorY??0,box.min.y)
   const height = box.max.y - floor
   box.min.x += Math.min(0, dx * height)
   box.max.x += Math.max(0, dx * height)
@@ -1311,15 +1565,18 @@ function floorBounds(c,dx,dz,casterBox) {
   c.shadowBlur = c.canvas.width / radius * 1.3
   c.shadowColor = '#00ff00'
   for (const m of models) {
-    const {base} = (m.shadowShape ??= shadowShape(m))
-    const foot = base.map(p => p.clone().applyMatrix4(m.matrixWorld))
-    const patch=nearFloorFootprint(foot,floor)
-    if (!patch) continue
-    c.beginPath()
-    shadowHull(c, patch.points.map(p => ({x:(p.x-x)/radius, y:(z-p.z)/radius})))
-    c.fillStyle = '#ffff00'
-    c.globalAlpha = patch.opacity * (m.item.glass ? .25 : 1)
-    c.fill()
+    const {base, feet = [base]} = (m.shadowShape ??= shadowShape(m))
+    const flat = lying && (m.item.pitch || m.item.roll) && lyingFeet(m)
+    for (const points of flat || feet) {
+      const foot = flat ? points : points.map(p => p.clone().applyMatrix4(m.matrixWorld))
+      const patch=nearFloorFootprint(foot,floor)
+      if (!patch) continue
+      c.beginPath()
+      shadowHull(c, patch.points.map(p => ({x:(p.x-x)/radius, y:(z-p.z)/radius})))
+      c.fillStyle = '#ffff00'
+      c.globalAlpha = patch.opacity * (m.item.glass ? .25 : 1)
+      c.fill()
+    }
   }
   c.restore()
   return bounds
@@ -1328,9 +1585,16 @@ function floorOpacity(f) {
   const light = lightPreset(f)
   const key = light.key * sceneKeyPower(f)
   const fill = light.ambient * ((f.iblPower ?? 100) / 100)
+  // A library scene lit by its HDRI alone still stands on the floor. Other scenes with the lamp off keep no shadow.
+  const solid = models.every(m => m.item.glass) ? .26 : 1
+  // Plus Darker takes its 40 % whole. The look used to thin it to 27 % and leave a gray film.
+  if (plusDarker(f)) return key || (f.mapShadow && fill) ? solid : 0
+  if (f.mapShadow && !key && fill) return light.shadow * solid
   const contrast = (key / Math.max(1, key + fill)) * (1 + light.ambient / light.key)
-  const opacity = f.look === 'sun' ? .64 : Math.min(1, (light.points ? 1 : light.shadow) * contrast)
-  return opacity * (models.every(m => m.item.glass) ? .26 : 1)
+  // The new view keeps every lamp at the strength of its look, saved projects keep theirs.
+  const opacity = f.look === 'sun' ? .64 : f.colorView === 'neutral' ? light.shadow * Math.min(1, contrast)
+    : Math.min(1, (light.points ? 1 : light.shadow) * contrast)
+  return opacity * solid
 }
 function floorShadows(c, w, h, f, draft = false, matte = false) {
   if (!models.length || (f.groundCast===false && f.groundContact===false)) return
@@ -1338,16 +1602,17 @@ function floorShadows(c, w, h, f, draft = false, matte = false) {
   const source = render.canvas
   const scale = Math.min(1, (draft ? 960 : 6144)/Math.max(w,h), source.width/w, source.height/h)
   const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale))
-  render.floor(f, width, height, f.tintShadows !== false && f.look === 'sun' ? opacity * .78 : opacity,draft)
+  const colored = !matte && plusDarker(f)
+  render.floor(f, width, height, f.tintShadows !== false && f.look === 'sun' ? opacity * .78 : opacity,draft,colored)
   const draw = target => target.drawImage(source,0,source.height-height,width,height,0,0,w,h)
-  if (!matte) return castShadow(c,f,draw)
+  if (!matte) return castShadow(c,f,draw,colored)
   // Export has no receiver colour. Keep the real Filament catcher coverage,
   // not the RGB of the studio floor; a neutral black mask attenuates the
   // eventual destination without brightening dark backgrounds. c is empty.
   c.save()
   draw(c)
   c.globalCompositeOperation = 'source-in'
-  c.fillStyle = '#000'
+  c.fillStyle = plusDarker(f) ? `rgba(0,0,0,${matteOpacity})` : '#000'
   c.fillRect(0,0,w,h)
   c.restore()
 }
@@ -1361,7 +1626,10 @@ function horizon(c, w, h, f) {
   g.addColorStop(0.82, '#f5f7ff36')
   c.fillStyle = g
   c.fillRect(0, 0, w, h)
-  // Project the model onto a low studio floor even when the camera looks up at it.
+  horizonShadows(c, w, h, f)
+}
+// Project the model onto a low studio floor even when the camera looks up at it.
+function horizonShadows(c, w, h, f) {
   const softness = shadowSoftness(f) / 100
   castShadow(c, f, target => {
     target.fillStyle = '#0b224b'
@@ -1380,7 +1648,7 @@ function horizon(c, w, h, f) {
         return p.applyMatrix4(camera.matrixWorldInverse)
       })
       const center = new T.Box3().setFromPoints(shadow).getCenter(new T.Vector3())
-      const k = camera.projectionMatrix.elements[0] / Math.max(camera.near, -center.z)
+      const k = camera.projectionMatrix.elements[0] / camera.span(Math.max(camera.near, -center.z))
       for (const p of shadow) {
         p.x = (bounds.min.x + bounds.max.x) / 2 + (p.x - center.x) * k
         p.y = 1 - (2 * y) / h - (((p.z - center.z) * k * w) / h) * 0.087
@@ -1424,12 +1692,35 @@ function aimCamera(eye, f, w, h) {
   eye.fov = f.fov
   // A poster next to a mug takes the camera far away.
   eye.far = distance > 60 ? distance * 2 : 100
+  eye.flat = 0
+  let away = distance
+  if (f.projection === 'orthographic') {
+    const lens = orthoLens(distance, f.fov)
+    away = lens.away
+    eye.flat = lens.flat
+    eye.fov = lens.fov
+    eye.far = lens.far
+  }
   eye.position
-    .set(distance * Math.sin(a) * Math.cos(b), distance * Math.sin(b), distance * Math.cos(a) * Math.cos(b))
+    .set(away * Math.sin(a) * Math.cos(b), away * Math.sin(b), away * Math.cos(a) * Math.cos(b))
     .add(target)
   eye.rotation.set(-b, a, (f.cameraRoll || 0) * rad, 'YXZ')
   eye.setViewOffset(w, h, -f.px * w, -f.py * h, w, h)
   eye.updateProjectionMatrix()
+}
+// The pool of light on the studio floor.
+function floorLight(c, w, h) {
+  const x = w * .25, y = h * .78
+  const light = c.createRadialGradient(x, y, 0, x, y, Math.hypot(w, h) * .73)
+  light.addColorStop(0, '#fffafa4a')
+  light.addColorStop(.38, '#fffafa13')
+  light.addColorStop(.69, '#151a2515')
+  light.addColorStop(1, '#14192830')
+  c.save()
+  c.globalAlpha = .6
+  c.fillStyle = light
+  c.fillRect(0, 0, w, h)
+  c.restore()
 }
 function paint(f, canvas, width, transparent = false, exporting = false, motion = false, supersample = false, liveReference = false, shadowCutout = false, fullStudio = false) {
   const h = Math.round((width * f.h) / f.w),
@@ -1449,11 +1740,13 @@ function paint(f, canvas, width, transparent = false, exporting = false, motion 
   if (!exporting) {
     const editing = canvas === photo && panel === 'item' ? current() : null
     const preview = !fullStudio && (motion || (canvas !== photo && w <= 550))
-    const field = !preview && reflectedLight(f, w, h, editing)
+    // Exports and Render always take the full print.
+    const screen = motion && canvas === photo ? 'moving' : rtMode || fullStudio ? '' : 'still'
+    const field = !preview && reflectedLight(f, w, h, editing, screen)
     // Selection has its own overlay. A highlight tint would also change the
     // absorbing volume, reflected neighbours and the next Cycles capture.
     const highlight = canvas === photo && !rtMode && selected === 'object' && !current()?.glass && (panel === 'item' || panel === 'material')
-    render.draw(f, w, h, highlight ? litPart : null, preview, editing, false, transparent, false, underRT)
+    render.draw(f, w, h, highlight ? litPart : null, preview, editing, false, transparent, false, underRT, screen)
     if (field) subject = addReflections(subject, field)
     // The floor mask reuses the Filament canvas. Preserve the subject above the tinted background.
     else if (onFloor) {
@@ -1473,25 +1766,8 @@ function paint(f, canvas, width, transparent = false, exporting = false, motion 
       c.fillStyle = f.ground
       c.fillRect(0, 0, w, h)
       if (!f.floating && f.look === 'horizon') horizon(c, w, h, f)
-      else if (!f.floating) {
-        const light = c.createRadialGradient(
-          w * 0.25,
-          h * 0.78,
-          0,
-          w * 0.25,
-          h * 0.78,
-          Math.hypot(w, h) * 0.73,
-        )
-        light.addColorStop(0, '#fffafa4a')
-        light.addColorStop(0.38, '#fffafa13')
-        light.addColorStop(0.69, '#151a2515')
-        light.addColorStop(1, '#14192830')
-        c.save()
-        c.globalAlpha = .6
-        c.fillStyle = light
-        c.fillRect(0, 0, w, h)
-        c.restore()
-      }
+      // New scenes stand on one flat color, the same as on their card in the library.
+      else if (!f.floating && f.colorView !== 'neutral') floorLight(c, w, h)
     } else {
       paintBackdrop(c, w, h, f)
     }

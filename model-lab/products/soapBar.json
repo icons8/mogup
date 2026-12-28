@@ -1,0 +1,19 @@
+{
+  "id": "soapBar",
+  "name": "Soap bar",
+  "category": "merch",
+  "aliases": ["soap", "soap bar", "bar of soap", "glycerin soap", "hand soap"],
+  "source": "https://soapytwist.com/products/oval-soap-mould-100gm",
+  "ref": "Soapy Twist, oval soap mould 100 g",
+  "measured": "Cavity 80 × 60 × 25 mm, 100 g.",
+  "estimated": "The 9 mm rounding of the face, the 5 mm rounding of the back and the slight swell of the face are estimated from photos. Light passes through 10 mm, the middle between the bar and its rounded edge.",
+  "material": "plastic",
+  "color": "#f5cb38",
+  "shape": "bar",
+  "size": [80, 60, 25],
+  "round": [9, 5],
+  "draft": 1.5,
+  "dome": 1,
+  "opening": [62, 42],
+  "polymer": 10
+}

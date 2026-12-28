@@ -7,8 +7,10 @@ const read = name => readFileSync(new URL(name, import.meta.url), 'utf8').replac
 const {products, productSize, modelScale, ownScale, itemMillimetres, isOutdoor, realSizes, appendSceneItem, replaceInScene} = Function(`
   ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}
   const copy = structuredClone, tr = key => key, MogupSceneActions = {instructions:''}, mugFocus = 1.16
+  ${read('floor-rule.js').replace("'use strict'", '')}
+  const hasFloor = s => s.bg !== null && !s.floating, lowestPoint = o => itemBox(o).min.y
   ${read('agent-scene.js')}
-  const replaceSceneItem = (o, kind) => { o.kind = kind }
+  const replaceSceneItem =(o, kind) => { o.kind = kind }
   function itemBox(o) {
     const [w, h] = products[o.kind] ? productSize(products[o.kind]) : [80, 100]
     const unit = modelScale(o.kind)
@@ -35,7 +37,8 @@ test('the size alone makes a model large, whatever its category', () => {
   for (const [kind, p] of Object.entries(products)) {
     const [w, h] = productSize(p)
     assert.equal(isOutdoor(kind), h > 1424 || w > 1860, kind)
-    if (p.category === 'outdoor') assert(isOutdoor(kind), kind)
+    // A shop sign and a pavement board are street signs too, but a person can carry them.
+    if (p.category === 'outdoor') assert.equal(isOutdoor(kind), !['signRound', 'aBoard'].includes(kind), kind)
   }
   assert(isOutdoor('billboard') && isOutdoor('city') && !isOutdoor('poster'))
   products.van = {id:'van', category:'vehicles', shape:'box', size:[5900, 2700, 2050]}
@@ -96,11 +99,15 @@ test('relief, weave and grain keep their millimetres in a real size, not in one 
   assert.equal('fit' in s.items[0], false)
 })
 // The rest needs the real camera: what is cut off comes back, in the middle.
-const {showWhole, edges, zoomStep} = Function(`
+const {showWhole, showOpening, edges, zoomStep} = Function(`
+  // A lid that rises to twice the height of its block, and a sheet that comes out to the right.
+  const openingOf = o => ({max:180, sheet:o.sheet}), copy = structuredClone
+  const setFold = (s, o, angle, pull) => {const [a, b] = o.shut || o.box; o.box = [a, [b[0] + pull / 50, b[1] * (1 + angle / 180), b[2]]]}
   ${read('assets/geometry.js')}
   const tr = key => key, MogupSceneActions = {instructions:''}, mugFocus = 1.16, rad = Math.PI / 180
   const bound = (n, a, b) => Math.min(b, Math.max(a, n))
   const itemBox = o => new T.Box3(new T.Vector3(...o.box[0]), new T.Vector3(...o.box[1]))
+  ${read('ortho.js')}
   ${read('studio.js').match(/^function aimCamera[\s\S]*?^}/m)[0]}
   ${read('agent-scene.js')}
   function edges(s) {
@@ -111,7 +118,7 @@ const {showWhole, edges, zoomStep} = Function(`
       around.expandByPoint(new T.Vector3(x, y, z).project(eye))
     return around
   }
-  return {showWhole, edges, zoomStep}`)()
+  return {showWhole, showOpening, edges, zoomStep}`)()
 const block = (x, w, h, more) => ({kind:'box', box:[[x - w / 2, 0, -.2], [x + w / 2, h, .2]], ...more})
 const view = (...items) => ({w:1280, h:960, angle:0, elev:8, fov:32, zoom:.95, px:-.07, py:.02, items})
 const centred = s => {
@@ -163,6 +170,24 @@ test('a lone object and a shift from the request keep their shift', () => {
     assert(s.zoom < .95)
   }
 })
+test('a new thing that opens stands in the middle and stays in the frame at every place of its slider', () => {
+  const shut = block(0, 3, 3), wide = block(0, 3, 6, {shut:shut.box}), letter = block(0, 3, 2, {sheet:true})
+  for (const item of [shut, wide, letter]) for (const [w, h] of [[1280, 960], [1080, 1920]]) {
+    const s = {...view(structuredClone(item)), w, h}, before = structuredClone(s)
+    showOpening(s)
+    centred(s)
+    assert.deepEqual({...s, zoom:0, px:0, py:0}, {...before, zoom:0, px:0, py:0})
+    const [a, b] = item.shut || item.box
+    for (const box of [[a, b], [a, [b[0], b[1] * 2, b[2]]], [a, [b[0] + (item.sheet ? 2 : 0), b[1] * 2, b[2]]]]) {
+      const {min, max} = edges({...s, items:[{box}]})
+      assert(Math.max(max.x, max.y, -min.x, -min.y) <= .9701, JSON.stringify([min, max]))
+    }
+  }
+  const small = view(block(1, 1, 1))
+  showOpening(small)
+  assert.equal(small.zoom, .95)
+  centred(small)
+})
 test('a press of plus and a press of minus undo each other, and the number always changes', () => {
   const shown = z => Math.round(z * 100)
   for (let i = 25; i <= 2500; i++) {
@@ -175,4 +200,22 @@ test('a press of plus and a press of minus undo each other, and the number alway
   }
   assert.equal(zoomStep(.02, false), .02)
   assert.equal(zoomStep(2.5, true), 2.5)
+})
+
+test('the panel names the ratio of a design in small numbers', () => {
+  const designRatio = Function(`
+    ${read('app.js').match(/const ratio = [\s\S]*?\n}/)[0]}
+    ${read('surfaces.js').match(/function designRatio\([\s\S]*?\n}/)[0]}
+    return designRatio`)()
+  const label = (w, h) => designRatio(w * .0211363, h * .0211363)
+  assert.equal(label(220, 110), '2:1')
+  assert.equal(label(110, 220), '1:2')
+  assert.equal(label(1920, 1080), '16:9')
+  assert.equal(label(330, 360), '11:12', 'an exact ratio wins over a simpler one nearby')
+  assert.equal(label(302.4, 198.6), '213:140', 'nothing simple within 1%')
+})
+test('every sheet of the A series carries one name, whatever its rounding', () => {
+  const aSeries = Function(read('surfaces.js').match(/const aSeries = .*/)[0]+'\nreturn aSeries')()
+  for (const [w, h] of [[420, 594], [297, 420], [210, 297], [148, 210], [105, 148], [297, 210]]) assert.ok(aSeries(w, h), `${w} × ${h}`)
+  for (const [w, h] of [[99, 210], [216, 279], [90, 50], [330, 360], [7, 5]]) assert.ok(!aSeries(w, h), `${w} × ${h}`)
 })

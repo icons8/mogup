@@ -1,0 +1,29 @@
+{
+  "id": "jarGlass",
+  "name": "Glass jar 370 ml",
+  "category": "package",
+  "aliases": ["jar", "glass jar", "jam jar", "honey jar", "jar with a lid", "food jar", "preserve jar"],
+  "source": "http://alevgor-glass.com/files/Jar%20POT%20370%20ml%20TO%2082.pdf",
+  "ref": "Alevgor Glass, Jar POT 370 ml TO 82; Crown TO 82 lid",
+  "measured": "Drawing of the jar: diameter 85.6 mm, height 84 mm, a foot of 73.5 mm with a 3 mm bevel, R37.42 below and R14.5 with R8.78 above the 31.5 mm straight wall, a neck of 77.6 mm, a weight of 180 g, a thread of 80.75 mm and a bead of 82 mm. Drawing of the lid (https://centerglassline.com/images/uploaded/ITA008%20-%2082%20RTS-RSB.pdf): diameter 85.2 mm, height 11.1 mm at most.",
+  "estimated": "The 2.6 mm wall and the 5 mm base are chosen to give 180 g of glass; filled to the brim it holds about 375 ml. The base is flat inside and outside. The interrupted thread of the twist-off finish is drawn as one continuous thread. The step on the lid and the height of 85 mm with the lid on are read from the drawings.",
+  "material": "glass",
+  "color": "#f3faf8",
+  "shape": "bottle",
+  "profile": [
+    [32.3, 0], [33.2, 0.1], [34.4, 0.55], [35.6, 1.5], [36.75, 3], [37.99, 5.05], [39.1, 7.18], [40.07, 9.37], [40.9, 11.62], [41.58, 13.92], [42.11, 16.25], [42.49, 18.62], [42.72, 21], [42.8, 23.4], [42.8, 54.9], [42.78, 55.62], [42.73, 56.34], [42.64, 57.05], [42.52, 57.76], [42.36, 58.46], [42.16, 59.15], [41.94, 59.83], [41.67, 60.5], [41.38, 61.16], [41.05, 61.8], [40.7, 62.42], [40.31, 63.03], [40, 63.52], [39.72, 64.03], [39.48, 64.56], [39.28, 65.1], [39.11, 65.65], [38.97, 66.22], [38.88, 66.79], [38.82, 67.37], [38.8, 67.95], [38.85, 68.6], [39.4, 69], [40.4, 69.25], [40.9, 69.7], [41, 70.3], [40.9, 70.9], [40.4, 71.35], [39.4, 71.6], [38.9, 72], [38.8, 72.6], [38.8, 74]
+  ],
+  "wall": 2.6,
+  "base": 5,
+  "print": [24, 54.4],
+  "parts": ["Jar", "Lid"],
+  "cap": {
+    "radius": 42.6,
+    "height": 11,
+    "metal": true,
+    "color": "#c9cbcc",
+    "profile": [
+      [0, 0], [41.1, 0], [41.9, 0.05], [42.4, 0.4], [42.6, 1], [42.45, 1.6], [42, 2.05], [41.3, 2.3], [40.95, 2.8], [40.8, 3.6], [40.8, 9.2], [40.65, 9.95], [40.2, 10.55], [39.5, 10.92], [38.7, 11], [36.6, 11], [36.1, 10.9], [35.7, 10.6], [35.3, 10.4], [34.8, 10.35], [0, 10.35]
+    ]
+  }
+}

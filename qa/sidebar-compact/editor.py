@@ -25,7 +25,7 @@ def run(pg,url,out):
     def dims():return ev("['#viewport','#panel'].map(s=>document.querySelector(s).getBoundingClientRect().width)")
     w=dims();initial=ev('JSON.stringify(cur.s)');shot('01-materials-light')
     click('catalogMore');assert dims()==w
-    assert pg.locator('.mcCard').evaluate_all('(e)=>e.map(b=>b.dataset.do)')==ev('materialIndex(current(),part).filter(r=>r.eligible||r.active).map(r=>r.action)')
+    assert pg.locator('.mcCard').evaluate_all('(e)=>e.map(b=>b.dataset.do)')==ev('finishCards(current(),part).map(r=>r.action)')
     click('catalogGroup:metal');click('catalogFinish:steel');pg.wait_for_function("current().catalogFinishId==='steel'")
     click('catalogMore');assert pg.locator('.mcQuick .mcCard').count()==4
     click('undo');assert ev('JSON.stringify(cur.s)')==initial
@@ -33,8 +33,11 @@ def run(pg,url,out):
     def toggle(group):
         summary=grp(group).locator('> summary');summary.focus();pg.keyboard.press('Enter')
     assert not pg.locator('#panel [data-do^="look:"]:visible').count()
-    oldlook=ev('cur.s.look');before=ev('JSON.stringify(cur.s)')
+    oldlook=ev('cur.s.look');scene=ev('cur.s')
     toggle('light');assert pg.locator('#panel [data-do^="look:"]:visible').count()>4
+    # A library scene has light of its own. A preset picked by hand replaces that light and nothing else.
+    own={'hdri','iblPower','iblAngle','direction','power','softness','shadowFade','kelvin','bounce','lightCard','bankWidth','slit','keyHeight','keyColor','nightLighting','worldColor','worldContrast','sidePanel','edgePanel','mapShadow'}
+    click('look:'+oldlook);assert ev('cur.s')=={k:v for k,v in scene.items() if k not in own};before=ev('JSON.stringify(cur.s)')
     click('look:sculptedge');toggle('light');ev('inspector()')
     assert grp('light').get_attribute('open') is None and 'Rim-lit studio' in grp('light').locator('> summary').inner_text()
     shot('04-compact-light')
@@ -74,7 +77,7 @@ def run(pg,url,out):
     before=ev("JSON.parse(localStorage.getItem('mogup-light-schemes-v1')).rows[0].id")
     pg.reload();pg.wait_for_function('window.studioStarted!==undefined',polling=300);assert pg.evaluate('window.studioStarted')
     ev("()=>{beginProject(startScene('can',null,640,520));setRT('')}");click('tab:light');assert pg.locator('#myLightRig').input_value()==before
-    assert ev("products.cardUS.size.slice(0,2).join(',')==='88.9,50.8' && kindName('cardUS')==='US card'")
+    assert ev("products.cardUS.size.slice(0,2).join(',')==='88.9,50.8' && kindName('cardUS')==='B-card 88.9 × 50.8'")
     pg.set_viewport_size({'width':820,'height':820});click('tab:material');w=dims();click('catalogMore');assert dims()==w
     assert ev("document.querySelector('#inspectorBody').scrollWidth<=document.querySelector('#inspectorBody').clientWidth+1")
     click('catalogMore');shot('03-materials-narrow-dark')

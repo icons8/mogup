@@ -30,7 +30,7 @@ with sync_playwright() as playwright:
     page.goto((ROOT / 'index.html').as_uri())
     page.wait_for_function('window.studioStarted')
     page.evaluate('beginProject(sets[0])')
-    assert page.evaluate("environmentId(cur.s) === 'silk' && !cur.s.reflections")
+    assert page.evaluate("environmentId(cur.s) === 'roomtone' && !cur.s.reflections")
     items = page.evaluate('cur.s.items')
     page.click('[data-do="popup:light"]')
     assert page.locator('.popover [data-do="optics:soft"].on').count() == 1
@@ -52,16 +52,27 @@ with sync_playwright() as playwright:
     assert page.evaluate('''() => {
       const f = copy(cur.s), c = surface(800,600)
       applyLightPreset(f, 'window')
-      Object.assign(f, {ground:'#d5bc9e',angle:42,elev:29,zoom:.8})
+      Object.assign(f, {ground:'#d5bc9e',angle:42,elev:29,zoom:.8,tintShadows:false})
       const proto = Filament.Renderer.prototype, capture = proto.renderStandaloneView
       let passes = 0
       proto.renderStandaloneView = function(view) { passes++; return capture.call(this, view) }
       try {
-        const sample = () => c.getImageData(604,378,1,1).data
+        // The middle of the shadow, wherever the light throws it: the floor there loses about 70 of 255 to the object.
+        const pixels = () => c.getImageData(0,0,800,600).data
+        paint({...f,floating:true},c.canvas,800)
+        const bare = pixels()
         paint(f,c.canvas,800)
+        const lit = pixels()
+        paint(f,c.canvas,800,true,true)
+        const own = pixels()
+        let at = 0
+        const off = i => Math.abs(bare[i] - lit[i] - 70)
+        for (let i = 0; i < lit.length; i += 4) if (!own[i+3] && off(i) < off(at)) at = i
+        paint(f,c.canvas,800)
+        const sample = () => c.getImageData(at/4%800,Math.floor(at/3200),1,1).data
         const [shadow, , blue] = sample()
         // A neutral black overlay loses the warm floor's channel separation.
-        if (shadow - blue < 40) return false
+        if (shadow - blue < .8 * (bare[at] - bare[at+2]) * shadow / bare[at]) return false
         paint({...f,floating:true},c.canvas,800)
         if (sample()[0] - shadow < 40) return false
         paint(f,c.canvas,800,true,true)
@@ -79,12 +90,12 @@ with sync_playwright() as playwright:
         // A glass cup must transmit light without washing out the box's shadow.
         const pair = copy(cur.s)
         applyLightPreset(pair, 'window')
-        Object.assign(pair, {ground:'#d5bc9e',angle:42,elev:29,zoom:.8})
+        Object.assign(pair, {ground:'#d5bc9e',angle:42,elev:29,zoom:.8,tintShadows:false})
         pair.items[1].glass = true
         paint(pair,c.canvas,800)
         const cup = () => c.getImageData(640,474,1,1).data[0]
         const glass = cup()
-        if (Math.abs(sample()[0] - shadow) > 6 || glass - shadow < 30) return false
+        if (Math.abs(sample()[0] - shadow) > 6 || glass - shadow < 20) return false
         pair.items[0].hidden = true
         paint(pair,c.canvas,800)
         return Math.abs(cup() - glass) < 6

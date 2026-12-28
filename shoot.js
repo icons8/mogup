@@ -102,8 +102,20 @@ document.addEventListener('paste', e => {
   addRefs(e.clipboardData.files)
 })
 
-function shootKey({ name, treatment, takeOff, overlay, oldLeaves, style, prompt, original, ...scene }) {
+function shootKey({ name, ownName, autoName, treatment, takeOff, overlay, oldLeaves, oldShadow, style, prompt, original, ...scene }) {
   return JSON.stringify(scene, (k,v) => k === "backLabelDraft" || k === "backLabelOpen" || k === "styleDraft" ? undefined : v)
+}
+// Keys saved before the marks of a name were left out of them. Runs once, when a project opens.
+function upgradeShootKey(s) {
+  const key = s.treatment?.key
+  if (!key?.includes('"ownName":') && !key?.includes('"autoName":')) return
+  const { ownName, autoName, ...scene } = JSON.parse(key)
+  s.treatment.key = JSON.stringify(scene)
+}
+// A frame can be renamed while its picture is made: the picture still fits and takes the new name.
+const unnamedState = ({ name, ownName, autoName, ...s }) => JSON.stringify(s)
+function takeName(s, from) {
+  for (const k of ['name', 'ownName', 'autoName']) if (k in from) s[k] = from[k]; else delete s[k]
 }
 function sameComposition(a, b) {
   return !!a && !!b && a.oldLeaves === b.oldLeaves && shootKey(a) === shootKey(b) && JSON.stringify(a.overlay) === JSON.stringify(b.overlay)
@@ -213,15 +225,13 @@ function shootStatus(f) {
   return ''
 }
 const plainShootIdea = 'Product photography in the style of the chosen photos.'
+// Sent when nothing is written or chosen. Never shown or stored.
+const emptyShootIdeas = {
+  frame:'Keep the same product, artwork, camera angle and composition. Only make it look better and more realistic, like a professional product photograph.',
+  background:'A clean, realistic studio background that suits the product, its colors and materials. Leave the product itself untouched.',
+}
 const workingThumbs = new WeakMap()
 let takeStripOpen = false
-function animateTakeStrip() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  $('#takeStrip')?.animate([
-    { clipPath:'inset(calc(100% - 12px) 0 0 calc(100% - var(--take)) round 12px 12px 0 0)', transform:'translateY(12px)' },
-    { clipPath:'inset(0 round 12px 12px 0 12px)', transform:'translateY(0)' },
-  ], { duration:280, easing:'cubic-bezier(.22,.8,.26,1)' })
-}
 // Tiles are drawn once, one per animation frame, and only when they scroll into view.
 const takeThumbs = new WeakMap(), takeQueue = new Set()
 let takeFrame = 0
@@ -301,10 +311,10 @@ function takeStrip() {
     .replace('<button', '<button aria-label="' + tr('shoot.generations') + '" title="' + esc(hint) + '" aria-expanded="' + takeStripOpen + '"')
   if (!takeStripOpen) return '<div class="takeStripDock">' + generationSurface(toggle) + '</div>'
   const tiles = takes.map(({v, i}) => btn('galleryTake:' + i,
-    takeImage(v, i) + '<span>' + esc(v.label) + '</span>' + (v.shoot.review ? '<small>' + tr('shoot.mayDiffer') + '</small>' : ''),
+    takeImage(v, i) + '<span>' + esc(storedLabel(v.label)) + '</span>' + (v.shoot.review ? '<small>' + tr('shoot.mayDiffer') + '</small>' : ''),
     i === chosen ? 'on' : '', v.idea).replace('<button', '<button aria-pressed="' + (i === chosen) + '"')).join('')
   return '<div class="takeStripDock">' + generationSurface(toggle,
-    '<section id="takeStrip" class="' + (takes.length ? '' : 'empty') + '" aria-label="'+tr('shoot.frameVariants')+'">' +
+    '<section id="takeStrip" data-motion="takes" class="' + (takes.length ? '' : 'empty') + '" aria-label="'+tr('shoot.frameVariants')+'">' +
     (cur.rendering ? '<div class="takeWorking" role="timer"><div class="takeWorkingImage">' +
       (workingThumbs.has(cur) ? '<img alt="" src="' + workingThumbs.get(cur) + '">' : '') +
       '</div><span class="takeWorkingStatus">' + esc(cur.rendering) + '</span></div>' : '') +
@@ -360,7 +370,7 @@ function shootPanel() {
     if (!v.shoot) return ''
     const plate = !v.s.treatment && v.s.mode === 'generate'
     return btn('useTake:' + i, (plate ? '<img alt="" src="' + paperThumb(v.s.bg) + '">' : takeImage(v, i)) +
-      '<span>' + esc(v.label) + '</span>', 'product' + (chosen === i ? ' on' : ''), v.idea)
+      '<span>' + esc(storedLabel(v.label)) + '</span>', 'product' + (chosen === i ? ' on' : ''), v.idea)
   }).reverse().join('')
   const mode = (id, name) => btn('shootMode:' + id, name, bg === (id === 'background') ? 'on' : '')
   const results = (treatment || s.mode === 'generate' ? section(
@@ -404,7 +414,7 @@ function shootPanel() {
     ready ? '<div class="block shootSubmit"><small>'+(usingCodex() ? tr('shoot.aFewMinutesUsesYour') :
       connections[modelIndex].paid ? tr('shoot.paidByYourKey',{name:esc(connections[modelIndex].name)}) : tr('shoot.usesYourPlan',{name:esc(connections[modelIndex].name)}))+'</small>' +
       btn('shootNow', icon('Sparkles', 15) + (shootNotices.get(cur)?.error ? tr('haven.tryAgain') : bg ? tr('shoot.createBackground') : tr('shoot.processFrame')) + (count > 1 ? ' · ' + count : ''),
-        'primary big', '', !hasShootInput()) + '</div>' : '')
+        'primary big') + '</div>' : '')
 }
 
 // Only blank geometry crosses the image-generation boundary. The exception is
@@ -440,14 +450,21 @@ function frameGuide(scene,bg,printed=false) {
   c.fillStyle='#f4f4f4'
   c.fillRect(0,0,w,h)
   const jpeg=canvas.toDataURL('image/jpeg',.94).split(',')[1]
+  // The silhouette goes last: the request reads the projection of the complete scene after it.
+  const opaque=!bg && !printed && blank.items.some(o=>o.glass && !o.hidden) &&
+    shot({...blank,items:blank.items.map(o=>o.glass ? {...o,hidden:true} : o)},true)
   const silhouette=!bg && !printed && shot(blank,true)
   requireGraphics()
-  if (bg) return {jpeg}
-  if (printed) return {jpeg,reference:canvas}
-  return {jpeg,silhouette,reference:canvas,artwork:artwork ? copy(scene) : null}
+  if (bg || printed) return {jpeg}
+  return {jpeg,silhouette,opaque,reference:canvas,artwork:artwork ? copy(scene) : null,
+    relight() {
+      const relit=shot({...blank,look:blank.look==='beam' ? 'window' : 'beam',hdri:undefined},false)
+      requireGraphics()
+      return relit
+    }}
 }
 
-// Render once per output size from the request snapshot, only after framing passes.
+// Render once per output size from the request snapshot, when a picture has to be compared or completed.
 function projectedInk(scene,w) {
   const ink=document.createElement('canvas')
   // Small photos already get a downsampling pass in restoreArtwork. On
@@ -470,9 +487,134 @@ function projectedInk(scene,w) {
   return ink
 }
 
+function artworkInk(guide) {
+  const scene=guide.artwork,width=Math.max(1,Math.round(3000*scene.w/Math.max(scene.w,scene.h)))
+  if (guide.ink?.width!==width) {
+    try {
+      guide.ink=projectedInk(scene,width)
+    } finally {
+      // Filament also owns the camera and picking models of the currently open frame.
+      if (page==='editor') draw()
+    }
+  }
+  return guide.ink
+}
+
+// The image model drew the print itself. The real one may cover it only where every part
+// of the drawn one lies at the same place, so compare them part by part, whatever the light.
+// Measured on six products: the same print gives .83 and more, a moved, turned or resized one .69 at most.
+function printInPlace(image,{silhouette,reference,drawn}) {
+  const ratio=silhouette.width/silhouette.height
+  const w=Math.max(1,Math.round(640*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
+  function scaled(src) {
+    const c=surface(w,h)
+    c.imageSmoothingQuality='high'
+    c.drawImage(src,0,0,w,h)
+    return c.getImageData(0,0,w,h).data
+  }
+  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference),ink=scaled(drawn)
+  const near=new Uint8Array(w*h),r=3
+  let left=w,right=0,top=h,bottom=0
+  for(let y=r;y<h-r;y++) for(let x=r;x<w-r;x++) {
+    if (ink[4*(y*w+x)+3]<=76) continue
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+    for(let b=-r;b<=r;b++) for(let a=-r;a<=r;a++) {
+      const k=(y+b)*w+x+a
+      if (mask[4*k+3]>12) near[k]=1
+    }
+  }
+  if (left>right) return false
+  // A flat surface of the mean colour under the print leaves the old highlights out.
+  const flat=[0,0,0]
+  let count=0
+  for(let k=0;k<near.length;k++) if (near[k]) {
+    count++
+    for(let j=0;j<3;j++) flat[j]+=source[4*k+j]
+  }
+  left-=r;top-=r
+  const width=right+r+1-left,height=bottom+r+1-top
+  const columns=Math.max(2,Math.round(width/64)),rows=Math.max(2,Math.round(height/64))
+  let compared=0
+  for(let row=0;row<rows;row++) for(let column=0;column<columns;column++) {
+    const parts=[[],[],[]],seen=[[],[],[]]
+    for(let y=top+Math.floor(height*row/rows);y<top+Math.floor(height*(row+1)/rows);y++)
+      for(let x=left+Math.floor(width*column/columns);x<left+Math.floor(width*(column+1)/columns);x++) {
+        const k=y*w+x,a=ink[4*k+3]/255
+        if (!near[k]) continue
+        for(let j=0;j<3;j++) {
+          parts[j].push(ink[4*k+j]*a+flat[j]/count*(1-a))
+          seen[j].push(rgb[4*k+j])
+        }
+      }
+    if (parts[0].length<60) continue
+    const spread=v=>{
+      const mean=v.reduce((a,b)=>a+b,0)/v.length,d=v.map(n=>n-mean)
+      return {d,size:Math.sqrt(d.reduce((a,n)=>a+n*n,0))}
+    }
+    const expected=parts.map(spread),j=[0,1,2].reduce((a,b)=>expected[b].size>expected[a].size ? b : a)
+    // A part without a contour of its own says nothing about the place.
+    if (expected[j].size/Math.sqrt(parts[j].length)<12) continue
+    const actual=spread(seen[j])
+    if (expected[j].d.reduce((a,n,i)=>a+n*actual.d[i],0)<.76*expected[j].size*actual.size || !actual.size) return false
+    compared++
+  }
+  return compared>0 && detailInPlace(w,h,{mask,rgb,ink,flat:flat.map(n=>n/count)})
+}
+
+// A star filled in or a letter lost hardly changes a large part, so go over the print once more
+// in small windows. Each may lie a pixel aside, and an even slope of light across it is left out.
+// Measured on nine products: the same print gives .83 and more, a lost detail .35 at most.
+function detailInPlace(w,h,{mask,rgb,ink,flat}) {
+  const size=16,step=8,at=new Int32Array(size*size),across=new Float64Array(size*size),down=new Float64Array(size*size)
+  const detail=[0,1,2].map(()=>new Float64Array(size*size)),drawn=new Float64Array(size*size)
+  for(let top=1;top+size<h;top+=step) for(let left=1;left+size<w;left+=step) {
+    let inked=0,n=0,mx=0,my=0
+    for(let y=top;y<top+size;y++) for(let x=left;x<left+size;x++) {
+      const k=y*w+x
+      if (ink[4*k+3]>76) inked++
+      if (mask[4*k+3]<=12) continue
+      at[n]=k;across[n]=x;down[n++]=y;mx+=x;my+=y
+    }
+    if (inked<16 || n<size*size/2) continue
+    let xx=0,xy=0,yy=0
+    for(let i=0;i<n;i++) {
+      const x=across[i]-=mx/n,y=down[i]-=my/n
+      xx+=x*x;xy+=x*y;yy+=y*y
+    }
+    const det=xx*yy-xy*xy
+    // Leaves the detail in v and returns its strength.
+    function level(v) {
+      let mean=0,x=0,y=0,sum=0
+      for(let i=0;i<n;i++) { mean+=v[i]/n;x+=v[i]*across[i];y+=v[i]*down[i] }
+      const a=(x*yy-y*xy)/det,b=(y*xx-x*xy)/det
+      for(let i=0;i<n;i++) { v[i]-=mean+a*across[i]+b*down[i];sum+=v[i]*v[i] }
+      return Math.sqrt(sum)
+    }
+    const strengths=detail.map((v,j)=>{
+      for(let i=0;i<n;i++) v[i]=flat[j]+(ink[4*at[i]+j]-flat[j])*ink[4*at[i]+3]/255
+      return level(v)
+    })
+    const j=strengths.indexOf(Math.max(...strengths)),expected=detail[j]
+    // An even patch, or a print close to the colour under it, has no detail to look for.
+    if (strengths[j]/Math.sqrt(n)<20) continue
+    const same=[0,1,-1,w,-w,w+1,w-1,1-w,-w-1].some(shift=>{
+      for(let i=0;i<n;i++) drawn[i]=rgb[4*(at[i]+shift)+j]
+      const strength=level(drawn)
+      let match=0
+      for(let i=0;i<n;i++) match+=expected[i]*drawn[i]
+      return strength>0 && match>=.65*strengths[j]*strength
+    })
+    if (!same) return false
+  }
+  return true
+}
+
 // Compare the outline, not RGB similarity: a change of lighting is intentional.
 // Missing edges or an incompatible crop require review rather than auto-apply.
-function matchesFraming(image,{silhouette,reference}) {
+// relit: the same blank scene in another light. drawn: the real print, when the model drew it too;
+// printInPlace compares it. opaque: the silhouette without glass products.
+// outline: compare the view alone, whatever is drawn on the product.
+function matchesFraming(image,{silhouette,opaque,reference,relit,drawn,outline}) {
   const ratio=silhouette.width/silhouette.height
   if (Math.abs(image.width/image.height/ratio-1)>.025) return false
   const w=Math.max(1,Math.round(320*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
@@ -481,7 +623,15 @@ function matchesFraming(image,{silhouette,reference}) {
     c.drawImage(src,0,0,w,h)
     return c.getImageData(0,0,w,h).data
   }
-  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference)
+  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference),second=relit && scaled(relit)
+  const solid=opaque ? scaled(opaque) : mask
+  // The print itself, with a margin, is neither a seam nor invented.
+  const inked=new Uint8Array(w*h)
+  if (drawn) {
+    const ink=scaled(drawn)
+    for(let y=4;y<h-4;y++) for(let x=4;x<w-4;x++) if (ink[4*(y*w+x)+3]>6)
+      for(let b=-4;b<=4;b++) inked.fill(1,(y+b)*w+x-4,(y+b)*w+x+5)
+  }
   // Count distinctive edges only. A textured backdrop produces similar
   // strength at the expected outline and at displaced control samples.
   function contrast(i,d,px=rgb) {
@@ -494,28 +644,41 @@ function matchesFraming(image,{silhouette,reference}) {
   }
   // On a blank surface, compact new high-contrast contours can be invented
   // lettering. Smooth relighting and original seams should not count.
-  let marksX=0,marksY=0
+  // A letter turns within a few pixels, so both axes are counted in one small cell: two glints
+  // of metal, an upright one and a level one far from it, are not lettering.
+  const cells=new Map()
+  let marks=0
   let edges=0,hits=0,inside=0,aligned=0
   const sides=[0,0,0,0],found=[0,0,0,0]
   for(let y=11;y<h-11;y++) for(let x=11;x<w-11;x++) {
     const i=4*(y*w+x)
-    // A single straight specular stripe has edges along just one axis.
-    if (mask[i+3]>12 && mask[i-16+3]>12 && mask[i+16+3]>12 &&
+    // A single straight specular stripe has edges along just one axis. A new backdrop shows
+    // through glass; when the print is compared as well, only opaque faces are searched.
+    if (!outline && !inked[i/4] && mask[i+3]>(drawn ? 244 : 12) && mask[i-16+3]>12 && mask[i+16+3]>12 &&
         mask[i-16*w+3]>12 && mask[i+16*w+3]>12 &&
         contrast(i,4,source)<14 && contrast(i,4*w,source)<14) {
-      if (contrast(i,4)>66) marksX++
-      if (contrast(i,4*w)>66) marksY++
-      if (Math.min(marksX,marksY)>=20) return false
+      const key=(y>>4)*w+(x>>4),cell=cells.get(key) || [0,0],before=Math.min(...cell)
+      if (contrast(i,4)>66) cell[0]++
+      if (contrast(i,4*w)>66) cell[1]++
+      cells.set(key,cell)
+      marks+=Math.min(...cell)-before
+      if (marks>=12) return false
     }
     for(const d of [4,4*w]) {
       if ((mask[i+3]>12)===(mask[i+d+3]>12)) {
         // Test seams between opaque faces as well as the outline. Highlights
         // on transparent walls are expected to move with the new light.
-        if (mask[i+3]<245 || mask[i+d+3]<245 || mask[i-5*d+3]<245 || mask[i+5*d+3]<245) continue
+        const within=layer => layer[i+3]>=245 && layer[i+d+3]>=245 && layer[i-5*d+3]>=245 && layer[i+5*d+3]>=245
+        if (!within(mask)) continue
         const strength=contrast(i,d,source)
-        if (strength<28 || strength<2*Math.max(contrast(i-6*d,d,source),contrast(i+6*d,d,source))) continue
+        if (inked[i/4] || strength<28 || strength<2*Math.max(contrast(i-6*d,d,source),contrast(i+6*d,d,source))) continue
+        // A real seam stays where it is in any light, a reflection on metal does not.
+        if (second && contrast(i,d,second)<Math.max(14,1.5*Math.max(contrast(i-6*d,d,second),contrast(i+6*d,d,second)))) continue
         inside++
-        if (contrast(i,d)>=Math.max(10,(contrast(i-6*d,d)+contrast(i+6*d,d))*.65)) aligned++
+        // A thick base or a neck of glass looks solid in the mask and still bends the new backdrop:
+        // its line stays in place, though it may be weaker than what now shows around it. Without
+        // the second light reflections are counted too, and the stricter comparison remains.
+        if (contrast(i,d)>=Math.max(10,within(solid) || !second ? (contrast(i-6*d,d)+contrast(i+6*d,d))*.65 : 0)) aligned++
         continue
       }
       // Exclude edges the source itself cannot distinguish from the backdrop.
@@ -530,118 +693,41 @@ function matchesFraming(image,{silhouette,reference}) {
       }
     }
   }
-  return (inside<60 || aligned/inside>=.48) && edges>=30 && hits/edges>=.75 && sides.every((n,j)=>n<20 || found[j]/n>=.3)
-}
-
-// The image has the original artwork, undamaged and in its place. Every small window of
-// the print is correlated with the image on its own, so new light and a new backdrop
-// do not matter, while a lost, bent, moved or covered part of the artwork does.
-function matchesArtwork(image,{reference,printed}) {
-  const w=printed.width,h=printed.height,size=32,step=16,slack=3,area=size*size
-  function pixels(src) {
-    const c=surface(w,h)
-    c.imageSmoothingQuality='high'
-    c.drawImage(src,0,0,w,h)
-    return c.getImageData(0,0,w,h).data
-  }
-  const print=pixels(printed),blank=pixels(reference),photo=pixels(image)
-  // What the print adds to the product. Where it covers everything, the print itself.
-  const ink=(i,solid)=>solid ? print[i] : print[i]-blank[i]
-  function correlation(x,y,k,solid,dx,dy) {
-    let a=0,b=0,aa=0,bb=0,ab=0
-    for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
-      const d=ink(4*((y+v)*w+x+u)+k,solid),e=photo[4*((y+v+dy)*w+x+u+dx)+k]
-      a+=d;b+=e;aa+=d*d;bb+=e*e;ab+=d*e
-    }
-    return (ab-a*b/area)/Math.sqrt((aa-a*a/area)*(bb-b*b/area)+1)
-  }
-  const shifts=[]
-  for(let dy=-slack;dy<=slack;dy++) for(let dx=-slack;dx<=slack;dx++) shifts.push([dx,dy])
-  shifts.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))
-  let checked=0
-  for(let y=slack;y+size+slack<=h;y+=step) for(let x=slack;x+size+slack<=w;x+=step) {
-    let covered=0
-    for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
-      const i=4*((y+v)*w+x+u)
-      if (Math.max(Math.abs(print[i]-blank[i]),Math.abs(print[i+1]-blank[i+1]),Math.abs(print[i+2]-blank[i+2]))>24) covered++
-    }
-    if (covered<area*.06) continue
-    const solid=covered>area*.9
-    let channel=0,spread=0
-    for(let k=0;k<3;k++) {
-      let a=0,aa=0
-      for(let v=0;v<size;v++) for(let u=0;u<size;u++) {
-        const d=ink(4*((y+v)*w+x+u)+k,solid)
-        a+=d;aa+=d*d
-      }
-      const variance=aa/area-(a/area)**2
-      if (variance>spread) {spread=variance;channel=k}
-    }
-    // An even patch of ink has nothing to compare.
-    if (spread<144) continue
-    checked++
-    if (!shifts.some(([dx,dy])=>correlation(x,y,channel,solid,dx,dy)>=.75)) return false
-  }
-  return checked>0
+  // Without reflections the same product gives .62 and more, another view .51 at most.
+  return (inside<60 || aligned/inside>=(second ? .56 : .48)) && edges>=30 && hits/edges>=.75 && sides.every((n,j)=>n<20 || found[j]/n>=.3)
 }
 
 // What a person has to check before the frame is used, or '' when the artwork can go back.
 // The analysis may expect a move that did not happen: then the image shows the product
 // and its print where they were, and it is as good as any other.
-function takeProblem(image,guide,scene,{printed,coversFront}) {
+// moved: the request itself asks for another view.
+function takeProblem(image,guide,{printed,coversFront,moved}) {
   if (coversFront) return 'front'
-  if (!(printed && guide.artwork) && matchesFraming(image,guide)) return ''
-  if (!guide.artwork) return 'view'
-  if (!guide.printed) {
-    try { guide.printed=frameGuide(scene,false,true).reference }
-    catch (error) {
-      // The image is already paid for: keep it for a manual check.
-      if (!render.unavailable()) throw error
-      return 'artwork'
-    }
-    finally { if (page==='editor') draw() }
-  }
-  if (matchesFraming(image,{silhouette:guide.silhouette,reference:guide.printed}))
-    return matchesArtwork(image,guide) ? '' : 'artwork'
+  const print=!!guide.artwork
+  if (!(printed && print) && matchesFraming(image,guide)) return ''
+  const compared=print ? {...guide,drawn:artworkInk(guide)} : guide
+  if (print && printInPlace(image,compared) && matchesFraming(image,compared)) return ''
   // The frame stays under review. This only tells which part of it differs.
-  return matchesFraming(withoutArtwork(image,guide),guide) ? 'artwork' : 'view'
+  if (!matchesFraming(image,{...compared,outline:true})) return moved ? 'angle' : 'view'
+  // A print the model was asked to draw stays alone: the real one over it would show twice.
+  return printed && print ? 'artwork' : 'surface'
 }
-// The image with the blank product where the print belongs.
-function withoutArtwork(image,{reference,printed}) {
-  const w=printed.width,h=printed.height,around=6
-  const print=printed.getContext('2d').getImageData(0,0,w,h).data
-  const ctx=reference.getContext('2d'),blank=ctx.getImageData(0,0,w,h).data
-  const c=surface(w,h)
-  c.drawImage(image,0,0,w,h)
-  for(let y=0;y<h;y+=4) for(let x=0;x<w;x+=4) {
-    const i=4*(y*w+x)
-    if (Math.max(Math.abs(print[i]-blank[i]),Math.abs(print[i+1]-blank[i+1]),Math.abs(print[i+2]-blank[i+2]))>24)
-      c.drawImage(reference,x-around,y-around,2*around+4,2*around+4,x-around,y-around,2*around+4,2*around+4)
-  }
-  return c.canvas
-}
-function takeAdvice(check) {
-  return check==='view' ? tr('shoot.checkTheView') : check==='artwork' ? tr('shoot.checkTheArtwork') : tr('shoot.checkTheFront')
+// print: the product has artwork, so there is a real one to put back.
+function takeAdvice(check,print=true) {
+  return check==='view' ? tr('shoot.checkTheView') : check==='angle' ? tr('shoot.checkTheNewAngle') :
+    check==='artwork' ? tr('shoot.checkTheArtwork') : check==='surface' ? print ? tr('shoot.checkTheSurface') : tr('shoot.checkTheProduct') : tr('shoot.checkTheFront')
 }
 
 async function restoreArtwork(image,guide) {
   const scene=guide.artwork
   if (!scene) return image
-  const width=Math.max(1,Math.round(3000*scene.w/Math.max(scene.w,scene.h)))
   // Supersample the print, but store only the detail needed for the photo and export.
   const w=Math.max(image.width,scene.w),h=Math.round(w*scene.h/scene.w)
-  if (guide.ink?.width!==width) {
-    try {
-      guide.ink=projectedInk(scene,width)
-    } finally {
-      // Filament also owns the camera and picking models of the currently open frame.
-      if (page==='editor') draw()
-    }
-  }
+  const ink=artworkInk(guide)
   const c=surface(w,h)
   c.imageSmoothingQuality='high'
   c.drawImage(image,0,0,w,h)
-  c.drawImage(guide.ink,0,0,w,h)
+  c.drawImage(ink,0,0,w,h)
   const result=await createImageBitmap(c.canvas)
   // A stopped card also empties the canvases above. Keep the original image until it is certain.
   requireGraphics()
@@ -654,7 +740,8 @@ async function finishTake(image,guide,examine) {
   let check=''
   try {
     check=examine()
-    if (!check) return {check,picture:await restoreArtwork(image,guide)}
+    // On a blank product in the same view the real print has its place, even under review.
+    if (!check || check==='surface') return {check,picture:await restoreArtwork(image,guide)}
   } catch (error) {
     if (!render.unavailable(true)) throw error
     check='artwork'
@@ -688,14 +775,31 @@ function showTake(i, nextPanel = 'shoot') {
 }
 
 let shooting=false
+// A finished image goes into the frame between two movements of the hand, never in the middle of one.
+let handDown=false, touchedAt=-Infinity
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown','input','blur']) addEventListener(type,e=>{
+  if(type==='blur') {if(e.target===window) handDown=false;return}
+  if(type.startsWith('pointer')) handDown=type!=='pointercancel' && e.buttons>0
+  if(type!=='pointermove' || handDown) touchedAt=performance.now()
+},{capture:true,passive:true})
+const midGesture = () => !!(drag || gesture || angleDrag || $('#axis')?.onpointermove)
+// A text field of the scene, a dialog, a menu or the color picker. The idea and the chat keep their text by themselves.
+const openField = () => {
+  const el=document.activeElement
+  return el?.matches('textarea,input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=color],[type=file]),[contenteditable=true]') &&
+    el.id!=='idea' && !el.closest('#chat') ? el : null
+}
+const handsBusy = () => midGesture() || handDown || !!document.querySelector('dialog:modal,:popover-open') ||
+  performance.now()-touchedAt<(openField() ? 4000 : 500)
 function shootSubject(base) {
-  return 'Camera [azimuth°, elevation°, vertical FOV°, zoom, shiftX, shiftY, roll°] '+JSON.stringify([base.angle,base.elev,base.fov,base.zoom,base.px,base.py,base.cameraRoll || 0].map(v=>+v.toFixed(4)))+'. Camera XYZ translation '+JSON.stringify([base.cameraX||0,base.cameraY||0,base.cameraZ||0])+'. '+models.length+' objects. Bounds in % from top left [left, top, right, bottom]: '+
+  const flat=isOrtho(base)
+  return (flat?'Orthographic projection: parallel edges stay parallel, no perspective convergence. ':'')+'Camera [azimuth°, elevation°, '+(flat?'':'vertical FOV°, ')+'zoom, shiftX, shiftY, roll°] '+JSON.stringify([base.angle,base.elev,...(flat?[]:[base.fov]),base.zoom,base.px,base.py,base.cameraRoll || 0].map(v=>+v.toFixed(4)))+'. Camera XYZ translation '+JSON.stringify([base.cameraX||0,base.cameraY||0,base.cameraZ||0])+'. '+models.length+' objects. Bounds in % from top left [left, top, right, bottom]: '+
     models.map((m,i)=>{
       const {left,top,right,bottom}=projectedExtents(m)
       const p=products[m.name]
       const name=m.name==='laptop' ? 'Laptop, comparable geometry to '+products.laptopAir.ref+' (shape reference only, no logo)'
         : p?.device==='laptop' ? p.ref+' (geometry only, unbranded)' : kinds[m.name] || m.name
-      const lid=m.name==='laptop' || p?.device==='laptop' ? ' lid opening '+(m.item.lidAngle??90)+'°' : ''
+      const lid=m.name==='laptop' || p?.device==='laptop' ? ' lid opening '+(m.item.lidAngle??90)+'°' : apartOf(m.item) ? ' opened in parts: '+openingOf(m.item).controls.map((c,i)=>c.name+' '+Math.round(apartOf(m.item)[i])+c.unit).join(', ') : Number.isFinite(m.item.fold) ? ' opened '+m.item.fold+'°'+(m.item.pull ? ', the sheet inside '+m.item.pull+'% out' : '') : hasStrap(m.item) ? ' on a neck strap '+strapTone(m.item) : ''
       const color = m.item.glass ? 'glass' : m.item.color
       const pose = [m.item.yaw,m.item.pitch,m.item.roll].map(n=>+(n||0).toFixed(2))
       const bounds = [left,-top,right,-bottom].map(n=>+((1+n)*50).toFixed(2))
@@ -777,15 +881,26 @@ async function suggestIdea() {
   }
 }
 
+// Redraws around a person who is typing the idea.
+function keepTyping(redrawing) {
+  const input = $('#idea'), typing = !!input && document.activeElement === input
+  redrawing()
+  if (typing && $('#idea')) {
+    $('#idea').focus()
+    $('#idea').setSelectionRange(input.selectionStart, input.selectionEnd)
+  }
+  return typing
+}
 async function shootFrame() {
   if (!modelCanGenerate() || cur.rendering) return
   if (shooting) return toast(tr('shoot.waitForTheCurrentGeneration'))
-  const owner = cur, visit = frameVisit, ownerProject = project, source = copy(cur.s), refs = activeRefs()
+  const owner = cur, ownerProject = project, source = copy(cur.s), refs = activeRefs()
   const style = selectedStyle()
-  let unchanged = JSON.stringify(owner.s)
-  if (refs.length > photoLimit(style) || !hasShootInput()) return
+  let unchanged, told = false // unchanged: the frame with the last image put into it
+  if (refs.length > photoLimit(style)) return
   const bg = owner.shootMode === 'background', count = owner.takeCount || 1
-  const idea = !bg ? owner.idea.trim() : [owner.idea.trim(),style?.description].filter(Boolean).join(' ') || plainShootIdea
+  const hidden = hasShootInput() ? '' : emptyShootIdeas[bg ? 'background' : 'frame']
+  const idea = hidden || !bg ? owner.idea.trim() : [owner.idea.trim(),style?.description].filter(Boolean).join(' ') || plainShootIdea
   const settings = {...shootSettings(), photoStyle:cur.photoStyle ?? project.photoStyle ?? -1}
   delete settings.skipRefs // refIds below says which photos were on
   delete source.treatment
@@ -822,7 +937,6 @@ async function shootFrame() {
   progress()
   try { workingThumbs.set(owner, thumb(source)) } catch {}
   context()
-  animateTakeStrip()
   inspector()
   const timer = setInterval(progress, 1000)
   try {
@@ -834,8 +948,9 @@ async function shootFrame() {
     // Read the projection of image 1 before draw() restores the interactive camera.
     const subject = shootSubject(base)
     if (subject.length > 32768) return toast(tr('shoot.theDescriptionOfTheObjects'))
+    guide.relit = guide.relight?.()
     draw()
-    const payload = { provider:via ? via.provider : 'codex', mode: bg ? 'background' : 'frame', format: ratio(base), images, subject, preset:style?.key, sender:via ? undefined : roleModel('sender'), idea, model, effort:via ? undefined : level,
+    const payload = { provider:via ? via.provider : 'codex', mode: bg ? 'background' : 'frame', format: ratio(base), images, subject, preset:style?.key, sender:via ? undefined : roleModel('sender'), idea:hidden || idea, model, effort:via ? undefined : level,
       products:shootProducts(base), hasPrint:!!guide.artwork, floating:shootFloating(base) }
     async function send(path) {
       const response = await fetch(path, {
@@ -866,11 +981,14 @@ async function shootFrame() {
         throw Error(tr('shoot.couldNotOpenThePng'))
       })
       const result = copy(source)
-      const index = owner.history.filter(v => v.shoot).length + 1
+      const number = owner.history.filter(v => v.shoot).length + 1
       const {check,picture} = bg ? {check:'',picture:image} : await finishTake(image,guide,
-        () => takeProblem(image,guide,base,{printed,coversFront:printed && plan.edit?.coversFront===true}))
-      const review = !!check
-      const label = (review ? tr('shoot.checkFrame')+' · ' : bg ? tr('shoot.background')+' ' : tr('shoot.frame')+' ') + index
+        () => takeProblem(image,guide,{printed,coversFront:printed && plan.edit?.coversFront===true,
+          moved:!!plan.edit?.change?.includes('camera')}))
+      takeName(result, owner.s)
+      // Glints on a glossy product look like marks too. A real print is back in its place, so a hint is enough.
+      const review = !!check && check!=='surface'
+      const label = (review ? english('shoot.checkFrame')+' · ' : bg ? english('shoot.background')+' ' : english('shoot.frame')+' ') + number
       if (bg) {
         const id = bgNames.push(label) - 1
         customImages.set(id, image)
@@ -882,39 +1000,60 @@ async function shootFrame() {
         uploads.set(id, picture)
         result.treatment = { id, mix: 100, key }
       }
-      owner.history.push({ s: result, label, idea, shoot: { source, settings, model: via ? via.imageModel : model, direction: plan.imagePrompt || direction, review, style:style?.title, refs: refs.map(r => r.name), refIds:refs.map(r => r.id).filter(Boolean) } })
+      const take = { s: result, label, idea, shoot: { source, settings, model: via ? via.imageModel : model, direction: hidden ? undefined : plan.imagePrompt || direction, review, style:style?.title, refs: refs.map(r => r.name), refIds:refs.map(r => r.id).filter(Boolean) } }
+      owner.history.push(take)
       // The latest verified result is the default until the user chooses a cover.
       // A non-original selection in an older project was always made by hand.
       owner.coverPinned ??= owner.selected > 0
       if (!review && !owner.coverPinned) owner.selected = owner.history.length - 1
       completed++
 
-      // Apply each completed take to its own frame, including partial batches.
-      // Never replace edits or an undo made while the request was in flight.
-      const here = owner === cur && page === 'editor'
       if (review) {
         flagged++
         checks.add(check)
       }
-      if (!here || visit !== frameVisit || drag || gesture || $('#axis')?.onpointermove || JSON.stringify(owner.s) !== unchanged) unchanged = null
-      if (!review && unchanged) {
+      // The first good image always goes into its own frame, also after edits, in another frame or on another page.
+      // The next ones replace only an image that nobody has touched since.
+      let edited = false, apply = !review && applied > 0 && !midGesture() && unnamedState(owner.s) === unchanged
+      if (!review && !applied) {
+        saveLater() // the image is kept while a gesture is being finished
+        do await new Promise(done => setTimeout(done,150)) // events that came during the check are heard first
+        while (owner === cur && page === 'editor' && handsBusy())
+        if (owner === cur && page === 'editor') openField()?.blur() // a field left with the cursor in it writes its text down
+        apply = owner.history.includes(take)
+        edited = !sameComposition(owner.s, source)
+      }
+      const here = owner === cur && page === 'editor'
+      if (apply) {
         if (!applied++) {
           owner.undo.push({s:copy(owner.s),picked:owner.picked})
           if(owner.undo.length>60)owner.undo.shift()
           owner.redo=[]
         }
+        takeName(result, owner.s)
+        // Undo is not saved with the project, a version is.
+        if (edited && !owner.history.some(v => sameComposition(v.s, owner.s)))
+          owner.history.push({s:copy(owner.s), label:english('app.beforeRestoring')})
         owner.s=copy(result)
-        owner.picked=owner.history.length-1
-        unchanged=JSON.stringify(owner.s)
-        selected = null
-        head()
-      }
+        owner.picked=owner.history.indexOf(take)
+        unchanged=unnamedState(owner.s)
+        if (here) {
+          selected = null
+          if (edited) {
+            obj = part = 0
+            keepTyping(redraw)
+          } else head()
+        }
+      } else if (!review) unchanged = null
+      const news = [edited && tr('shoot.imageAddedOverChanges',{name:owner.s.name}), check==='surface' && takeAdvice(check,!!guide.artwork)].filter(Boolean)
+      told = news.length > 0
+      if (told) toastAfterUndo(news.join(' · '))
       if (here) {
         context()
         if ($('#panel .compare')) inspector()
         draw()
       }
-      markDirty()
+      saveLater()
       if (n < count && owner === cur && page === 'editor' && panel === 'shoot' && document.activeElement !== $('#idea')) {
         inspector()
         draw()
@@ -923,16 +1062,16 @@ async function shootFrame() {
     if (flagged) {
       const message=checks.size===1 ? takeAdvice([...checks][0]) : tr('shoot.couldNotConfirmTheView')+' '+flagged+'.'
       shootNotices.set(owner,{count:completed,review:message})
-      toast(message)
+      toastAfterUndo(message)
       return
     }
     if (unchanged) {
       shootNotices.delete(owner)
-      if(owner!==cur || page!=='editor') toast(tr('shoot.frameUpdated',{name:source.name}))
+      if(!told && (owner!==cur || page!=='editor')) toastAfterUndo(tr('shoot.frameUpdated',{name:owner.s.name}))
       return owner.s
     } else {
       shootNotices.set(owner, {count: completed})
-      if (owner !== cur || page !== 'editor') toast(tr('shoot.aPreviewIsReadyIn',{name:source.name}))
+      toastAfterUndo(tr('shoot.aPreviewIsReadyIn',{name:owner.s.name}))
     }
   } catch (err) {
     const error = err.message || tr('shoot.couldNotGetTheImage')
@@ -950,23 +1089,17 @@ async function shootFrame() {
       }
       setTimeout(check,2000)
     } else shootNotices.set(owner,{error})
-    toast(error)
+    toastAfterUndo(error)
   } finally {
     shooting=false
     clearInterval(timer)
     delete owner.rendering
     workingThumbs.delete(owner)
-    if (page==='editor') {context();if(owner!==cur && panel==='shoot')inspector()}
+    if (page==='editor') {context();if(owner!==cur && panel==='shoot')keepTyping(inspector)}
     if (owner === cur && page === 'editor' && panel === 'shoot') {
-      const input = $('#idea'), typing = input && document.activeElement === input
-      inspector()
-      if (!typing) $('#panel').scrollTop = 0
-      if (typing) {
-        $('#idea').focus()
-        $('#idea').setSelectionRange(input.selectionStart, input.selectionEnd)
-      }
+      if (!keepTyping(inspector)) $('#panel').scrollTop = 0
       draw()
-    } else if (page === 'board' && project === ownerProject) overview()
+    } else if (page === 'board' && project === ownerProject) overviewAfterTyping()
     else if (page === 'projects' && !brief) {
       const action = 'projectShoot:' + projects.indexOf(ownerProject) + ':' + ownerProject.frames.indexOf(owner)
       const badge = $('.recent [data-do="' + action + '"] [role=status]')
@@ -1007,7 +1140,7 @@ function compareTakes(choice) {
     const options = cur.history.map((v, i) => {
       if (!v.shoot || !sameComposition(v.shoot.source, original)) return ''
       choice = String(i)
-      return tile(i, v.s, v.label)
+      return tile(i, v.s, storedLabel(v.label))
     }).reverse().join('')
     $('#inspectorBody').innerHTML = section(
       title(tr('shoot.preview'), ico('compareTakes:close', 'X', tr('shoot.closePreview'))),
@@ -1123,6 +1256,8 @@ function shootAction(key, val, i) {
   }
   if (key === 'openPortfolio') {
     project.folio = true
+    project.boardView = false
+    visitedCase = project
     page = 'board'
     window.dispatchEvent(new Event('mogup-frame-visit'))
     $('main').classList.remove('full')
@@ -1147,7 +1282,6 @@ function shootAction(key, val, i) {
     pop = ''
     if ($('#panel .compare')) inspector()
     context()
-    if (takeStripOpen) animateTakeStrip()
     draw()
     return $('[data-do=shootOpen]').focus()
   }
@@ -1176,7 +1310,7 @@ function shootAction(key, val, i) {
   }
   if (key === 'takeFolio') {
     if (cur.picked < 0) {
-      cur.history.push({s: copy(cur.s), label: tr('shoot.inPortfolio')})
+      cur.history.push({s: copy(cur.s), label: english('shoot.inPortfolio')})
       cur.picked = cur.history.length - 1
     }
     setCover(cur, cur.picked)

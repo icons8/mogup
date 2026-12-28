@@ -1,0 +1,18 @@
+{
+  "id": "wristband",
+  "name": "Silicone wristband",
+  "category": "merch",
+  "aliases": ["wristband", "silicone wristband", "rubber bracelet", "silicone bracelet", "event band"],
+  "source": "https://www.starlapelpin.com/en/product/debossed_wristband.html",
+  "ref": "Star Lapel Pin, debossed silicone wristband, adult size",
+  "measured": "202 mm around, 12 mm wide, 2 mm thick.",
+  "estimated": "The band is round, Ø64.3 mm from its length, and stands on its edge. A real one is slightly oval in the hand. The 0.5 mm soft edges are estimated.",
+  "material": "plastic",
+  "color": "#f96a2c",
+  "shape": "band",
+  "size": [64.3, 12, 2],
+  "opening": [202, 11],
+  "printY": 6,
+  "print": [0.5, 11.5],
+  "polymer": 2
+}

@@ -1,0 +1,28 @@
+{
+  "id": "stickerSquare",
+  "name": "Square sticker",
+  "category": "print",
+  "aliases": ["square sticker", "square label", "rounded square sticker", "rounded square label"],
+  "source": "https://www.onlinelabels.com/products/ol291",
+  "ref": "OnlineLabels · OL291, 2.5 inch square label",
+  "measured": "Template sheet: 2.5 × 2.5 in (63.5 mm), corner radius 0.125 in (3.175 mm).",
+  "estimated": "The paper is 0.16 mm thick in the model. The peeled corner and its bend are in proportion to the round sticker.",
+  "shape": "card",
+  "style": "sticker",
+  "size": [63.7, 63.7, 10.1],
+  "opening": [63.5, 63.5],
+  "board": 0.16,
+  "radius": 3.175,
+  "peel": {
+    "from": 28.6,
+    "radius": 5,
+    "angle": 45
+  },
+  "material": "paper",
+  "color": "#ffffff",
+  "trimColor": "#dcd8cc",
+  "parts": ["Sticker", "Back"],
+  "logo": {
+    "scale": 0.8
+  }
+}

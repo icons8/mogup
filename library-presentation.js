@@ -72,16 +72,67 @@ const libraryPresentation = (() => {
     }
     return best
   }
-  let folioObserver
+  // Where the photos stand in this order, and how tall the wall is.
+  function folioPlaces(ratios,width,height,gap) {
+    // Keep consecutive pages balanced; avoid orphaning a single photo.
+    const groups=Math.ceil(ratios.length/4), mosaics=[], places=[]
+    const add=(from,count)=>{
+      const mosaic=folioMosaic(ratios.slice(from,from+count),width,height,gap)
+      if(!mosaic&&count>1){for(let i=0;i<count;i++)add(from+i,1);return}
+      if(mosaic)mosaics.push({from,...mosaic})
+    }
+    for(let i=0,from=0;i<groups;i++) {
+      const count=Math.floor(ratios.length/groups)+(i<ratios.length%groups?1:0)
+      add(from,count);from+=count
+    }
+    const total=mosaics.reduce((sum,m)=>sum+m.h,0)+Math.max(0,mosaics.length-1)*gap
+    let y=Math.max(0,(height-total)/2)
+    for(const m of mosaics) {
+      const x=(width-m.w)/2
+      for(const r of m.rects)places[m.from+r.index]={x:x+r.x,y:y+r.y,w:r.w,h:r.h}
+      y+=m.h+gap
+    }
+    return {places,height:Math.max(height,Math.ceil(total))}
+  }
+  // The place a point asks for. Beside the photos it is the nearest one, above them the first, below them the last.
+  // The place taken now holds on a little longer, so a hand on the border does not make the wall flicker.
+  function placeAt(places,x,y,now) {
+    if(y<Math.min(...places.map(r=>r.y)))return 0
+    if(y>Math.max(...places.map(r=>r.y+r.h)))return places.length-1
+    const far=places.map((r,i)=>Math.hypot(Math.max(r.x-x,0,x-r.x-r.w),Math.max(r.y-y,0,y-r.y-r.h))-(i===now?8:0))
+    return far.indexOf(Math.min(...far))
+  }
+  const moved=(list,from,to)=>{const next=list.slice();next.splice(to,0,next.splice(from,1)[0]);return next}
+  let folioObserver, folio=null
   function mountPortfolio(root) {
     folioObserver?.disconnect()
+    folio?.cancel()
+    folio=null
     const board=root.querySelector('.board.portfolio')
     if(!board)return
-    const photos=[...board.querySelectorAll('.folioPhoto')]
+    let photos=[...board.querySelectorAll('.folioPhoto')]
     if(!photos.length)return
-    let last=''
+    const button=el=>el.firstElementChild
+    const frameOf=new Map(photos.map(el=>[el,project.frames[Number(button(el).dataset.do.split(':')[1])]]))
+    let last='', size=null, held=null
+    const put=(el,r)=>{
+      if(!r)return
+      el.style.setProperty('--folio-left',r.x+'px')
+      el.style.setProperty('--folio-top',r.y+'px')
+      el.style.setProperty('--folio-width',r.w+'px')
+    }
+    const wall=list=>folioPlaces(list.map(el=>Number(el.dataset.ratio)),size.width,size.height,size.gap)
+    const arrange=(list=photos)=>{
+      const {places,height}=wall(list)
+      list.forEach((el,i)=>{
+        if(el!==held?.photo)return put(el,places[i])
+        put(held.slot,places[i])
+        held.slot.style.height=places[i]?.h+'px'
+      })
+      board.style.height=height+'px'
+    }
     const layout=()=>{
-      if(!board.isConnected||root.hidden){folioObserver?.disconnect();return}
+      if(!board.isConnected||root.hidden){folioObserver?.disconnect();held?.end();return}
       const width=board.clientWidth
       if(!width)return
       const gap=parseFloat(getComputedStyle(board).columnGap)||12
@@ -91,76 +142,153 @@ const libraryPresentation = (() => {
       const key=[width,height,gap].join(':')
       if(key===last)return
       last=key
-      // Keep consecutive pages balanced; avoid orphaning a single photo.
-      const groups=Math.ceil(photos.length/4), sizes=Array.from({length:groups},(_,i)=>Math.floor(photos.length/groups)+(i<photos.length%groups?1:0))
-      let y=0, index=0
-      const mosaics=[]
-      const add=group=>{
-        const mosaic=folioMosaic(group.map(el=>Number(el.dataset.ratio)),width,height,gap)
-        if(!mosaic&&group.length>1){for(const el of group)add([el]);return}
-        if(mosaic)mosaics.push({group,...mosaic})
+      size={width,height,gap}
+      // A scroll bar that comes or goes while a photo is in the hand changes the width too.
+      if(held)held.again()
+      else arrange()
+    }
+    // The photos glide from where they are seen now to their places in this order.
+    const settle=list=>{
+      const focus=board.contains(document.activeElement) && document.activeElement
+      const box=board.getBoundingClientRect(), seen=photos.map(el=>[el,el.getBoundingClientRect()])
+      if(list.some((el,i)=>el!==photos[i])) {
+        photos=list
+        board.append(...photos)
+        if(focus)focus.focus({preventScroll:true})
       }
-      for(const size of sizes){add(photos.slice(index,index+size));index+=size}
-      const total=mosaics.reduce((sum,m)=>sum+m.h,0)+Math.max(0,mosaics.length-1)*gap
-      y=Math.max(0,(height-total)/2)
-      for(const m of mosaics) {
-        const x=(width-m.w)/2
-        for(const r of m.rects) {
-          const el=m.group[r.index]
-          el.style.setProperty('--folio-left',(x+r.x)+'px')
-          el.style.setProperty('--folio-top',(y+r.y)+'px')
-          el.style.setProperty('--folio-width',r.w+'px')
-        }
-        y+=m.h+gap
+      for(const [el,r] of seen) {
+        el.style.transition='none';el.style.translate=''
+        put(el,{x:r.left-box.left,y:r.top-box.top,w:r.width})
       }
-      board.style.height=Math.max(height,Math.ceil(total))+'px'
+      board.offsetWidth
+      for(const [el] of seen)el.style.transition=''
+      arrange()
+      for(const el of photos)button(el).dataset.do='frame:'+project.frames.indexOf(frameOf.get(el))
+    }
+    const commit=list=>{
+      const shown=new Set(frameOf.values()), before=project.frames.slice()
+      if([...shown].some(f=>!before.includes(f)))return overview()
+      // Frames kept out of the portfolio stay at their own numbers.
+      let i=0
+      const after=before.map(f=>shown.has(f)?frameOf.get(list[i++]):f)
+      const history=orders.get(project) || {undo:[]}
+      orders.set(project,{undo:[...history.undo,{before,after}].slice(-60),redo:[]})
+      writeOrder(after)
+      settle(list)
+    }
+    // Drag a photo anywhere on the wall: the others make room and a frame shows its place. A click opens the versions.
+    const grab=(e,photo)=>{
+      if(!e.isPrimary || e.button!==0 || e.ctrlKey || held)return
+      const id=e.pointerId, from=photos.indexOf(photo), stop=new AbortController(), {signal}=stop
+      let point=e, start=null, base=null, to=from, timer=0
+      const at=()=>{const box=board.getBoundingClientRect();return [point.clientX-box.left,point.clientY-box.top]}
+      const follow=()=>{
+        const [x,y]=at()
+        photo.style.translate=(x-start[0])+'px '+(y-start[1])+'px'
+        const next=placeAt(base,x,y,to)
+        if(next!==to){to=next;arrange(moved(photos,from,to))}
+      }
+      // Near the top or the bottom edge the wall scrolls under the hand.
+      const scroll=()=>{
+        const box=root.getBoundingClientRect(), top=Math.max(0,box.top), bottom=Math.min(innerHeight,box.bottom), y=point.clientY
+        const step=y<top+56 ? y-top-56 : y>bottom-56 ? y-bottom+56 : 0
+        if(step){root.scrollTop+=Math.max(-14,Math.min(14,step/4));follow()}
+        timer=requestAnimationFrame(scroll)
+      }
+      // drop: true puts the photo down, false is a lost pointer, nothing means the button is still held.
+      const end=drop=>{
+        stop.abort()
+        cancelAnimationFrame(timer)
+        if(!held)return
+        const {slot}=held
+        held=null
+        slot.remove()
+        photo.classList.remove('lifted')
+        photo.classList.add('landing')
+        setTimeout(()=>photo.classList.remove('landing'),200)
+        if(board.isConnected)drop && to!==from ? commit(moved(photos,from,to)) : settle(photos)
+        // The click that follows the drag must not open the photo, even when Escape came before the button went up.
+        const quiet=()=>addEventListener('click',ev=>{ev.preventDefault();ev.stopImmediatePropagation()},{capture:true,once:true,signal:AbortSignal.timeout(60)})
+        if(drop)quiet()
+        else if(drop===undefined)addEventListener('pointerup',quiet,{capture:true,once:true})
+      }
+      const lift=()=>{
+        base=wall(photos).places
+        if(base.length!==photos.length || photos.some((_,i)=>!base[i]))return stop.abort()
+        point=e;start=at()
+        const slot=document.createElement('div')
+        slot.className='folioSlot'
+        board.append(slot)
+        held={photo,slot,end,again(){base=wall(photos).places;arrange(moved(photos,from,to))}}
+        photo.classList.add('lifted');photo.setPointerCapture(id)
+        arrange()
+        timer=requestAnimationFrame(scroll)
+      }
+      addEventListener('pointermove',ev=>{
+        if(ev.pointerId!==id || !held && Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<6)return
+        if(!held)lift()
+        if(!held)return
+        point=ev
+        follow()
+      },{signal})
+      addEventListener('pointerup',ev=>{if(ev.pointerId===id)end(true)},{signal})
+      addEventListener('pointercancel',()=>end(false),{signal})
+      addEventListener('blur',()=>end(false),{signal})
+      addEventListener('keydown',ev=>{
+        if(!held)return
+        ev.preventDefault();ev.stopImmediatePropagation()
+        if(ev.key==='Escape')end()
+      },{signal,capture:true})
+    }
+    const keys=(e,photo)=>{
+      if(!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || held)return
+      const from=photos.indexOf(photo), end=photos.length-1
+      const to={ArrowLeft:from-1,ArrowUp:from-1,ArrowRight:from+1,ArrowDown:from+1,Home:0,End:end}[e.key]
+      if(to===undefined)return
+      e.preventDefault()
+      if(to<0 || to>end || to===from)return
+      commit(moved(photos,from,to))
+      photo.scrollIntoView({block:'nearest'})
+    }
+    const index=el=>project.frames.indexOf(frameOf.get(el))
+    folio={
+      cancel:()=>held?.end(),
+      // False when the wall no longer shows the frames of the case.
+      follow() {
+        if(!board.isConnected || photos.some(el=>index(el)<0))return false
+        settle(photos.slice().sort((a,b)=>index(a)-index(b)))
+        return true
+      },
     }
     layout()
     folioObserver=new ResizeObserver(layout)
     folioObserver.observe(root)
     folioObserver.observe(board)
-    if(photos.length>1)for(const photo of photos)photo.onpointerdown=e=>movePhoto(e,photo,photos)
-  }
-  // Drag a photo onto another one: it takes that place and the rest move over. A click without a drag opens the versions.
-  function movePhoto(e,photo,photos) {
-    if(!e.isPrimary || e.button!==0)return
-    const button=photo.firstElementChild, id=e.pointerId
-    let target=null, moved=false
-    const over=ev=>photos.find(p=>{
-      if(p===photo)return false
-      const r=p.getBoundingClientRect()
-      return ev.clientX>=r.left && ev.clientX<=r.right && ev.clientY>=r.top && ev.clientY<=r.bottom
-    })
-    const move=ev=>{
-      if(ev.pointerId!==id)return
-      const x=ev.clientX-e.clientX, y=ev.clientY-e.clientY
-      if(!moved && Math.hypot(x,y)<6)return
-      if(!moved){moved=true;photo.classList.add('lifted');photo.setPointerCapture(id)}
-      photo.style.translate=x+'px '+y+'px'
-      const next=over(ev)
-      if(next===target)return
-      target?.classList.remove('dropHere');target=next;target?.classList.add('dropHere')
+    if(photos.length>1)for(const photo of photos) {
+      photo.onpointerdown=e=>grab(e,photo)
+      photo.onkeydown=e=>keys(e,photo)
+      button(photo).setAttribute('aria-keyshortcuts','Shift+ArrowLeft Shift+ArrowRight Shift+Home Shift+End')
     }
-    const stop=new AbortController(), {signal}=stop
-    const end=drop=>{
-      stop.abort()
-      photo.classList.remove('lifted');photo.style.translate='';target?.classList.remove('dropHere')
-      if(!moved)return
-      // The click that follows the drag must not open the photo.
-      button.addEventListener('click',ev=>{ev.preventDefault();ev.stopImmediatePropagation()},{capture:true,once:true,signal:AbortSignal.timeout(60)})
-      if(!drop || !target)return
-      const list=project.frames, at=el=>Number(el.firstElementChild.dataset.do.split(':')[1])
-      const from=at(photo), to=at(target)
-      list.splice(to,0,list.splice(from,1)[0])
-      markDirty();overview()
-    }
-    addEventListener('pointermove',move,{signal})
-    addEventListener('pointerup',ev=>{if(ev.pointerId===id)end(true)},{signal})
-    addEventListener('pointercancel',()=>end(false),{signal})
-    addEventListener('blur',()=>end(false),{signal})
-    addEventListener('keydown',ev=>{if(ev.key==='Escape')end(false)},{signal})
   }
-  return {brandSquare,caseCover,portfolio,mountPortfolio}
+  // One record per move, kept until the page closes. A record applies only while the case is in the order it left.
+  const orders=new WeakMap()
+  function writeOrder(list) {
+    project.frames.splice(0,project.frames.length,...list)
+    markDirty()
+  }
+  function undoOrder(redo=false) {
+    const history=page==='board' && !dlg.open && orders.get(project), list=history && (redo ? history.redo : history.undo)
+    if(!list?.length)return false
+    const step=list.at(-1), [now,next]=redo ? [step.before,step.after] : [step.after,step.before]
+    if(now.length!==project.frames.length || now.some((f,i)=>f!==project.frames[i])){orders.delete(project);return false}
+    list.pop()
+    const other=redo ? history.undo : history.redo
+    other.push(step)
+    writeOrder(next)
+    if(!project.folio || !folio?.follow())overview()
+    return true
+  }
+  return {brandSquare,caseCover,portfolio,mountPortfolio,undoOrder}
 })()
 
 const libraryGroups=(()=>{
@@ -193,7 +321,10 @@ const libraryGroups=(()=>{
     }
     const active=picking || selection.size, glyph={move:'FolderOpen',brand:'SwatchBook',delete:'Trash2'}
     const button=(k,label,image,off)=>'<button type="button" data-group="'+k+'"'+(off?' disabled':'')+'>'+(image?icon(image,16):'')+label+'</button>'
-    bar.hidden=!active
+    const show=!!active
+    if(show && bar.hidden)bar.classList.add('entering')
+    if(!show && !bar.hidden && bar.firstChild)leaveCopy(bar)
+    bar.hidden=!show
     area.querySelector('[data-do=selectFrames]')?.classList.toggle('on',picking)
     bar.innerHTML=(active?'<strong>'+(selection.size?tr('library.selected',{count:selection.size}):tr('library.selectHint'))+'</strong>'+
       (selection.size<cards().length?button('all',tr('library.selectAll')):'')+
@@ -416,7 +547,7 @@ const libraryGroups=(()=>{
         if(brief?.logoUrl)URL.revokeObjectURL(brief.logoUrl)
         brief=null
         page=setup.page
-      } else if(project!==p || page!=='board') {project=p;cur=p.last && p.frames.includes(p.last)?p.last:p.frames[0];page='board'}
+      } else if(project!==p || page!=='board') {project=p;cur=p.last && p.frames.includes(p.last)?p.last:p.frames[0];page='board';visitCase()}
     }})
   }
   // The keyboard undo on a page of cases or frames. The brand kits have nothing to take back. The editor stays on its frame.

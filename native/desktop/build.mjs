@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import {buildFeed} from './public-feed.mjs'
-import {channelNumber,PACKAGE_LIMIT,program,PUBLIC_URL} from './releases.mjs'
+import {channelNumber,FIRST_PUBLIC,PACKAGE_LIMIT,program,PUBLIC_URL} from './releases.mjs'
 import { files, packedLimits } from '../../static-assets.mjs'
 
 const synthetic=process.argv.includes('--synthetic-package')
@@ -25,8 +25,8 @@ try {
   const pkg=JSON.parse(await readFile('package.json'))
   const version=process.argv.find(s=>/^\d+\.\d+\.\d+$/.test(s))||pkg.version
   if(feed&&!synthetic&&!channelNumber(feed,version)) {
-    if(feed.url!==PUBLIC_URL)throw Error('Versions that end in .0 are public. Give the private build another number.')
-    console.warn('Version '+version+' is for testing only: a public release ends in .0')
+    if(feed.url!==PUBLIC_URL)throw Error('Versions from '+FIRST_PUBLIC+' on are public. Give the private build a lower number.')
+    console.warn('Version '+version+' is for testing only: public versions start at '+FIRST_PUBLIC)
   }
   await writeFile(join(dir,'package.json'),JSON.stringify({name:pkg.name,main:pkg.main,type:pkg.type,version}))
   if(feed)await writeFile(join(dir,'feed.json'),JSON.stringify(feed))
@@ -35,7 +35,7 @@ try {
     await writeFile(join(dir,f),code)
   }
   // Private worker files must travel with the signed editor, outside the HTTP allowlist.
-  for (const file of [...files, 'pilot/cycles.mjs','pilot/windows-cycles.mjs','pilot/cycles.py','pilot/cycles_device.py','website.mjs','assets/PDFJS-LICENSE.txt','server.mjs','image-prompts.mjs','image-providers.mjs','mmx.mjs','static-assets.mjs','private-trial-server.mjs','codex.mjs','scene-cli.mjs','install.mjs','haven.mjs','google-fonts.mjs',
+  for (const file of [...files, 'pilot/cycles.mjs','pilot/windows-cycles.mjs','pilot/cycles.py','pilot/cycles_device.py','website.mjs','assets/PDFJS-LICENSE.txt','server.mjs','image-prompts.mjs','image-providers.mjs','mmx.mjs','static-assets.mjs','private-trial-server.mjs','codex.mjs','scene-cli.mjs','install.mjs','haven.mjs','google-fonts.mjs','languages.mjs',
     'assets/COMPOSER-NOTICES.txt', 'assets/FILAMENT-LICENSE.txt', 'assets/LICENSES.txt','main.mjs','releases.mjs','damaged-storage.mjs','exit-question.mjs','dot-native-editor.mjs','dot-helper.mjs','dot-delegation-store.mjs','dot-ipc.mjs','dot-preload.cjs','dot-trust.mjs','dot-stream.mjs','dot-trusted-manager.mjs','dot-trust-root.mjs',
     'dot-runtime/scene-mcp-host.mjs','dot-runtime/dot-v3-service.mjs','dot-runtime/dot-v3-store.mjs','dot-runtime/dot-v3-http.mjs','dot-runtime/dot-v3-webhook.mjs','dot-runtime/dot-v4-policy.mjs','dot-runtime/editor/mcp-contract.js',
     'dot-runtime/windows/in-process.mjs','dot-runtime/windows/credential-store.mjs','dot-runtime/windows/dpapi.mjs','dot-runtime/windows/tunnel-manifest.mjs','dot-runtime/windows/tunnel-supervisor.mjs','dot-runtime/windows/native-launch.mjs','dot-runtime/windows/native-launch.ps1','dot-runtime/windows/protected-root.mjs','dot-runtime/windows/provisioning.mjs']) {

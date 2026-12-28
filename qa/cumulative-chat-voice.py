@@ -87,7 +87,7 @@ def main(b,old=False):
     p.evaluate("thread().push(...Array.from({length:32},(_,i)=>({role:i%2?'user':'assistant',text:'Long message '+i})));conversation(true)")
     p.wait_for_function("$('#messages').scrollHeight > $('#messages').clientHeight+30")
     p.evaluate("document.documentElement.dataset.theme='dark'");p.set_viewport_size({'width':540,'height':690});shot('dark-narrow')
-    p.click('#collapseChat');assert p.is_hidden('#conversation') and p.is_visible('#toggle')
+    p.click('#collapseChat');p.wait_for_selector('#conversation',state='hidden');assert p.is_visible('#toggle')
     p.set_viewport_size({'width':1180,'height':800});p.evaluate("document.documentElement.dataset.theme='light'")
     code[0]=503;answer.clear();answer.update(error='Test error')
     p.evaluate("chooseModel(connections.findIndex(c=>c.provider==='codex'&&c.model.includes('sol')))")

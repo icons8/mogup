@@ -8,7 +8,7 @@ function app() {
   const uploads = new Map(), brandKits = []
   const context = vm.createContext({
     formerColors: new Set(),
-    uploads, brandKits, T: {}, copy: v => JSON.parse(JSON.stringify(v)), tr: key => key, esc: v => String(v), icon: () => '', ico: () => '', assetThumb: id => 'thumb:' + id,
+    uploads, brandKits, T: {}, copy: v => JSON.parse(JSON.stringify(v)), tr: key => key, english: key => key, esc: v => String(v), icon: () => '', ico: () => '', assetThumb: id => 'thumb:' + id,
     markDirty() {}, redraw() {}, dlg: {open: false}, printFonts: [], brandFont: () => '', extraKeys: o => Object.keys(o.layers).filter(k => k !== 'logo'),
     layerKeys: o => Object.keys(o.layers), isMogupMark: id => id === 'mogup', placeKeys: ['x', 'y', 'sx', 'sy'], isDevice: () => false, dimensions: () => [100, 100],
     samples: [], sets: [], variants: [], clearSampleText() {}, surface: () => ({drawImage() {}, getImageData: () => ({data: new Uint8ClampedArray(2304)})}), console,
@@ -42,6 +42,14 @@ test('a pattern alone is not a logo and leaves the products as they are', () => 
   // The pattern stays in a small tile beside the cover and never stands in for the logo.
   const [cover, sides] = a.kitFaceCard(k).split('<span class="kitSides">')
   assert(!cover.includes('<img') && sides.includes('<img'))
+})
+test('an answer of the model that is not a list of materials is explained in words', async () => {
+  const source = read('brand-import.js'), from = source.indexOf('async function readBrandPages'), to = source.indexOf('\nfunction reviewBrand')
+  const answer = text => Function('tr', 'languageName', 'postAgent', 'hexRGB', 'cropBrand', source.slice(from, to) + '\nreturn readBrandPages')(
+    key => key, () => 'English', async () => text, (...rgb) => rgb.join(), () => null)([], {})
+  for (const text of ['I looked at the pages.', '', 'null', '7', '{"assets":{"page":1}}', '{"colors":"red"}'])
+    await assert.rejects(answer(text), {message: 'brandImport.theModelGaveNoList'}, text)
+  assert.deepEqual(await answer('```json\n{"colors":[[1,2,3]],"fonts":{"heading":"Inter"}}\n```'), {entries: [], colors: ['1,2,3'], fonts: {heading: 'Inter'}})
 })
 test('a logo added after a pattern is the logo', () => {
   const a = app(), k = kit(), f = frame()

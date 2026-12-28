@@ -20,17 +20,17 @@ function backLabelPanel(o) {
   const toggle = o.backLabelOpen
     ? '<button class="rowButton" data-do="backLabelToggle" aria-expanded="true">'+rowContent('Tag',tr('backLabel.backLabel'))+'</button>'
     : btn('backLabelToggle',icon('Tag',16)+(o.backLabel ? tr('backLabel.editBackLabel') : tr('backLabel.addBackLabel')),'outline')
-  if (!o.backLabelOpen) return '<div class="backLabel">'+toggle+'</div>'
+  if (!o.backLabelOpen) return '<div class="backLabel" data-unfold="backLabel">'+toggle+'</div>'
   const market = labelMarket(d)
   // A historical market is shown only while it belongs to the active saved label/draft.
   const markets = newBackMarkets.includes(market) ? newBackMarkets : [...newBackMarkets, market]
   const options = markets.map(v =>
     '<option value="'+v+'"'+(market===v?' selected':'')+(newBackMarkets.includes(v)?'':' data-legacy-market')+'>'+builtInName(backMarkets[v])+'</option>').join('')
-  return '<div class="backLabel">'+toggle+'<div class="backLabelFields">' +
+  return '<div class="backLabel" data-unfold="backLabel">'+toggle+'<div class="backLabelFields">' +
     '<label>'+tr('backLabel.product')+'<input id="backLabelProduct" maxlength="200" placeholder="'+tr('backLabel.almondChocolates')+'" value="'+esc(d.product||'')+'"></label>' +
     '<label>'+tr('backLabel.country')+'<select id="backLabelMarket">'+options+'</select></label>' +
     '<label id="customCountry"'+(labelMarket(d)==='intl'?'':' hidden')+'>'+tr('backLabel.countryOrRegion')+'<input id="backLabelCountry" maxlength="90" list="backCountries" placeholder="'+tr('backLabel.forExampleJapan')+'" value="'+esc(d.country||'')+'"></label>' +
-    '<datalist id="backCountries">'+['United Kingdom','Germany','France','Italy','Japan'].map(name=>'<option value="'+builtInName(name)+'">').join('')+'</datalist>' +
+    '<datalist id="backCountries">'+['United Kingdom','Germany','France','Italy','Japan'].map(name=>'<option value="'+name+'" label="'+builtInName(name)+'">').join('')+'</datalist>' +
     '<button class="primary" data-do="backLabelGenerate"' + (backLabelPending.has(o) ? ' disabled' : '') + '>' + icon('Sparkles',16) + (backLabelPending.has(o) ? tr('backLabel.generating') : tr('backLabel.generateAndLayOut')) + '</button>' +
     '<small class="backLabelError" role="alert">'+esc(backLabelErrors.get(o)||'')+'</small>' +
     groupHeader('backLabelNotes',tr('backLabel.instructions'),'Comment',(d.note||'').trim())+section('<textarea rows="3" id="backLabelNote" aria-label="'+tr('backLabel.instructionsForAgent')+'" maxlength="500" placeholder="'+tr('backLabel.forExampleTwoLanguages180')+'">'+esc(d.note||'')+'</textarea>')+'</details>' +
@@ -43,8 +43,8 @@ function backLabelPanel(o) {
 function backLabelDraft(o) {
   if (!o.backLabelDraft) {
     const shape=products[o.kind]?.shape || o.kind
-    const product=['bottle','can','cup'].includes(shape) ? tr('backLabel.fruitDrink')
-      : products[o.kind]?.category==='merch' ? builtInName(products[o.kind].name) || tr('backLabel.accessory') : tr('backLabel.almondChocolates2')
+    const product=['bottle','can','cup'].includes(shape) ? english('backLabel.fruitDrink')
+      : products[o.kind]?.category==='merch' ? englishName(products[o.kind].name) || english('backLabel.accessory') : english('backLabel.almondChocolates2')
     const sample={product, market:'eu', side:'right', note:'', design:2, font:'Geist'}
     const label=o.backLabel || {...sample,...localBackLabel(sample)}
     o.backLabelDraft={...label,rect:{...(label.rect || defaultBackRect)}}
@@ -226,7 +226,7 @@ function drawBackLabel(c,o) {
   const rgb=parseInt(o.color?.slice(1),16)
   // Ink sits directly on light stock. Transparent material needs an opaque base.
   const [r,g,b]=[rgb>>16,(rgb>>8)&255,rgb&255].map(v=>v<=10?v/3294.6:((v/255+.055)/1.055)**2.4)
-  const light = o.darkInk || .2126*r+.7152*g+.0722*b > .28
+  const light = o.darkInk ?? .2126*r+.7152*g+.0722*b > .28
   const ink=light?'#171717':'#fff'
   c.textBaseline='top'
   c.direction='ltr'
@@ -371,7 +371,7 @@ function labelCanvas(o, label) {
   const r = label.rect || defaultBackRect, area = backArea(o.kind)
   const ratio = area.width * r.w * 2048 / (area.height * r.h * 1152 * printScale(o.kind))
   const ctx = surface(Math.round(1280 * Math.min(1,ratio)), Math.round(1280 * Math.min(1,1/ratio)))
-  return drawBackLabel(ctx, {color:o.color, glass:o.glass, darkInk:darkGlassInk.has(o), backLabel:label}) ? ctx.canvas : null
+  return drawBackLabel(ctx, {color:o.color, glass:o.glass, darkInk:darkGlassInk.get(o), backLabel:label}) ? ctx.canvas : null
 }
 function paintBackLabel(ctx, o, label) {
   const img = labelCanvas(o, label)

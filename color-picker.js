@@ -142,7 +142,11 @@ function hsvToHex({ h, s, v }) {
       square.onpointermove = null
       done()
     }
-    square.onkeyup = square.onblur = () => { if (!square.onpointermove) done() }
+    square.onkeyup = square.onblur = () => { if (!square.onpointermove && !dragsHue) done() }
+    // A press on the hue moves the focus there after its first change: the drag that follows is the same step of undo.
+    let dragsHue = false
+    hue.onpointerdown = () => { done(); dragsHue = true }
+    hue.onpointerup = hue.onpointercancel = hue.onlostpointercapture = () => { dragsHue = false }
   }
   function paint() {
     const { h, s, v } = open.hsv, hex = hsvToHex(open.hsv)

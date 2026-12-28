@@ -7,10 +7,13 @@ material {
   requires : [uv0],
   parameters : [
     {type: sampler2d, name: label},
-    {type: float, name: visible}
+    {type: float, name: visible},
+    // White softboxes in the glass over the artwork, see glare.glsl. All zeros for none.
+    {type: float4, name: glare, precision: high}
   ]
 }
 fragment {
+  #include "glare.glsl"
   void material(inout MaterialInputs m) {
     vec2 uv = getUV0();
     vec4 ink = texture(materialParams_label, uv);
@@ -27,5 +30,12 @@ fragment {
     m.roughness = 0.47;
     m.clearCoat = 0.18;
     m.metallic = 0.0;
+    if (materialParams.glare.z > 0.0) {
+        mat3 world = mat3(getUserWorldFromWorldMatrix());
+        highp vec3 n = world * getWorldGeometricNormalVector();
+        vec3 white = glareShare(ink.rgb, glareBand(reflect(-(world * getWorldViewVector()), n), n, materialParams.glare));
+        m.baseColor.rgb *= 1.0 - white;
+        m.emissive = vec4(white, 0.0);
+    }
   }
 }

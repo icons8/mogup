@@ -39,8 +39,8 @@ def symbol(name='sign.png', color='#0b2a3c'):
 
 
 ENTRIES = "kit=>kit.entries.map(e=>e.name+(e.role?':'+e.role:''))"
-# The codes of the colors do not touch, and the cross has its light plate on every color, under the pointer too.
-CODES = "() => {const r=[...document.querySelectorAll('.kitCreate .kitPalette > div .hexField')].map(e=>e.getBoundingClientRect());return r.length>0 && r.every((a,i)=>!i || r[i-1].right<=a.left)}"
+# The codes of the colors are whole and do not touch, and the cross has its light plate on every color, under the pointer too.
+CODES = "() => {const all=[...document.querySelectorAll('.kitCreate .kitPalette > div .hexField')],r=all.map(e=>e.getBoundingClientRect());return r.length>0 && all.every(e=>e.scrollWidth<=e.clientWidth) && r.every((a,i)=>!i || r[i-1].right<=a.left)}"
 CROSS = "() => {const s=getComputedStyle($('.kitCreate .kitPalette > div:hover button'));return s.opacity==='1' && s.color==='rgb(43, 20, 32)' && /^rgba?\\(255, 255, 255(, 0\\.9\\d*)?\\)$/.test(s.backgroundColor)}"
 # The last row of the board ends where the board ends.
 # The page behind the window can show a board of its own.

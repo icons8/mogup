@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { buildFramePrompt, printInImage, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from './image-prompts.mjs'
 
@@ -48,7 +49,16 @@ for (const [family, L] of Object.entries(lines)) {
     assert.doesNotMatch(text, /Mug \(red/)
   })
   test(family + ': "shoot from above" frees the camera and sends the logo', () => {
-    check(build({ edit: edit({ request: 'Shoot from above', change: ['camera'] }) }), ['shape', 'color', 'material', 'rest', 'logo'], ['camera', 'placement', 'blank'])
+    const above = more => build({ edit: edit({ request: 'Shoot from above', change: ['camera'], ...more }) })
+    check(above(), ['color', 'material', 'rest', 'logo'], ['camera', 'placement', 'blank'])
+    assert.match(above(), /the viewpoint (the|this) request asks for/)
+    assert.match(above(), /proportions/)
+    // Nothing may hold the old view, whatever else is asked for.
+    for (const tasks of [[], ['background'], ['hand'], ['prop']])
+      for (const floating of [false, true])
+        for (const light of ['', 'soft glow'])
+          assert.doesNotMatch(build({ floating, light, products: [{ name: 'Tote', materials: ['fabric'] }], edit: edit({ request: 'Shoot from above', change: ['camera'], tasks }) }),
+            /in place\b|this edit|\bedit image|sets the product|silhouette|placement|position|rotation|margins|crop and|layout|unchanged|exactly|already is|already are|stay where|stays where|does not move|perspective of the original|(keep|keeps) the (light )?direction/i)
   })
   test(family + ': "in a hand" adds a hand and keeps the product where it is', () => {
     const held = edit({ request: 'In a hand', tasks: ['hand'] })
@@ -99,6 +109,26 @@ for (const [family, L] of Object.entries(lines)) {
   })
 }
 
+// The digest is of the texts before the new viewpoint got its own lines. Update it only with a deliberate change of wording.
+test('a request that keeps the camera gets the same text as before, to the letter', () => {
+  const subsets = list => list.reduce((all, k) => [...all, ...all.map(s => [...s, k])], [[]]), either = [false, true]
+  const hash = createHash('sha256')
+  const materials = ['ceramic', 'glass', 'metal', 'paper', 'fabric', 'screen', 'plastic', 'wood']
+  for (const family of Object.keys(lines)) for (const change of subsets(['placement', 'shape', 'color', 'material'])) for (const tasks of subsets(['background', 'hand', 'prop']))
+    for (const requestLight of either) for (const coversFront of either) for (const floating of either) for (const hasPrint of either) for (const light of ['', 'soft glow'])
+      hash.update(buildFramePrompt(family, { format: '4:3', light, floating, hasPrint, products: [{ name: 'Mug', color: '#d72328', materials }],
+        edit: { request: 'Make it great', tasks, change, requestLight, coversFront } }))
+  assert.equal(hash.digest('hex'), '9ea59d0db2945ecd34ddd6d9c5fc5668bdd312fe5b7f2f23909557685db46170')
+})
+test('an advertising look asks for a new background, a general wish does not', () => {
+  const text = analysisPrompt('x')
+  assert.match(text, /"background" if [^"]*\ban ad, a campaign, a magazine page or a magazine cover/)
+  assert.match(text, /only improves the look gives \[\]/)
+  assert.match(text, /"beautiful", "premium" or "realistic" change none of them: return \[\]/)
+  // What the image model then gets: the old backdrop is no longer kept.
+  for (const [family, L] of Object.entries(lines))
+    assert.ok(!buildFramePrompt(family, { format: '4:3', edit: edit({ request: 'Make it look like an ad', tasks: ['background'] }) }).includes(L.scene))
+})
 test('an unknown family gets the GPT prompt', () => {
   const data = { format: '4:3', brief: 'warm light', products: mug }
   for (const family of ['other', undefined, 'constructor']) assert.equal(buildFramePrompt(family, data), buildFramePrompt('gpt', data))

@@ -1,6 +1,7 @@
 """Acceptance on ordinary Mogup index.html in a temporary browser profile; input is local."""
 import argparse,contextlib,functools,json,shutil,tempfile,threading
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+ThreadingHTTPServer.request_queue_size=128   # the page asks for all its scripts at once; the usual 5 are refused on a busy computer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 class Quiet(SimpleHTTPRequestHandler):
@@ -44,9 +45,11 @@ with contextlib.ExitStack() as resources:
  click('tab:light');before=snap();orig=restore(before)
  shot('before')
  rig('apply');after=snap();result=restore(after);assert 'Applied' in p.locator('[data-do="lightScheme:apply"]').inner_text()
- lights=set(first)|{'iblAngle','lightCard'}
+ # The can comes with a light from behind of its own: a rig saved without one takes it away.
+ lights=set(first)|{'iblAngle','lightCard','edgePanel','edgeAzimuth','edgeHeight','edgeWidth','edgePower'}
  assert {k:v for k,v in result.items() if k not in lights}=={k:v for k,v in orig.items() if k not in lights}
- assert all(result[k]==v for k,v in first.items()) and 'iblAngle' not in result and 'lightCard' not in result
+ # A library scene turns its light map itself, so the rig may bring its own angle. Nothing of the old light stays.
+ missing=object();assert all(result.get(k,missing)==first.get(k,missing) for k in lights) and result.get('iblAngle')!=81 and result.get('lightCard')!=130
  assert result['ground']=='#61adcf' and result['items']==orig['items'];assert ev("floatingPanelSettings(cur.s,environmentId(cur.s)).key.startsWith('#61adcf')")
  click('undo');assert restore(snap())==orig;click('redo');assert restore(snap())==result
  n=ev('cur.undo.length');rig('apply');assert ev('cur.undo.length')==n

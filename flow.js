@@ -10,7 +10,7 @@ const categories = [
   ['Compositions', 'Layers'],
   ['Merch', 'Tag'],
   ['Packaging', 'Package'],
-  ['Containers', 'Bottle'],
+  ['Bottles and cans', 'Bottle'],
   ['Screens', 'Screen'],
   ['Outdoor advertising', 'Image'],
   ['Print', 'Printer'],
@@ -25,20 +25,21 @@ const folders = {
 }
 // Fixed colourways keep a model's preview stable when the library is reordered.
 const tones = {
-  orange:mogupOrange, yellow:'#ecd068', pink:'#eeafb9', sage:'#8fb5a1', pine:'#2a5c4b',
-  cream:mogupBeige, brick:'#c4594b', brown:mogupBrown, paper:'#ffffff',
-  sky:'#86c1dc', sand:'#d6bb92', terracotta:'#a5523d', navy:'#2f3a5f',
+  orange:'#f96a2c', yellow:'#f5cb38', pink:'#faa8b6', sage:'#86b89e', pine:'#006048',
+  cream:mogupBeige, brick:'#d54637', brown:mogupBrown, paper:'#ffffff',
+  sky:'#73c3e7', sand:'#ddb983', terracotta:'#b34529', navy:'#283772',
   // Only on screens.
   mint:mogupGreen,
   // Unprinted paper is white; the studio light is warm and gives it the paper tint. Every new paper object starts with it until someone picks a color.
-  stock:'#fefdfb',
+  stock:'#fdf9f2',
 }
-// Studio backdrops of the catalogue. Neighbours in the lists never share one.
-const grounds = { pink:'#efb9c1', yellow:'#e9cd68', sage:'#9cbfac', orange:'#ec7a4c', pine:'#2f6353', beige:'#eadfcf',
-  sky:'#76b5d6', sand:'#d9bf98', terracotta:'#b9654a', navy:'#323856', graphite:'#3d3c3e', brown:mogupBrown, forest:'#1f4035',
-  mist:'#dddddb', stone:'#b8b7b5', slate:'#8e8d8c' }
+// One studio backdrop for the whole library. In flow.css --soft is the same color.
+const libraryGround = '#f6f5f2'
 // The measured products keep their own trim colours. The catalogue shows these instead.
-const sampleTrims = { nalgene:{cap:tones.brown}, flaskStrainer:{ring:tones.orange}, polo:{cap:tones.pine,ring:tones.brown}, cupLatte:{cap:tones.pine} }
+const sampleTrims = { nalgene:{cap:tones.brown}, flaskStrainer:{ring:tones.orange}, polo:{cap:tones.pine,ring:tones.brown}, cupLatte:{cap:tones.pine}, keyRound:{ring:'#e8b878'},
+  // A small glossy cap in the shade of its object turned brick and orange into a red of their own.
+  creamJar:{cap:tones.sand}, creamTube:{cap:tones.brown}, budsCase:{cap:tones.stock},
+  bagCosmetic:{glassTint:50}, shopFront:{shine:15} }
 // Colors of the library before the warm palette. Saved projects keep them, and a brand kit still knows them as Mogup's own.
 const formerColors = new Set(('22f5bd adf9e6 68deed 81bfff b7a4ff ffadd0 ff826c ffc389 cef576 20274b 103c3f 452d71 343fb3 98c7df ' +
   '323451 323856 333954 96d9cc 9de8d5 a5d6e6 a9a6d3 abe9d9 b3d9fa b6e6dc b9d9dc bdeada bee7eb c0d3e4 c0d3ec c0e1db c0ebe0 ' +
@@ -46,21 +47,25 @@ const formerColors = new Set(('22f5bd adf9e6 68deed 81bfff b7a4ff ffadd0 ff826c 
   'c6e6dd c6e7e5 c6e8e1 c7e5dd c7ebe2 c7eee5 c8c7eb c9bde9 c9cae8 c9cdee c9d6ee c9e0ec c9e3e2 c9e9e3 caebe4 cbc5eb cbdce9 ' +
   'ccd5e7 cde8ed ced8ee ced9f1 cee6de cfcaed cfd3ee cfd9ee d2caee d2d8ed d2d9e6 d2e8e2 d3def0 d4efe9 d5cdf0 d5d2ee d5e6eb ' +
   'd6d6eb d6d7ef d6e5ea d7d8ed d8d7ec d8e2eb d9d0ec dad9ee dbd6ed dcd6cb dcd9ef ddd9f5 dfdef4 e3daf4 e4daef e4e4e6 e4e5e7 ' +
-  'e5dff1 e6d9ea e6dbf7 e6e7e9 e7d9ec eadbe6 eecadc efe0d5 efe3d6 f0cdbd f1dacc f3dacb f3ddce f3e2d3 fafaff ffcfb6 ffd9c2').split(' ').map(hex => '#' + hex))
+  'e5dff1 e6d9ea e6dbf7 e6e7e9 e7d9ec eadbe6 eecadc efe0d5 efe3d6 f0cdbd f1dacc f3dacb f3ddce f3e2d3 fafaff ffcfb6 ffd9c2 ' +
+  // The softer palette of the first release.
+  'ecd068 eeafb9 8fb5a1 2a5c4b c4594b 86c1dc d6bb92 a5523d 2f3a5f fefdfb efb9c1 e9cd68 9cbfac ec7a4c 2f6353 eadfcf 76b5d6 ' +
+  'd9bf98 b9654a 323856 1f4035 ' +
+  // The colored backdrops of the second palette.
+  'fbb3be f3cb21 92c2a9 fb6c2c 116751 eddec9 5cb7e4 e0bd87 d8481f 2f365f 0f4234 e9e1d6').split(' ').map(hex => '#' + hex))
 const catalogue = {
-  book: [8, tones.stock, grounds.navy, -26, 22],
-  box: [3, tones.stock, grounds.orange, 28, 17],
-  can: [4, tones.yellow, grounds.slate, 0, 12],
-  bottle: [4, tones.navy, grounds.yellow, 0, 11],
-  cup: [9, tones.orange, grounds.pink, -12, 27],
+  book: [8, tones.pine, -26, 22],
+  box: [3, tones.stock, 28, 17],
+  can: [4, tones.paper, 0, 12],
+  bottle: [4, tones.navy, 0, 11],
+  cup: [9, tones.orange, -12, 27],
 }
-const samples = Object.entries(catalogue).map(([kind, [category, color, ground, angle, elev]]) => {
+const samples = Object.entries(catalogue).map(([kind, [category, color, angle, elev]]) => {
   const o = blankItem(kind)
   o.color = color
   return shot(kinds[kind], kind, 0, 6, {
     category,
     items: [o],
-    ground,
     angle,
     elev,
     zoom: kind === 'cup' ? 1.25 : 0.95,
@@ -70,44 +75,48 @@ const samples = Object.entries(catalogue).map(([kind, [category, color, ground, 
 function startScene(kind, mark, w = 1600, h = 1200) {
   kind = retiredModels[kind] || kind
   const s = copy(samples.find((s) => s.items[0].kind === kind))
-  s.name = builtInName(s.name)
+  s.name = englishName(s.name)
   if (mark) caseItem(s.items[0], {mark}, 0)
   Object.assign(s.items[0], newPaper(kind))
+  if (kind === 'badgeEvent') s.items[0].ring = '#ffffff' // only the library card has grey posts
   return Object.assign(s, { w, h })
 }
-function pair(name, ground, first, second, logo) {
+// A new frame takes the object and the backdrop of the library, but its light is the default preset alone.
+function freshScene(...args) {
+  const s = startScene(...args)
+  applyLightPreset(s, defaultLightPreset)
+  return s
+}
+function pair(name, first, second, logo) {
   const items = [first, second].map(([kind, color, x, z, yaw, size], i) => {
     const o = blankItem(kind, logo)
-    Object.assign(o, { color, x, z, yaw, scale: size, height: size, ink: i ? 2 : 4, gloss: 30 })
+    Object.assign(o, { color, x, z, yaw, scale: size, height: size, ink: i ? 2 : 4, gloss: ['cup', 'bottle'].includes(kind) ? 65 : 30 })
     o.layers.logo.y = 540
     o.layers.logo.sx = 0.94
     o.layers.logo.sy = kind === 'cup' ? 1.25 : kind === 'bottle' ? 0.82 : 0.64
     return o
   })
-  return shot(name, first[0], 0, 6, { items, category: 1, ground, elev: 16, zoom: 0.95 })
+  return shot(name, first[0], 0, 6, { items, category: 1, elev: 16, zoom: 0.95 })
 }
 const sets = [
   pair(
     'Coffee set',
-    grounds.pine,
     ['box', tones.sky, -0.89, -0.63, -22, 1],
     ['cup', tones.orange, 0.88, 0.76, -10, 0.92],
     'forma',
   ),
   pair(
     'Notebook and bottle',
-    grounds.sky,
-    ['book', tones.orange, -0.72, -0.54, -17, 1.02],
+    ['book', tones.sand, -0.72, -0.54, -17, 1.02],
     ['bottle', tones.navy, 1, 0.56, 10, 0.605],
     'kin',
   ),
   shot('Three flavors', 'can', 0, 3, {
-    items: copy(trio).map((o,i) => ({ ...o, color:[tones.yellow, tones.pink, tones.pine][i] })),
+    items: copy(trio).map((o,i) => ({ ...o, color:[tones.yellow, tones.pink, tones.pine][i], gloss:[72, 72, 30][i] })),
     zoom: 0.83,
     elev: 16,
     category: 1,
     mode: 'studio',
-    ground: grounds.mist,
     bg: 6,
   }),
 ]
@@ -120,7 +129,6 @@ sets.push(
       { ...productScene(products.phone18Pro).items[0], color:tones.navy, page: 2, x: -0.92, z: -0.5, yaw: -16 },
     ],
     category: 1,
-    ground: grounds.sky,
     floating: true,
     look: 'studio',
     angle: 14,
@@ -130,9 +138,9 @@ sets.push(
     py: 0.02,
   }),
 )
-sets.push(pair('Two bottles', grounds.pink,
+sets.push(pair('Two bottles',
   ['bottle', tones.navy, -.76, -.48, -16, 1], ['bottle', tones.sky, .75, .48, 12, .82], 'kin'))
-sets.push(pair('Notebooks in two sizes', grounds.pine,
+sets.push(pair('Notebooks in two sizes',
   ['book', tones.terracotta, -.81, -.52, -20, 1], ['book', tones.sand, .96, .4, 12, .78], 'forma'))
 const covers = sets.map((s) => ({
   ...s,
@@ -158,13 +166,13 @@ function compositions(cards, key) {
 function productScene(p) {
   const k=productScale(p), [w,h]=productSize(p)
   kinds[p.id]=p.name
-  parts[p.id]=p.shape==='badge' ? ['Insert','Clip','Frame'] :
+  parts[p.id]=(p.board || p.pieces) && p.parts ? p.parts : p.shape==='badge' ? ['Insert','Clip','Frame'] :
     p.shape==='tote' ? ['Fabric','Handles','Seams'] :
     p.shape==='garment' ? p.parts || ['Fabric'] :
-    p.shape==='keyring' ? ['Tag','Ring','Edge'] :
+    p.shape==='keyring' ? p.parts || ['Tag','Ring','Edge'] :
     p.shape==='pen' ? ['Body','Clip','Rings'] : p.binding==='wire' ? ['Cover','Spiral','Page edges'] :
     p.shape==='folder' && p.open ? ['Base','Pockets','Fold'] : p.cap ? p.parts || ['Body','Lid'] : p.shape==='sign' ? ['Poster','Support','Details'] :
-    p.device==='web'?['Base']:p.device ? ['Screen','Body','Frame'] : ['Body']
+    p.device==='web'?['Base']:p.device ? p.parts || ['Screen','Body','Frame'] : ['Body']
   if (p.size) {
     const [a,b]=p.opening||[p.binding==='wire'?w-p.size[2]*.36:w,h]
     formats[p.id]=[p.name,a*k,b*k,p.size[2]*k*(p.binding==='wire'?.6:1)]
@@ -173,10 +181,12 @@ function productScene(p) {
   Object.assign(o,{color:p.color,metal:p.id==='mugCamp'?5:p.material==='metal'?85:0,gloss:{glass:95,metal:65,ceramic:73,paper:8}[p.material]??33,
     ink:new T.Color(p.color).getHex()<0x777777?4:2,cap:p.trimColor||p.cap?.color||'#aaa9a7', ring:p.detailColor||(p.shape==='book'?'#f6efdd':'#3b3937'), glass:p.material==='glass'})
   o.layers.logo.y=545
-  if (p.cap?.plastic) o.plasticCap=true // a cord or a plastic lid on a metal bottle
-  if (p.frost) Object.assign(o,{glassBlur:p.frost[0],glassScatter:p.frost[1]})
+  if (p.cap?.plastic || p.plasticTrim) o.plasticCap=true // a cord or a plastic lid on a metal bottle, the tape of a zipper
+  if (p.frost) Object.assign(o,{glassBlur:p.frost[0],glassScatter:p.frost[1],...(p.frost[2]&&{through:p.frost[2]}),...(p.frost.length>3&&{refraction:p.frost[3]})}) // a thin film does not shift what is behind it
   if (p.open) Object.assign(o,{cap:tones.orange,ring:tones.pine})
   Object.assign(o,sampleTrims[p.id])
+  if (p.id==='mugCamp') selectShellFinish(o,'shell.enamel')
+  choosePolymer(o)
   if (p.profile && p.shape!=='pen') {
     const width = radiusAt(p.profile,(p.print[1]+p.print[0])/2)*2
     const scale=Math.min(2.2,1.8*width/(p.print[1]-p.print[0]),.86*h/(p.print[1]-p.print[0]))
@@ -188,17 +198,23 @@ function productScene(p) {
     const scale=33/(p.print[1]-p.print[0])
     Object.assign(o.layers.logo,{angle:-90,sx:scale,sy:scale,x:2048*.173/printScale(p.id)})
   }
-  if((p.opening && p.category!=='merch') || p.category==='print') {
+  // A page of artwork is opaque, so a translucent tube starts without one.
+  if((p.opening && p.category!=='merch' && !p.polymer) || p.category==='print') {
     const page=({card90:0,cardEuro:1,sheetA3:3,sheetA4:0,sheetA5:1,sheetA6:4,cardUS:3,cardPortrait:4,badgeEvent:1,badgeClip:0,flyerDL:2,posterA2:3,bookletA5:4,cityLight:1,superSite:3,pillar:4,cityBoard:2,phone17:0,phone18Pro:1,phonePixel11:4,tabletAir:3,siteWide:1})[p.id] ?? (p.shape==='sign'?0:2)
     Object.assign(o,{pages:['a','b','c','d','e'],page,scroll:0})
   }
-  const floating=['card','pen','folder','keyring','tote','garment','badge'].includes(p.shape)||p.stand==='wall'||['tablet','phone','web'].includes(p.device)
-  if (p.device && p.device!=='web') Object.assign(o,{color:'#f8f8f8',cap:p.color,ring:'#17171b',gloss:p.id==='laptopThinkPad'?18:55})
-  const zoom=p.device==='laptop'?.78:p.board?.85:p.handle?.path ? .91 : p.shape==='sign' ? .97 : 1
+  const spread=p.style==='spread'||p.style==='magazine'
+  const lying=spread||p.style==='envelope'
+  if (lying) Object.assign(o,{pitch:-90,y:-p.opening[1]*k/2}) // an open booklet and an envelope lie flat
+  const floating=!lying&&['card','pen','folder','keyring','tote','garment','badge'].includes(p.shape)||p.stand==='wall'||['tablet','phone','watch','web'].includes(p.device)
+  if (p.device && p.device!=='web' && p.device!=='watch') Object.assign(o,{color:'#f8f8f8',cap:p.color,ring:p.detailColor||'#17171b',gloss:p.id==='laptopThinkPad'?18:55})
+  if (['laptop','monitor'].includes(p.device)) o.shine=p.device==='laptop'?22:8 // bare metal without a white spot under the lamp
+  const badge=canStrap(p.id) && badgeView(p,newBadgeStrap)
+  const zoom=badge?badge.zoom:p.device==='laptop'?.78:p.device==='watch'?.62:p.device==='monitor'?.86:p.build==='cap'?.72:p.style==='lanyard'?1.27:lying&&!spread?.76:p.board?.85:p.handle?.path ? .91 : p.shape==='sign' ? .97 : 1
   return shot(p.name,p.id,0,6,{category:productCategories[p.category],items:[o],floating,zoom,
-    px:p.device==='laptop'?-.04:p.handle ? -.08 : 0, py:p.device==='laptop'?-.055:(h*k/2-1.8)*zoom/4.92,
-    ground:o.glass?'#e9e1d6':p.category==='drink'?'#e9e1d6':p.shape==='pen'?'#e9e1d6':'#e9e1d6',
-    angle:p.shape==='pen'?66:p.handle?-16:p.profile?10:-19,elev:p.shape==='sign'?4:p.shape==='cup'?22:14,fov:20})
+    px:p.device==='laptop'?-.04:p.build==='cap'?-.05:p.handle && p.build!=='shopFront' ? -.08 : 0, py:badge?badge.py:p.device==='laptop'?-.055:p.build==='cap'?-.13:lying?spread?-.3:-.21:(h*k/2-1.8)*zoom/4.92,
+    ground:libraryGround,
+    angle:p.shape==='pen'?66:p.handle?-16:p.profile?10:-19,elev:lying?spread?42:52:p.shape==='sign'?4:p.shape==='cup'?22:14,fov:20})
 }
 // Additional arrangements use the same editable items as the editor and case picker.
 // Older drafts stored the position in the catalogue. Resolve it before showing
@@ -217,25 +233,28 @@ const variantColors = {
   book:[tones.orange, tones.pine], box:[tones.pink, tones.cream], can:[tones.yellow, tones.pink],
   bottle:[tones.navy, tones.sky], cup:[tones.cream, tones.terracotta],
 }
-const variantGrounds = { book:['yellow','slate'], box:['mist','sky'], can:['sage','mist'], bottle:['pink','slate'], cup:['orange','mist'] }
 const variants = samples.flatMap((base) => {
   const [frontColor, tiltColor] = variantColors[base.items[0].kind]
   const front = copy(base), tilt = copy(base)
-  Object.assign(front, { name: base.name + ' · Front', ground: grounds[variantGrounds[base.items[0].kind][0]], angle: 0, elev: 0, look: 'window' })
-  Object.assign(tilt, { name: base.name + ' · Floating', ground: grounds[variantGrounds[base.items[0].kind][1]], angle: -19, elev: 17,
+  Object.assign(front, { name: base.name + ' · Front', angle: 0, elev: 0, look: 'window' })
+  Object.assign(tilt, { name: base.name + ' · Floating', angle: -19, elev: 17,
     zoom: base.zoom * .88, floating: true, look: 'studio' })
-  Object.assign(front.items[0], { color: frontColor, gloss: 12 })
+  Object.assign(front.items[0], { color: frontColor, gloss: base.items[0].kind === 'cup' ? 65 : 12 })
   Object.assign(tilt.items[0], { color: tiltColor, gloss: 80 })
   return [front, tilt]
 })
+// The plain can is one tile. Its other two views stay in the list: saved picks hold a view by its number.
+const hiddenViews = new Set(variants.filter(v => v.items[0].kind === 'can'))
 function productFolder(kind) {
   const p=products[kind]
   if (vialFinishes[kind]) return 'ampoule'
   if (!p) return kind
   if (kind.startsWith('draft')) return 'custom'
+  if (p.dropper) return 'ampoule'
   if (p.shape==='keyring') return 'tag'
   if (p.category==='drink') return 'cup'
   if (p.shape==='badge') return 'badge'
+  if (p.shape==='pop') return 'bar'
   if (kind.startsWith('card')) return 'cards'
   if (p.category==='print') return 'paper'
   if (p.category==='screen') return p.device
@@ -245,16 +264,41 @@ function productFolder(kind) {
 function folderSample(key) {
   return samples.find(s=>productFolder(s.items[0].kind)===key)
 }
-Object.assign(folders,{tote:'Totes',garment:'Clothes',paper:'Sheets and brochures',badge:'Badges',cards:'Business cards',folder:'Folders',pen:'Pens',monitor:'Monitors',custom:'My sketches'})
+Object.assign(folders,{bar:'Soap and candy',band:'Wristbands',sleeve:'Earbud cases',tube:'Tubes',tote:'Totes',garment:'Clothes',paper:'Sheets and brochures',badge:'Badges',cards:'Business cards',folder:'Folders',pen:'Pens',monitor:'Monitors',watch:'Watches',custom:'My sketches'})
 const designs=[]
 function addDesign(p) {
   if(!p || products[p.id]) return
   products[p.id]=p
   designs.push(p)
-  const scene = productScene(p)
-  styleSample(scene.items[0], designs.length % 2 ? tones.orange : '#ffffff')
-  if (p.color !== '#f1f2ee') setMaterialColor(scene.items[0], 'color', p.color)
+  const scene = productScene(p), o = scene.items[0]
+  // A box lies on its back like the ready boxes. A carton with a flap on top stands on its base.
+  if (p.snug && p.style !== 'tuck') layBox(scene, o, p)
+  styleSample(o, designs.length % 2 ? tones.orange : '#ffffff')
+  if (p.color !== '#f1f2ee') setMaterialColor(o, 'color', p.color)
+  // The flap of an envelope is the same paper unless the agent gave it a color.
+  if (p.style === 'envelope') o.cap = p.trimColor === p.color ? o.color : p.trimColor
+  startFinePaper(o)
+  standDesign(scene, o, p)
   samples.push(scene)
+}
+function layBox(scene, o, p) {
+  Object.assign(o, { pitch:-90, y:(p.size[2] - p.size[1]) * productScale(p) / 2 })
+  Object.assign(scene, { angle:-24, elev:42, py:-.2, zoom:1 })
+}
+// A sketch stands the way the agent asked. A folder without a word about it comes partly open, as in the library.
+function standDesign(scene, o, p) {
+  const { fold = isFolder(o) ? newFold : null, pull, strap, openParts, ...liquid } = p.start || {}
+  Object.assign(o, liquid)
+  if (strap) setStrap(scene, o, true)
+  if (openParts) {
+    if (fold !== null) setFold(scene, o, fold)
+    return setParts(scene, o, readParts(openParts, openingOf(o).controls))
+  }
+  if (fold === null) return
+  if (!isFolder(o)) return setFold(scene, o, fold, pull)
+  o.fold = fold
+  o.yaw = foldYaw(o) - (p.open ? 0 : 35)
+  keepTurn(o)
 }
 for (const p of Object.values(products)) {
   const s = productScene(p)
@@ -275,7 +319,7 @@ function flatDeskBottom(id) {
   }
   return deskLocalBottom.get(id)
 }
-function deskSet(name, ground, camera, entries) {
+function deskSet(name, camera, entries) {
   const [mm, angle, elev, look, direction, softness, focusY=0] = camera
   const unit=4.92/mm
   const items=entries.map(([id,x,z,yaw,color,support=0,logo='',ink=2,face=1])=>{
@@ -283,6 +327,7 @@ function deskSet(name, ground, camera, entries) {
     const flat=['book','folder','card','pen'].includes(p.shape)||['phone','tablet'].includes(p.device)
     const scale=unit/productScale(p)*face
     Object.assign(o,{x:x*unit,z:z*unit,scale,height:scale,color,yaw,roll:0,logo,ink})
+    if(finePaperEligible(o)) fitScale(o,scale/face)
     if(flat) {
       const mid=(formats[id]?.[2]??3.56)*scale/2
       Object.assign(o,{pitch:-90,y:unit*support-mid-flatDeskBottom(id)*scale})
@@ -319,74 +364,96 @@ function deskSet(name, ground, camera, entries) {
     if(p.shape==='pen') o.cap=color
     return o
   })
-  const scene=shot(name,items[0].kind,0,6,{items,category:1,ground,angle,elev,look,direction,softness,focusY:focusY*unit,fov:16})
+  const scene=shot(name,items[0].kind,0,6,{items,category:1,angle,elev,look,direction,softness,focusY:focusY*unit,fov:16})
   sets.push(scene)
   covers.push({...scene,w:1720,h:1000})
 }
-deskSet('Mug and pen',grounds.yellow,[300,0,60,'studio',-32,32,20],[
+deskSet('Mug and pen',[300,0,60,'studio',-32,32,20],[
   ['mugClassic',-108,-38,0,tones.paper,0,'form',2],
   ['noteWire',51,13,0,tones.pine,0,'form',1],
-  ['penMetal',100,12,0,tones.orange,16],
+  ['penMetal',100,12,0,tones.orange,12],
 ])
-deskSet('Folder, A4 sheet and pen',grounds.pink,[466,0,72,'studio',-15,16],[
+deskSet('Folder, A4 sheet and pen',[466,0,72,'studio',-15,16],[
   ['folderPFI',-15,0,0,tones.pine,0,'Offset',1],
   ['posterA2',101,-2,0,tones.paper,.57,'Offset',2,.5],
-  ['card90',-131,70,0,tones.yellow,1.2,'O.',2],
+  ['card90',-131,70,0,tones.sand,1.2,'O.',2],
   ['penEntity',228,26,0,tones.brown],
 ])
-deskSet('Notebook set',grounds.stone,[276,0,74,'studio',68,24],[
-  ['noteWire',-40,0,0,tones.sky,0,'Studio',4],
+deskSet('Notebook set',[276,0,74,'studio',68,24],[
+  ['noteWire',-40,0,0,tones.cream,0,'Studio',4],
   ['card90',89,-35,0,tones.paper,0,'Studio',2],
   ['card90',88,25,0,tones.brown,0,'S.',4],
   ['penMetal',-132,0,0,tones.orange],
 ])
-deskSet('Business cards and pen',grounds.navy,[204,0,58,'studio',-104,32],[
-  ['card90',-52,-32,0,tones.orange,0,'alto',2],
+deskSet('Business cards and pen',[204,0,58,'studio',-104,32],[
+  ['card90',-52,-32,0,tones.sky,0,'alto',2],
   ['card90',-52,25,0,tones.cream,0,'alto',2],
-  ['card90',52,-32,0,tones.sky,0,'alto',1],
-  ['card90',52,25,0,tones.yellow,0,'alto',2],
-  ['penEntity',2,2,0,tones.paper,.5],
+  ['card90',52,-32,0,tones.navy,0,'alto',1],
+  ['card90',52,25,0,tones.paper,0,'alto',2],
+  ['penEntity',2,2,0,tones.paper],
 ])
-deskSet('Folder and business cards',grounds.slate,[413,0,54,'studio',160,23],[
+deskSet('Folder and business cards',[413,0,54,'studio',160,23],[
   ['folderClosed',-48,-12,0,tones.orange,0,'Moss',1],
   ['cardEuro',128,-55,0,tones.paper,0,'Moss',2],
-  ['cardEuro',128,9,0,tones.sky,0,'M.',2],
-  ['cardEuro',128,73,0,tones.navy,0,'Moss',1],
+  ['cardEuro',128,9,0,tones.sand,0,'M.',2],
+  ['cardEuro',128,73,0,tones.brown,0,'Moss',1],
 ])
-deskSet('Coffee and notes',grounds.orange,[242,0,86,'studio',54,38],[
-  ['noteWire',-60,-7,0,tones.yellow,0,'Grid',2],
+deskSet('Coffee and notes',[242,0,86,'studio',54,38],[
+  ['noteWire',-60,-7,0,tones.sage,0,'Grid',2],
   ['mugCamp',85,-28,0,tones.cream],
-  ['penMetal',98,56,90,tones.pine],
+  ['penMetal',98,56,90,tones.brown],
 ])
-deskSet('Field kit',grounds.beige,[381,0,58,'studio',-160,42,88],[
+deskSet('Field kit',[381,0,58,'studio',-160,42,88],[
   ['noteWire',-36,5,0,tones.sand,0,'trail',2],
-  ['mirage',104,-38,0,tones.navy,0,'trail',1],
-  ['card90',-30,55,0,tones.yellow,16,'T.',2],
+  ['mirage',104,-38,0,tones.terracotta,0,'trail',1],
+  ['card90',-30,55,0,tones.paper,12,'T.',2],
   ['penMetal',-129,-13,0,tones.brown],
 ])
-deskSet('Thermos and enamel',grounds.stone,[354,9,17,'studio',15,62,118],[
+deskSet('Thermos and enamel',[354,9,17,'studio',15,62,118],[
   ['mugCamp',-108,28,-16,tones.sky,0,'camp',2],
   ['mirage',0,-29,0,tones.paper,0,'camp',2],
   ['nalgene',87,30,12,tones.navy,0,'camp',1],
 ])
-deskSet('Workspace',grounds.yellow,[451,0,46,'studio',-60,39,40],[
+deskSet('Workspace',[451,0,46,'studio',-60,39,40],[
   ['laptopAir',-50,-42,0,tones.pine],
-  ['phone18Pro',155,-14,0,tones.mint],
-  ['penEntity',189,97,90,tones.pink],
+  ['phone18Pro',155,-14,0,tones.cream],
+  ['penEntity',189,97,90,tones.brown],
 ])
-deskSet('Two screens',grounds.pink,[335,0,62,'studio',-60,47],[
-  ['tabletAir',-50,0,0,tones.orange],
-  ['phone17',110,53,0,tones.yellow],
+deskSet('Two screens',[335,0,62,'studio',-60,47],[
+  ['tabletAir',-50,0,0,tones.pink],
+  ['phone17',110,53,0,tones.cream],
   ['penEntity',64,52,0,tones.paper],
 ])
 // Only seed catalogue items. A saved frame owns its artwork, including an empty logo slot.
+// Things that are metal in life show it: the light runs over them in long bands. The mug is enamel, so it stays.
+const metalLooks = {
+  can:{metal:100, gloss:72}, flaskCord:{metal:100, gloss:84}, mirage:{metal:100, gloss:84}, flaskHook:{metal:100, gloss:72},
+  penMetal:{metal:94}, penEntity:{metal:88}, creamJar:{metalCap:true, cap:'#c9cbcc', shine:96},
+}
+// Business cards come on a heavy designer paper with a felt grain you can see. No varnish and no foil.
+// The relief lies under the ink (spot 0), so the letters stay whole. Laid lines ran into a moire on a small tile.
+const cardPaper = {finishMap:'paper', bump:100, normalMap:300, spot:0}
+const businessCards = ['card90', 'cardEuro', 'cardSquare', 'cardPortrait', 'cardUS']
+// Some of the paper samples come on a stock that catches the light, one finish each. The plain ones beside them show the difference.
+// Varnish suits a full color and white. No metal paper: a flat lid mirrors one even spot of the room and goes gray as it turns.
+// The tuck-end box stays plain: under varnish its side mirrored the room and the orange went milky.
+const samplePapers = {
+  folderClosed:'paperCoated', magazineA4:'paperCoated', swingTag:'paperCoated',
+  boxGift:'paperCoated',
+}
+function finishSamplePaper(o) {
+  const look = samplePapers[o.kind]
+  if (look) selectPaperFinish(o, look)
+}
 function styleSample(o, color = o.color) {
   const p = products[o.kind]
   const l = o.layers.logo
   o.logo = mogupBlack
-  o.color = o.glass ? '#ffffff' : color
+  o.color = o.glass && !p.plasticTrim ? '#ffffff' : color // a film of a bag is dyed
   if (p?.shape === 'tote' || p?.shape === 'folder') o.cap = color === tones.orange ? '#ffffff' : tones.orange
   if (p?.shape === 'folder') o.ring = o.color
+  if (['carrier', 'pizza'].includes(p?.style)) o.cap = o.color // paper handles and the inside of a finger cut of the same paper
+  if (p?.shape === 'badge') o.ring = '#ffffff' // a dark holder draws a line around the card
   o.art = false
   o.caption = ''
   for (const key of extraKeys(o)) {
@@ -405,6 +472,8 @@ function styleSample(o, color = o.color) {
     const { scale: part = 1, ...place } = p.logo
     Object.assign(l, place, { sx:scale * part, sy:scale * part })
   }
+  // The mark is on the middle of the wall, below the lid.
+  if (o.kind==='jarGlass') l.y = 430
   // Droppers carry the symbol with the name, like the vials next to them.
   if (p?.dropper) {
     o.logo = swissBlack
@@ -422,6 +491,8 @@ function styleSample(o, color = o.color) {
   l.sy *= layerStretch(o.kind, l)
   stylePrintSample(o, width)
   setMaterialColor(o, 'color', o.color)
+  if (metalLooks[o.kind] && !o.glass) Object.assign(o, metalLooks[o.kind])
+  if (newBadgeStrap && canStrap(o.kind)) wearStrap(o)
   // This phone is often shown from behind, so its back carries the mark too.
   if (o.kind === 'phone18Pro') {
     o.layers.print1 = { ...transform(0, 576), sticker:true, sx:1.1, sy:1.1 }
@@ -430,56 +501,102 @@ function styleSample(o, color = o.color) {
   }
 }
 const legacyMarks = new Set(sets.map(s => s.items[0].logo))
-// The second colour is the studio backdrop. Glass keeps its own transmission.
+// The backdrop is one for all, so the product brings the color. Neighbours in the lists never share one.
 const sampleFinishes = {
-  badgeClip:[tones.pink,grounds.sky], badgeEvent:[tones.sky,grounds.graphite],
-  board6:[tones.orange,grounds.sage], cityBoard:[tones.pine,grounds.slate], cityLight:[tones.sky,grounds.yellow],
-  pillar:[tones.yellow,grounds.stone], superSite:[tones.navy,grounds.sky],
-  bookletA5:[tones.stock,grounds.pink], posterA2:[tones.stock,grounds.terracotta], flyerDL:[tones.stock,grounds.sand],
-  sheetA3:[tones.stock,grounds.sky], sheetA4:[tones.stock,grounds.sage], sheetA5:[tones.stock,grounds.slate], sheetA6:[tones.stock,grounds.yellow],
-  boxDrawer:[tones.sky,grounds.pine], boxGift:[tones.stock,grounds.terracotta], boxMailer:[tones.stock,grounds.sky],
-  boxSleeve:[tones.terracotta,grounds.pink], boxTuck:[tones.sand,grounds.sage],
-  packPillow:[tones.pink,grounds.pine], packHex:[tones.sky,grounds.navy], packGable:[tones.pine,grounds.yellow],
-  packTetra:[tones.terracotta,grounds.pink], packMilk:[tones.cream,grounds.orange], packSlope:[tones.yellow,grounds.slate], packPouch:[tones.pine,grounds.sand],
-  card90:[tones.stock,grounds.navy], cardEuro:[tones.stock,grounds.slate], cardPortrait:[tones.stock,grounds.yellow],
-  cardSquare:[tones.stock,grounds.orange], cardUS:[tones.stock,grounds.forest],
-  cupLatte:[tones.stock,grounds.sage], mugClassic:[tones.cream,grounds.sky], mugCamp:[tones.sky,grounds.navy],
-  folderClosed:[tones.stock,grounds.slate], folderPFI:[tones.stock,grounds.sky], noteWire:[tones.stock,grounds.pink],
-  keyHeart:[tones.orange,grounds.stone], keyMotel:[tones.terracotta,grounds.yellow], keyRound:[tones.sky,grounds.mist],
-  laptopAir:[tones.orange,grounds.forest], laptopAir15:[tones.mint,grounds.orange], laptopPro14:[tones.navy,grounds.yellow],
-  laptopPro16:[tones.pink,grounds.graphite], laptopThinkPad:[tones.cream,grounds.terracotta],
-  phone17:[tones.mint,grounds.sky], phone18Pro:[tones.orange,grounds.stone], phonePixel11:[tones.navy,grounds.sage],
-  siteWide:[tones.orange,grounds.brown], tabletAir:[tones.mint,grounds.sand], tabletPro13:[tones.yellow,grounds.pine],
-  flaskCord:['#e0e1e0',grounds.orange], flaskHook:['#e3e5e6',grounds.sand],
-  mirage:[tones.pine,grounds.beige], nalgene:[tones.navy,grounds.sage],
-  penEntity:[tones.pine,grounds.yellow], penMetal:[tones.orange,grounds.stone],
-  teeClassic:[tones.navy,grounds.pink],
-  sweatshirt:[tones.sand,grounds.orange],
-  polo:[tones.pine,grounds.sky],
-  hoodie:[tones.pink,grounds.pine],
-  toteCanvas:[tones.cream,grounds.terracotta], toteCotton:[tones.terracotta,grounds.beige],
+  badgeClip:tones.pink, badgeEvent:tones.sky,
+  board6:tones.brick, cityBoard:tones.pine, cityLight:tones.sky, pillar:tones.yellow, superSite:tones.navy,
+  bookletA5:tones.stock, posterA2:tones.stock, flyerDL:tones.pink,
+  sheetA3:tones.pink, sheetA4:tones.sage, sheetA5:tones.orange, sheetA6:tones.sky,
+  boxDrawer:tones.sky, boxGift:tones.paper, boxMailer:tones.sand, boxSleeve:tones.terracotta, boxTuck:tones.orange,
+  packPillow:tones.pink, packHex:tones.yellow, packGable:tones.pine,
+  packTetra:tones.terracotta, packMilk:tones.sky, packSlope:tones.yellow, packPouch:tones.pine,
+  card90:tones.yellow, cardEuro:tones.navy, cardPortrait:tones.sage, cardSquare:tones.sand, cardUS:tones.sky,
+  cupLatte:tones.stock, mugClassic:tones.cream, mugCamp:tones.sky,
+  folderClosed:tones.pine, folderPFI:tones.navy, noteWire:tones.yellow,
+  keyHeart:tones.brick, keyMotel:tones.navy, keyRound:tones.sky,
+  laptopAir:tones.pink, laptopAir15:tones.mint, laptopPro14:tones.navy, laptopPro16:tones.orange, laptopSurface:tones.sky, laptopThinkPad:tones.cream,
+  phone17:tones.mint, phone18Pro:tones.orange, phonePixel11:tones.navy,
+  siteWide:tones.orange, tabletAir:tones.yellow, tabletPro13:tones.mint,
+  bagPaper:tones.orange, envelopeDL:tones.stock, brochureOpen:tones.stock, lanyardHook:tones.yellow, stickerRound:tones.orange,
+  flaskCord:'#e0e1e0', flaskHook:'#e3e5e6', mirage:tones.pine, nalgene:tones.navy,
+  penEntity:tones.brick, penMetal:tones.navy,
+  teeClassic:tones.navy, sweatshirt:tones.cream, polo:tones.pine, hoodie:tones.navy,
+  toteCanvas:tones.cream, toteCotton:tones.terracotta,
+  stickerCloud:tones.pink, stickerOval:tones.yellow, stickerPlaque:tones.pine, stickerScallop:tones.sky, stickerSeal:tones.brick, stickerSquare:tones.navy,
+  magazineA4:tones.brick, magazineOpen:tones.stock, posterFrame:tones.sky, posterFrameMat:tones.yellow,
+  swingTag:tones.brick, card5x7:tones.pink, envelopeA7:tones.stock, plasticCard:tones.orange, plasticCardChip:tones.navy,
+  monitor27:tones.sky, watch46:tones.yellow, aBoard:tones.orange, rollUp:tones.pink, signRound:tones.navy, capSnapback:tones.orange, boxPizza:tones.brick,
+  shopFront:'#1f4dff',
 }
-const glassGrounds = {
-  bordeaux:grounds.mist, steinie:grounds.stone, officina:grounds.mist, mugGlass:grounds.yellow, cupGlass:grounds.stone,
-  glassCase:grounds.graphite, glassPanel:grounds.mist, ampoule:grounds.mist, ampouleSatin:grounds.beige, ampouleRibs:grounds.graphite,
-  dropperRound:grounds.slate, dropperHeavy:grounds.stone, flaskStrainer:grounds.pine,
-}
+const sampleZooms = { pouchSpout:1.2, soapBar:.78, creamTube:1.15,
+  pumpBottle:1.15, balmStick:1.15, creamJar:.78, gummy:.7, envelopeA7:.67, lollipop:1.35, budsCase:.85, wristband:.9,
+  bagCoffee:1.12, pouchFlat:1.16, posterFrame:1.15, posterFrameMat:1.15, swingTag:1.29, watch46:.78, rollUp:1.1 }
+const sampleShifts = { soapBar:-.12, gummy:-.08 }
 const vialIndex = samples.findIndex(s=>s.items[0].kind==='ampoule')
 for (const [i,s] of samples.entries()) {
   const o=s.items[0], p=products[o.kind]
   if (vialFinishes[o.kind]) {
     samples[i]=materialSample(vialFinishes[o.kind])
-    samples[i].ground=glassGrounds[o.kind]
     continue
   }
-  const [color, ground] = sampleFinishes[o.kind] || [o.color, glassGrounds[o.kind] || s.ground]
-  s.ground = ground
-  styleSample(o, color)
-  if (p?.shape==='block') {
+  styleSample(o, sampleFinishes[o.kind])
+  finishSamplePaper(o)
+  // Two posts hold the clip above this badge. White ones were lost on the backdrop, and the clip hung apart.
+  if (o.kind==='badgeEvent') o.ring = '#d9dbde'
+  // From the front an envelope looks like a card. A second one lies with its flap up.
+  if (p?.style==='envelope') {
+    o.cap = o.kind==='envelopeA7' ? tones.pink : tones.orange
+    const back = copy(o)
+    Object.assign(o, { x:-.3, z:1.3 })
+    Object.assign(back, { x:.3, z:-1.3, pitch:90, yaw:180, y:o.y + p.size[2] * productScale(p) })
+    s.items.push(back)
+  }
+  if (p?.shape==='block' && !p.frost) {
     Object.assign(o,{color:p.color,glassBlur:60,gloss:85,refraction:60})
     Object.assign(s,{look:'gallery',angle:-18,elev:10,zoom:.97})
   }
+  // These two open upwards, so they lie on the bottom with the mark on the lid.
+  if (['boxMailer','boxGift','boxPizza'].includes(o.kind)) layBox(s, o, p)
+  // Soap and candy lie on the table with the mark up.
+  if (p?.shape==='bar' || p?.shape==='pop') {
+    Object.assign(o, { pitch:-90, y:(p.size[2] - p.size[1]) * productScale(p) / 2 })
+    Object.assign(s, { angle:-24, elev:48, py:-.2, zoom:1 })
+  }
+  // A round body turns its print to the camera, so every line stands on the middle of what is seen.
+  if (['creamTube','wristband','creamJar','pumpBottle','balmStick'].includes(o.kind)) o.yaw = s.angle
+  if (o.kind==='jarGlass') o.yaw = 10
+  // From the front a pyramid is a flat triangle. Two faces show its shape.
+  if (p?.style==='tetra') s.angle = 35
+  // A pen lies on the table across the whole diagonal of the frame, the mark up and the clip clear of the table.
+  // The polish draws one long line on it.
+  if (p?.shape==='pen') {
+    const [thick, long] = productSize(p)
+    Object.assign(o, { yaw:-159.3, pitch:-20, roll:90, gloss:88, y:(thick - long) * productScale(p) / 2 })
+    Object.assign(s, { angle:-24, elev:55, px:.022, py:-.356, zoom:2.05, floating:false })
+    keepTurn(o)
+  }
+  // Small and tall things fill the card as their neighbors do.
+  const zoom = sampleZooms[o.kind]
+  if (zoom) Object.assign(s, { zoom, py:o.pitch ? sampleShifts[o.kind] ?? s.py : (productSize(p)[1] * productScale(p) / 2 - 1.8) * zoom / 4.92 })
   if (o.kind==='box') Object.assign(o,{finishMap:'paper',bump:55,normalMap:30,spot:80})
+  // The sets keep their flat folders.
+  if (isFolder(o)) {
+    o.fold = newFold
+    // A folder stands on its lower edge: the shadow shows the fold and the thickness.
+    s.floating = false
+    // The camera of a sample looks from the left: the cover with the artwork turns to it, not the empty back.
+    o.yaw = foldYaw(o) - (products[o.kind].open ? 0 : 35)
+    keepTurn(o)
+  }
+}
+// The zip bag is clear, so it comes with something inside: two keyrings in their real size.
+// The bag waves: back on the left, forward on the right. The keyrings follow it and stay between the films.
+{
+  const bag = samples.find(s => s.items[0].kind === 'bagSlider')
+  for (const [kind, x, y, z, yaw, roll] of [['keyHeart', -.85, .102, -.045, -3.5, 14], ['keyDisc', .75, .17, .04, 0, -12]]) {
+    const o = copy(samples.find(s => s.items[0].kind === kind).items[0]), size = modelScale('bagSlider') / modelScale(kind)
+    bag.items.push(Object.assign(o, { x, y, z, yaw, roll, scale:size, height:size }))
+  }
 }
 for (const s of [...variants, ...sets]) {
   for (const o of s.items) styleSample(o)
@@ -492,9 +609,298 @@ for (const set of stationerySets()) {
 // The catalogue is a collection of seeds, not live projects. Match clicking the
 // existing White Studio chip on every seed, including compositions with a hand-
 // placed key. Do not normalize on open/copy/insert, which belong to the user.
-for (const seed of [...samples, ...variants, ...sets, ...covers]) applyLightPreset(seed, defaultLightPreset)
+// The library scenes are tuned on this preset, so it does not follow the default of a new frame.
+for (const seed of [...samples, ...variants, ...sets, ...covers]) applyLightPreset(seed, 'white')
+// One main light source for a library scene: the lamps and the HDRI together wash each other out.
+const libraryLights = {
+  // Signs and screens turn one plain face to the camera. Turned aside, the long lights keep the frame dark
+  // with one clean line on the post and still light the face to its full color.
+  flat: {hdri: 'strips', iblPower: 230, turn: 25},
+  // At this strength the color on a screen is the color of the artwork.
+  screen: {hdri: 'strips', iblPower: 212, turn: 25},
+  // A page has no frame to reflect anything, so it takes the large softbox.
+  page: {hdri: 'key', iblPower: 165},
+  // Two long clean lines on the wall of a can or a bottle.
+  metal: {hdri: 'strips', iblPower: 190},
+  // A pen is too thin for two lines: one large softbox beside it gives a single line from the button to the tip.
+  // The shadow falls across the pen and stays close to it, so the eye sees the table.
+  pen: {hdri: 'key', iblPower: 300, turn: -116, direction: -90, softness: 10},
+  // The same lines beside glass leave its edge thin and dark. A bright field behind it draws a white fringe.
+  glass: {hdri: 'strips', iblPower: 190},
+  // A laptop and a monitor: a lamp from the upper left gives every side its own tone, and two near lamps shade the side itself.
+  // A map alone lights a flat side evenly, so here it only fills.
+  solid: {look: 'workbench', hdri: 'roomtone', iblPower: 60, power: 170, mapShadow: false},
+  // Paper on a table: a low lamp grazes the fibre and the fold and throws a soft shadow from a card or a pen.
+  // The map only fills, evenly: a map with a light of its own casts no shadow of one thing on another.
+  table: {hdri: 'roomtone', iblPower: 85, power: 290, direction: 0, keyHeight: 21, softness: 90, mapShadow: false},
+}
+// Scenes that need the light of another group: a steel cap on a plastic vial, a cup in the shade of its own lid.
+const libraryLightGroups = {
+  '50 ml vial · Ribbed plastic': 'glass',
+  'Badge, notebook and cup': 'metal',
+  'Thermos and enamel': 'metal',
+  'Wooden keyring': 'metal',
+}
+// Single scenes where the light of the group needs another strength or, in turn, another angle to the camera.
+const libraryLightTurns = {
+  // Flat glass is gray until one of the long lights stands in its reflection.
+  // On the case this turn lights the top, the floor and one side. On the panel it lights the edge and runs out across the front.
+  'Glass case': {turn: 115, iblPower: 140},
+  'Glass panel': {turn: -54, iblPower: 130},
+  // The floor barely colors the gray frame and posts.
+  'City board 3.7 × 2.7 m': {bounce: 4},
+  // The long lights stand in both screens here and wash them out. The softbox from the other side leaves the glass clear.
+  'Two smartphones': {hdri: 'key', iblPower: 170, turn: 30},
+  // The split ring is thin brass: the softbox lights it all around and shows the wood of the edge.
+  'Wooden keyring': {hdri: 'key', iblPower: 255, turn: -65},
+  // Steel, enamel and matte plastic together: this map keeps a clean dark edge on the steel in the editor and in a render.
+  // The floor barely colors the objects, or the steel turns green.
+  'Thermos and enamel': {hdri: 'side', iblPower: 165, turn: 25, bounce: 4, keyHeight: 68},
+  'Shop front with a light box': {keyHeight: 66},
+  // The lamp faces the disc: from above it saw the dark rim as well, and the shadow split into two colors.
+  'Round wall sign': {direction: 34, keyHeight: 50, softness: 90},
+  // A high lamp keeps the shadow of the lid at the lid, or it hangs over the phone on its own.
+  'Workspace': {keyHeight: 72, power: 230, softness: 80},
+  'Two screens': {keyHeight: 66, softness: 100},
+  'Badge, notebook and cup': {iblPower: 142, turn: -12},
+  'Heavy-base dropper bottle': {iblPower: 145},
+  // A pen lies on the floor, so a small lamp draws a hard toothed shadow of its clip.
+  'Aluminum ballpoint pen': {softness: 75},
+  'Metal ballpoint pen': {softness: 75},
+  // One paint looks the same on every object: these turn away from the lamp or scatter it more than a flat sheet does.
+  'Frosted slider bag': {iblPower: 240},
+  'Monitor 27″': {power: 240, iblPower: 72},
+  'Roll-up banner': {iblPower: 202},
+}
+function libraryLightGroup(s) {
+  if (libraryLightGroups[s.name]) return libraryLightGroups[s.name]
+  if (s.items.some(o => o.glass)) return 'glass'
+  if (s.items.every(o => o.kind === 'siteWide')) return 'page'
+  if (s.items.every(o => products[o.kind]?.shape === 'pen')) return 'pen'
+  // A phone or a tablet in the air shows its screen, from behind it is metal. A sign is metal only in its frame.
+  if (s.floating && Math.abs(s.angle || 0) < 90 && s.items.every(o => products[o.kind]?.category === 'screen')) return 'screen'
+  if (s.items.every(o => o.metal >= 32 && (products[o.kind]?.category !== 'screen' || s.floating) && products[o.kind]?.category !== 'outdoor')) return 'metal'
+  const solid = s.items.some(o => ['box', 'cup', 'bottle'].includes(productFolder(o.kind)))
+  if (products[s.items[0].kind]?.category === 'outdoor') return 'flat'
+  return s.elev >= 40 && !solid ? 'table' : 'solid'
+}
+// The light of a product photographer, one set-up per material. Every angle is counted from the camera, so it is the same from any side.
+// key: azimuth, height and power of the lamp. box: a softbox, [azimuth, height, width, power, shape]. rim: a card behind the edge,
+// [azimuth, height, width, power]. fill: the even map around.
+const libraryRigs = {
+  // Glaze: a narrow strip beside the artwork.
+  glaze: {key: [-12, 60, 150], box: [-45, 20, 14, 140, 'strip'], fill: 64},
+  // Paper and card: a wide softbox runs over the lacquer, matte paper takes a clean even light.
+  print: {key: [-60, 44, 300], box: [88, 60, 64, 300], fill: 62, lightCard: 0},
+  // Boxes: three sides, three tones.
+  box: {key: [-52, 57, 140], box: [-53, 10, 40, 25], rim: [95, 10, 14, 30], fill: 70, lightCard: 0, softness: 60},
+  // Metal: the lamp only throws the shadow, wide cards draw the bright and the dark bands.
+  metal: {key: [-20, 60, 12], box: [-40, 8, 145, 28, 'strip'], rim: [42, 8, 145, 24], fill: 46, hdri: 'rim', bounce: 0, lightCard: 0},
+  // Glass: the long lines of the map keep its edge thin and dark, the lamp only throws the shadow.
+  // A stronger lamp or an even map turns the edge white, and a handle melts into the floor.
+  glass: {key: [-155, 58, 4], box: [-60, 15, 10, 0, 'strip'], fill: 190, hdri: 'strips'},
+  // Phones and tablets: a line along the metal frame, the screen stays clear.
+  screen: {key: [-40, 60, 110], box: [-60, 30, 14, 140, 'strip'], rim: [110, 10, 14, 160], fill: 125},
+  // Fabric: a low lamp from the side draws the folds, a card behind lifts the edge.
+  cloth: {key: [-64, 48, 300], box: [-90, 25, 25, 260], rim: [126, 18, 25, 140], fill: 56},
+  // A layout seen from above: the lamp stands behind it and the shadows fall to the viewer.
+  layout: {key: [-140, 62, 156], box: [-140, 20, 45, 20], fill: 40, softness: 60},
+  // Soft plastic: the lamp behind shines through the thin edges.
+  soft: {key: [-140, 64, 80], box: [-20, 40, 60, 45], fill: 92, lightCard: 0},
+}
+const libraryRigKinds = {
+  glaze: 'cup mugCamp mugClassic cupLatte bottle nalgene',
+  metal: 'can',
+  layout: 'envelopeA7 envelopeDL brochureOpen magazineOpen',
+  box: 'book noteWire',
+}
+const libraryRigScenes = {
+  layout: ['Notebook set', 'Folder, A4 sheet and pen', 'Business cards and pen', 'Folder and business cards',
+    'Folder, brochure and sheets', 'Mug and pen', 'Coffee and notes', 'Field kit', 'Gift box, folder and key tag'],
+  box: ['Notebook and bottle', 'In the air', 'Notebooks in two sizes', 'Pouch, cup and mug', 'Mug and brochures'],
+  metal: ['Three flavors'],
+  glaze: ['Two bottles', 'Coffee set', 'Opal glass cream jar 50 ml'],
+}
+// These keep the light picked for them before: flat glass, steel, a chrome cap and a thin pen are gray without its long lines,
+// and wood with thin brass, steel with enamel and a hanging badge have a light of their own.
+const libraryRigSkips = ['Glass case', 'Glass panel', 'Frosted cosmetic bag', 'Frosted slider bag', 'Wooden keyring',
+  'Screen cascade', 'Workspace', 'Two screens', 'Two smartphones', 'Smart watch 46 mm', 'Thermos and enamel', 'Badge, notebook and cup',
+  'Steel bottle with a cord 750 ml', 'Aluminum bottle with a carabiner 750 ml', 'Insulated bottle 500 ml', 'Monitor 27″',
+  'Aluminum ballpoint pen', 'Metal ballpoint pen', '50 ml vial', '50 ml vial · Frosted glass', '50 ml vial · Ribbed plastic',
+  'Heavy-base dropper bottle']
+// Single scenes where the set-up of the group needs another strength or angle.
+const libraryRigTurns = {
+  // The box stands a little to the left, so its shadow ends inside a cropped folder picture.
+  'Box': {px: -.04},
+  // Straight from the front the strip has to stand further aside, or it runs over the artwork.
+  'Mug · Front': {box: [-95, 20, 14, 160, 'strip'], lightCard: 0},
+  // A glossy mug takes one narrow line beside the artwork, without the wide card of the lamp across it.
+  'Mug': {box: [-70, 20, 14, 260, 'strip'], lightCard: 0},
+  'Mug · Floating': {box: [-70, 20, 14, 260, 'strip'], lightCard: 0},
+  'Classic mug': {box: [-70, 20, 14, 260, 'strip'], lightCard: 0},
+  // A lid and a rim draw a jagged line on the wall under them, unless the lamp is low and wide.
+  'Enamel mug': {key: [-45, 46, 140], box: [-70, 20, 14, 260, 'strip'], lightCard: 0, softness: 100},
+  'Takeaway coffee cup': {key: [-45, 46, 140], softness: 100, px: -.07},
+  // From the front the shadow hides behind a bottle, so the lamp goes to the side.
+  'Bottle': {key: [-45, 55, 190], fill: 74},
+  'Bottle · Front': {key: [-45, 55, 190], fill: 74},
+  'Wide-mouth sports bottle 946 ml': {key: [-45, 55, 190], fill: 74},
+  'Two bottles': {key: [-45, 55, 190], fill: 74},
+  // The metal lid needs a line to reflect, the opal body a gentle lamp.
+  'Opal glass cream jar 50 ml': {key: [-45, 55, 96], box: [-45, 20, 12, 125, 'strip'], fill: 60},
+  // The floor gives the bottom of a bare can back its light.
+  'Can': {key: [-45, 56, 16], bounce: 8},
+  'Three flavors': {key: [-45, 56, 16], box: [-40, 8, 145, 42, 'strip'], rim: [42, 8, 145, 38], fill: 62, bounce: 14},
+  // Three sides, three tones, and the print on the bright one.
+  'Stand-up zip pouch': {key: [-48, 52, 185], box: [-95, 15, 16, 260, 'strip'], rim: [100, 10, 14, 90], fill: 62},
+  'Gable box with handle': {key: [-35, 42, 275], fill: 56},
+  'Kraft mailer box': {key: [-55, 50, 235], box: [-95, 20, 25, 40], fill: 48},
+  'Pizza box 33 cm': {key: [-55, 50, 235], box: [-95, 20, 25, 40], fill: 48},
+  'Sleeved mailer box': {key: [-35, 56, 240], box: [-110, 10, 40, 0], fill: 48},
+  'Slide-out box': {key: [-52, 64, 205], fill: 76, px: .05},
+  // The print is on the bright side, the other one goes a deep orange.
+  'Tuck-end box': {key: [-37, 55, 235], box: [-110, 10, 40, 0], rim: [95, 10, 14, 0], fill: 66},
+  'Hexagon petal box': {key: [-52, 57, 158]},
+  'Magnetic gift box': {key: [-52, 57, 130]},
+  // Pale cloth burns out before the folds of a dark one are lit.
+  'Snapback cap': {key: [-35, 48, 185], box: [-90, 25, 25, 90], fill: 66},
+  'Sweatshirt': {key: [-64, 48, 215], box: [-90, 25, 25, 150]},
+  'Canvas tote': {key: [-46, 48, 225], box: [-90, 25, 25, 20], fill: 70, softness: 90},
+  'Cotton tote': {key: [-30, 45, 320], box: [-90, 25, 25, 150], fill: 110},
+  // A strong lamp turns yellow into lemon.
+  'Pocket folder': {key: [-30, 50, 140], softness: 95, fill: 56},
+  'Lanyard': {key: [-10, 25, 190], box: [88, 60, 64, 0], fill: 84},
+  // The next ones fill their frame: a higher lamp, and the shadow ends inside the picture.
+  'Framed poster 50 × 70': {key: [-50, 64, 300]},
+  'Framed print with a mat': {key: [-50, 64, 300]},
+  'Magazine A4': {key: [-55, 50, 290]},
+  'Polo shirt': {key: [-60, 54, 300]},
+  'Lotion bottle 8 oz': {key: [-70, 62, 95], fill: 88},
+  'Twist-up balm stick': {key: [-70, 62, 95], fill: 88},
+  'Cream tube 50 ml': {key: [-60, 60, 110], box: [-20, 40, 60, 20], fill: 84},
+  'Frosted tea bottle 650 ml': {key: [-120, 66, 4]},
+  'Embossed glass bottle 1 L': {key: [-120, 64, 4]},
+  'Glass mug': {key: [-60, 62, 4]},
+  'Water glass': {key: [-60, 64, 4]},
+  'Folder': {key: [-50, 66, 320]},
+  // A lamp from the side and a wide softbox blow the felt grain up into noise. Nearer to the camera it stays fine.
+  ...Object.fromEntries(['Business card 88.9 × 50.8 mm', 'Business card stack 90 × 50', 'Rounded business card 85 × 55',
+    'Square business card · 65 × 65', 'Portrait business card · 50 × 90'].map(name => [name, {key: [-20, 42, 215], box: [88, 60, 64, 0], fill: 84}])),
+  // White paper takes the whole lamp.
+  'A5 brochure 148 × 210': {key: [-60, 50, 245]},
+  'A2 poster 420 × 594': {key: [-60, 44, 245]},
+  // The lamp stands aside of the front, so the ring throws no shadow across it. The map lights the front instead.
+  'Clip badge · 90 × 60': {key: [-85, 40, 300], softness: 100, fill: 72},
+  'Event badge · 90 × 120': {key: [-60, 50, 280], softness: 100},
+  'A7 envelope 133 × 184': {key: [-140, 62, 160]},
+  'DL envelope 110 × 220': {key: [-140, 62, 160]},
+  // From the side the two halves of the spread get a different tone, so the fold is seen.
+  'Open brochure 148 × 210': {key: [-90, 36, 225], fill: 42, softness: 85},
+  'Open magazine A4': {key: [-90, 36, 225], fill: 42, softness: 85},
+  'Heart keyring': {key: [-95, 30, 300], softness: 100, fill: 80},
+  // The lamp near the camera leaves the back of a turned-up corner a little gray, or it melts into the floor.
+  ...Object.fromEntries(['Cloud', 'Oval', 'Plaque', 'Round', 'Scalloped', 'Seal', 'Square']
+    .map(name => [name + ' sticker' + (name === 'Round' ? ' 60' : ''), {key: [-20, 42, 215], box: [88, 60, 64, 0], fill: 84}])),
+  'Soap bar': {key: [-140, 64, 50], fill: 84},
+  // Seen from above: a tall mug and a glossy pocket need the lamp nearer to the camera.
+  'Folder, A4 sheet and pen': {key: [-60, 62, 175], fill: 58},
+  'Business cards and pen': {key: [-140, 62, 160]},
+  // Higher still, or the handle leaves a black spot on the notebook.
+  'Mug and pen': {key: [-60, 72, 185], fill: 67, softness: 100},
+  // From the side the brochure cuts the mug in two with its shadow.
+  'Mug and brochures': {key: [10, 50, 150], softness: 100},
+  // Almost overhead: the wall of the mug throws no shadow across its own bottom.
+  'Coffee and notes': {key: [-60, 84, 80], fill: 112, softness: 100},
+  'Coffee set': {key: [-40, 57, 150], box: [-70, 20, 14, 260, 'strip'], lightCard: 0},
+}
+function libraryRig(s) {
+  const [{kind}] = s.items, p = products[kind]
+  if (libraryRigSkips.includes(s.name) || p?.category === 'outdoor' || kind === 'siteWide') return
+  const named = Object.keys(libraryRigScenes).find(key => libraryRigScenes[key].includes(s.name))
+  if (named || s.items.length > 1 && s.items.some(o => o.kind !== kind)) return named
+  const listed = Object.keys(libraryRigKinds).find(key => libraryRigKinds[key].split(' ').includes(kind))
+  if (listed) return listed
+  if (s.items[0].glass || productFolder(kind) === 'ampoule') return 'glass'
+  if (p?.device === 'laptop') return
+  if (['phone', 'tablet'].includes(p?.device)) return 'screen'
+  if (['garment', 'tote'].includes(p?.shape)) return 'cloth'
+  if (p?.polymer) return 'soft'
+  return productFolder(kind) === 'box' ? 'box' : 'print'
+}
+function rigLibraryScene(s, name) {
+  // A box turned to the left shows its printed side to the other side, so the lamps change sides with it.
+  // Straight from the front the lamp stands closer to the camera, or the print is in the shade.
+  const angle = s.angle || 0, side = name === 'box' && angle < 0 ? -1 : 1
+  const {key, box, rim, fill, ...rest} = {...libraryRigs[name], ...(name === 'box' && !angle && {key: [-30, 50, 200]}), ...libraryRigTurns[s.name]}
+  const turn = (azimuth, mirror = side) => (angle + azimuth * mirror + 900) % 360 - 180
+  // 53.3: how far to the left of the camera the lamp of the white preset stands.
+  Object.assign(s, {ground: libraryGround, colorView: 'neutral', hdri: 'roomtone', iblPower: fill, iblAngle: turn(0), mapShadow: false,
+    direction: turn(key[0] * side + 53.3, 1), keyHeight: key[1], power: key[2], bounce: 14, shadowFade: 85,
+    sidePanel: true, panelAzimuth: turn(box[0]), panelHeight: box[1], panelWidth: box[2], panelPower: box[3], panelShape: box[4] || 'box'},
+  rim && {edgePanel: true, edgeAzimuth: turn(rim[0]), edgeHeight: rim[1], edgeWidth: rim[2], edgePower: rim[3]}, rest)
+}
+function lightLibraryScene(s) {
+  const group = libraryLightGroup(s)
+  // Seen from the left, the side with the artwork turns away from the lamp. The lamp follows it.
+  const follow = group === 'solid' && (s.angle || 0) <= 0 ? {power: 200, direction: s.angle ? 22 : 0} : {}
+  // Glaze and lacquer beside a lamp need two thin lines to reflect. On paper and card the lines would only fill the shaded side.
+  const shiny = ['solid', 'table'].includes(group) && s.items.some(o => o.kind !== 'cupLatte' && ['cup', 'bottle'].includes(productFolder(o.kind)))
+  const {turn = 0, ...light} = {...libraryLights[group], ...(shiny && {hdri: 'line'}), ...follow, ...libraryLightTurns[s.name]}
+  // The softboxes stand around the camera, so the light on the object is the same from any side.
+  // Where the map lights the object, the lamp only throws the shadow. High up it keeps the shadow short, inside the card.
+  Object.assign(s, {ground: libraryGround, power: 0, mapShadow: true, keyHeight: 58, bounce: 14, colorView: 'neutral', iblAngle: ((s.angle || 0) + turn + 540) % 360 - 180}, light)
+}
+function lightSeed(s) {
+  const rig = libraryRig(s)
+  if (rig) rigLibraryScene(s, rig)
+  else lightLibraryScene(s)
+}
+for (const seed of [...samples, ...variants, ...sets, ...covers]) lightSeed(seed)
+// The glass of the jar is not ready to be shown: no card yet, the model itself works.
+hiddenViews.add(samples.find(s => s.items[0].kind === 'jarGlass'))
+const shelfSamples = () => samples.filter(s => !hiddenViews.has(s))
+// On a light backdrop a shadow parts the object from it, so these stand. They keep the light picked for them in the air.
+for (const s of samples) {
+  const kind = s.items[0].kind, p = products[kind]
+  if (['ampoule', 'phone', 'tablet'].includes(productFolder(kind)) || ['tote', 'garment'].includes(p?.shape) || p?.stand === 'wall' ||
+    ['posterA2', 'sheetA4', 'flyerDL', 'card90'].includes(kind)) s.floating = false
+}
+// The lowest point of these is a little off the zero of their model: round soles, feet, hems. A soap bar lay half a unit under the table.
+// The library puts that point on the floor. The camera of a lying one follows it, so the frame stays the same.
+const librarySoles = {
+  watch46:.00948, capSnapback:.00511, aBoard:.00285, bagCoffee:.00075, pouchFlat:.00066, budsCase:-.00179, packPouch:-.00121,
+  sweatshirt:-.00245, hoodie:-.00217, phone18Pro:-.00047, phone17:-.00048, phonePixel11:-.00047, tabletAir:-.00029, tabletPro13:-.00025,
+}
+const libraryLying = { soapBar:[-.52313, .0501], gummy:[-.42193, .0374], lollipop:[-1.0947, .1535] }
+// Two leaning things of the sets: [set, number of the thing, lowest point].
+for (const [name, i, low] of [['Mug and brochures', 6, .00539], ['Pouch, cup and mug', 6, -.00073]])
+  sets.find(s => s.name === name).items[i].y -= low
+const seated = new Set() // a set and its cover share the things
+for (const s of [...samples, ...variants, ...sets, ...covers]) if (!s.floating) for (const o of s.items) {
+  const [low, pan] = libraryLying[o.kind] || [o.pitch || o.roll || Math.abs(o.y) > .0011 ? 0 : librarySoles[o.kind] || 0]
+  if (low && !seated.has(o)) o.y = +(o.y - low * o.height).toFixed(5)
+  seated.add(o)
+  if (pan) s.py += pan
+}
+// Glass vessels of the library stand filled: how full and the color.
+const libraryLiquids = {
+  ampoule: [78, '#ff9a9f'], ampouleSatin: [78, '#ffc470'], dropperHeavy: [75, '#f0962e'], dropperRound: [75, '#a5d8ff'],
+  cupGlass: [72, '#ffffff'], mugGlass: [75, '#eb9a3c'],
+  bordeaux: [88, '#ff9a80'], flaskStrainer: [80, '#e39a55'], officina: [88, '#f5a03a'], steinie: [88, '#ffffff'],
+}
+for (const seed of [...samples, ...variants, ...sets, ...covers]) for (const o of seed.items) {
+  const [liquidLevel, liquidColor] = libraryLiquids[o.kind] || []
+  if (liquidLevel && takesLiquid(o)) Object.assign(o, {liquid: true, liquidLevel, liquidColor})
+}
 // Only templates and their built-in arrangements are authored here. Never run on load/restore of a saved case.
 for(const scene of [...samples,...variants,...sets,...covers])for(const o of scene.items){
+  startFinePaper(o)
+  // Alone it also shows the edge of a thick sheet. In a set the cards lie at heights measured for the usual one,
+  // and they are small there: the full grain would read as noise.
+  if(businessCards.includes(o.kind))Object.assign(o,cardPaper,scene.items.length===1?{paper:.8}:{normalMap:90})
+  raiseInk(o)
+  // A clear glaze: the softbox stands in it as a sharp window.
+  if(o.kind==='mugClassic')o.gloss=100
   const p=products[o.kind]
   if(!p)continue
   if(['book','folder','box','badge','sign','tote','garment','device'].includes(p.shape))o.physicalParts=1
@@ -502,7 +908,11 @@ for(const scene of [...samples,...variants,...sets,...covers])for(const o of sce
     selectTextile(o,'linen') // the same physically-scaled plain weave, with a coarser canvas yarn
     Object.assign(o,p.id==='toteCanvas'?{texScale:138,texBump:73,texSheen:22}:{texScale:82,texBump:43,texSheen:21})
   }
-  if(p.shape==='garment'&&!activeTextileId(o))selectTextile(o,p.textile)
+  if(p.shape==='garment'&&!activeTextileId(o)){
+    // Brushed fleece: fine enough to read as plain color from afar and as yarn up close.
+    if(['hoodie','sweatshirt'].includes(p.id)){selectTextile(o,'wool');Object.assign(o,{texScale:95,texBump:120,texSheen:10})}
+    else selectTextile(o,p.textile)
+  }
 }
 let category = 0, folder = '', landing = true, allCases = false, myCases = false, myDrafts = false, compactLibrary = false
 const emptyLibraryDemo = copy(projects[0])
@@ -515,12 +925,14 @@ const idleScene = () => {
 
 // An empty workspace opens with three materials at their best. A click opens exactly the scene on the tile.
 const featured = [
-  ['ampoule', () => tr('materialLibrary.glass'), {}, {zoom:.76, ground:grounds.stone}],
-  ['can', () => tr('app.metal'), {color:'#d9dde3', metal:100, gloss:88}, {zoom:.74, angle:0, elev:12, ground:grounds.sand}],
-  ['phone18Pro', () => builtInName('Satin'), {cap:'#ff8a4c'}, {zoom:.8, angle:158, elev:6, ground:grounds.stone}],
-].map(([kind, label, item, view]) => {
+  ['ampoule', () => tr('materialLibrary.glass'), {}, {zoom:.76}],
+  ['can', () => tr('app.metal'), {color:'#d9dde3', logo:mogupBlack, metal:100, gloss:88}, {zoom:.74, angle:0, elev:12}],
+  ['phone18Pro', () => builtInName('Satin'), {cap:'#ff8a4c'}, {zoom:.8, angle:158, elev:6}],
+].map(([kind, label, item, view, light]) => {
   const s = copy(samples.find(s => s.items[0].kind === kind))
-  Object.assign(s, {w:1500, h:1000, px:0, py:0, look:'white', bg:6, floating:true}, view)
+  Object.assign(s, {w:1500, h:1000, px:0, py:0, bg:6, floating:true}, view)
+  lightSeed(s)
+  Object.assign(s, {floating:false}, light)
   Object.assign(s.items[0], item)
   setMaterialColor(s.items[0], 'cap', s.items[0].cap)
   return {s, label}
@@ -532,11 +944,11 @@ const popularKinds = ['card90','flyerDL','sheetA4','folderPFI','box','cup',
 function productGrid(action) {
   return (
     '<div class="products">' +
-    samples
+    shelfSamples()
       .map((s) =>
         btn(
           action + ':' + s.items[0].kind,
-          '<img alt="" src="' + thumb(s) + '"><span>' + esc(builtInName(s.name)) + '</span>',
+          '<img alt="" src="' + thumb(s) + '"><span>' + tileName(builtInName(s.name)) + '</span>',
           'product',
         ),
       )
@@ -553,15 +965,21 @@ function libraryMenuLabel() {
 function libraryQuery() {
   return $('#librarySearch')?.value.trim().toLowerCase() || ''
 }
+// A size is one word however it is typed: 90 × 60, 90x60 or 90 x 60. \u0445 is the x of a Russian keyboard.
+const joinSizes = text => text.replace(/(\d)\s*[x×\u0445](?=\s*\d|\s*$)\s*/g, '$1×')
 function matchesMockup(scene, query) {
   const terms = [scene.name, builtInName(scene.name)]
   for (const {kind} of scene.items) {
     const spec = products[kind], group = folders[productFolder(kind)]
     terms.push(kinds[kind], kindName(kind), group, builtInName(group), ...(spec?.aliases || []), spec?.ref, spec?.measured)
   }
-  const text = terms.join(' ').toLowerCase()
-  return query.split(/\s+/).every(word => searchTerms(word).some(term => text.includes(term)))
+  const text = joinSizes(terms.join(' ').toLowerCase())
+  return joinSizes(query).split(/\s+/).every(word => searchTerms(word).some(term => text.includes(term)))
 }
+// A draft is named like its tile, so the words that find the tile find it too.
+// A project is found by the name on the screen and by the English one it is stored under.
+const projectFound = (p, query) => [p.name, projectName(p)].some(name => joinSizes(name.toLowerCase()).includes(joinSizes(query))) ||
+  (isFrameDraft(p) && !!p.frames[0] && standardName(p.frames[0].s) && matchesMockup(p.frames[0].s, query))
 function noMatches() {
   return '<div class="noMatches" role="status">' + icon('Search', 28) +
     '<h2>' + tr('app.noMatches') + '</h2>' +
@@ -577,16 +995,16 @@ function projectShelf(root) {
     s.items.some(o => samples.some(v => v.items[0].kind === o.kind && v.category === category))
   const includes = (s, kind) => s.items.some(o => productFolder(o.kind)===kind)
   const cards = (data, key, ids) => data.map((s, i) => {
-    if (ids && !ids.includes(i)) return ''
+    if ((ids && !ids.includes(i)) || hiddenViews.has(s)) return ''
     if (query ? !matchesMockup(s, query) : folder ? !includes(s, folder) : !visible(s)) return ''
-    return btn(key + ':' + i, shelfImage(jobs,s) + '<span>' + esc(builtInName(s.name)) + '</span>', 'product',
+    return btn(key + ':' + i, shelfImage(jobs,s) + '<span>' + tileName(builtInName(s.name)) + '</span>', 'product',
       builtInName(s.name) === s.name ? '' : s.name)
   }).join('')
   const kits = !!kitPage && !query
   const folderCards = landing || kits || myCases || myDrafts || query ? '' : Object.entries(folders).map(([kind, name]) => {
     const sample = folderSample(kind)
     if (!sample || !visible(sample)) return ''
-    const count = samples.filter(s => includes(s, kind)).length + variants.filter(s => includes(s, kind)).length + sets.filter(s => includes(s, kind)).length
+    const count = shelfSamples().filter(s => includes(s, kind)).length + variants.filter(s => !hiddenViews.has(s) && includes(s, kind)).length + sets.filter(s => includes(s, kind)).length
     return btn('folder:' + kind, shelfImage(jobs,sample) +
       '<span>' + icon('FolderOpen', 15) + builtInName(name) + '</span><small>' + count + '</small>',
       'folderCard' + (folder === kind ? ' on' : ''))
@@ -597,9 +1015,9 @@ function projectShelf(root) {
   function tile({p,i}) {
     const frame=p.last || p.frames[0]
     return '<div class="recentCase">'+btn('project:'+i, (frame ? shelfImage(jobs,frame.s) : icon('FolderOpen',32))+
-      '<span class="spread"><span class="clip">'+esc(p.name)+'</span><small>'+frameCount(p.frames.length)+'</small></span>',
-      'product projectRow',tr('flow.continue')+' · '+p.name)+p.frames.map((f,j)=>shootStatus(f)?
-        btn('projectShoot:'+i+':'+j,icon('Sparkles',14)+'<span class="clip">'+esc(builtInName(f.s.name))+'</span><span role="status">'+shootBadge(f)+'</span>','projectShoot'):'').join('')+'</div>'
+      '<span class="spread"><span class="clip">'+esc(projectName(p))+'</span><small>'+frameCount(p.frames.length)+'</small></span>',
+      'product projectRow',tr('flow.continue')+' · '+projectName(p))+p.frames.map((f,j)=>shootStatus(f)?
+        btn('projectShoot:'+i+':'+j,icon('Sparkles',14)+'<span class="clip">'+esc(shownFrameName(f.s))+'</span><span role="status">'+shootBadge(f)+'</span>','projectShoot'):'').join('')+'</div>'
   }
   function home() {
     // On Home, a saved case is a project, never a standalone frame or the untouched demo.
@@ -613,7 +1031,7 @@ function projectShelf(root) {
       '</section>' : ''
     const popular = popularKinds.map(kind => {
       const i = samples.findIndex(s => s.items[0].kind === kind)
-      return btn('start:' + i, shelfImage(jobs, samples[i]) + '<span>'+esc(builtInName(samples[i].name))+'</span>', 'product', samples[i].name)
+      return btn('start:' + i, shelfImage(jobs, samples[i]) + '<span>'+tileName(builtInName(samples[i].name))+'</span>', 'product', samples[i].name)
     })
     // On a fresh workspace three materials take the place of the cases.
     const materials = owned.length ? '' : '<section class="homeCollection">' +
@@ -626,8 +1044,8 @@ function projectShelf(root) {
       '<div class="recent">' + popular.join('') + '</div></section></div>'
   }
   function results() {
-    const draftResults=drafts.filter(({p})=>p.name.toLowerCase().includes(query)).map(tile).join('')
-    const found = cases.filter(({p})=>p.name.toLowerCase().includes(query)).map(tile).join('')
+    const draftResults=drafts.filter(({p})=>projectFound(p, query)).map(tile).join('')
+    const found = cases.filter(({p})=>projectFound(p, query)).map(tile).join('')
     const single = cards(samples,'start') + cards(variants,'mockup')
     const groups = cards(covers,'set')
     if (!found && !draftResults && !single && !groups) return noMatches()
@@ -652,7 +1070,7 @@ function projectShelf(root) {
     return spread('<h1>'+tr('app.cases')+'</h1>') +
       (saved || '<p>'+tr('flow.noCasesYet')+'</p>')
   }
-  root.innerHTML =
+  swapHTML(root,
     '<div class="library'+(compactLibrary?' compact':'')+'"><div class="filters">' +
     nav('projects','Home',tr('flow.home'), landing && !myCases && !myDrafts && !query) +
     nav('myDrafts','Pencil',tr('library.drafts'), myDrafts && !query) +
@@ -662,14 +1080,14 @@ function projectShelf(root) {
     '<h3>'+tr('flow.library')+'</h3>' +
     categories.map(([name,image],i)=>nav('category:'+i,image,categoryName(i),!query && !landing && !kits && !myCases && !myDrafts && category===i)).join('') +
     settingsEntry() + '</div><div class="shelf'+(query?' searchResults':landing?' landing':'')+'">' +
-    (query ? results() : kits ? brandKitsPage() : myDrafts ? '<h1>'+tr('library.drafts')+'</h1>'+
+    (query ? results() : kits ? brandKitsPage() : myDrafts ? spread('<h1>'+tr('library.drafts')+'</h1>')+
        (drafts.length ? '<div class="caseLinks">'+drafts.map(tile).join('')+'</div>' : '<p>'+tr('library.savedDraftFramesWillAppearHere')+'</p>')+
        (caseDrafts.length ? '<h2>'+tr('library.caseSetups')+'</h2>'+caseDrafts.map(draftRow).join('') : '') : myCases ? savedCases() : landing ? home() :
       spread('<h1>' + categoryName(category) + '</h1>', findMore()) +
     (!folderCards ? '' : '<div class="folderCards">' + folderCards + '</div>') +
     (singles ? '<h2>' + (folder ? builtInName(folders[folder]) : tr('flow.mockups')) + '</h2><div class="products singles">' + singles + '</div>' : '') +
     (setsGrid ? (category === 1 ? '' : '<h2>'+tr('flow.compositions')+'</h2>') +
-      (category < 2 ? setsGrid : '<div class="products collection">' + setsGrid + '</div>') : ''))+'</div></div>'
+      (category < 2 ? setsGrid : '<div class="products collection">' + setsGrid + '</div>') : ''))+'</div></div>')
   libraryGroups.mount(root)
   if (kits) mountKits(root)
   showBrandJobs()
@@ -717,13 +1135,19 @@ function showSave() {
   }
   saveWarning()
 }
+// Ends the running save as a failed one.
+let dropWrite
+// The saves that failed. One of them can be in the database all the same: the answer was lost with the connection.
+const unsureWrites = new Set()
 function connectStudio(connection) {
   db = connection
   // The browser can drop an open database, for example when its files disappear.
   db.onclose = () => {
     failure = tr('flow.notSaved')
     saveError = 'closed'
-    showSave()
+    // A save that began at this very moment may get no answer at all.
+    if (writing) dropWrite()
+    else showSave()
   }
 }
 // A transient IndexedDB startup failure must not disable saving for the whole
@@ -744,7 +1168,7 @@ async function readStudioSnapshot() {
       return {connection, values}
     } catch (error) {
       connection?.close()
-      if (attempt >= 2 || !['AbortError','UnknownError','InvalidStateError'].includes(error?.name)) throw error
+      if (attempt >= 2 || !['AbortError','UnknownError','InvalidStateError','NotReadableError'].includes(error?.name)) throw error
       await new Promise(resolve => setTimeout(resolve, 150 * (attempt+1)))
     }
   }
@@ -824,6 +1248,7 @@ async function restoreStudio() {
         projects.splice(0, projects.length, ...value.projects)
         restoreChatDrafts(value.chatDrafts)
         for (const p of projects) {
+          keepOldShadow(p)
           p.last = p.frames[p.last]
           for (const f of p.frames) {
             upgradeFoliage(f.s)
@@ -862,7 +1287,7 @@ async function restoreStudio() {
     for (const p of projects) {
       if (p.logoLibraryMigrated) continue
       const img=uploads.get(p.mark)
-      if (img) saveLogoToLibrary(img,img.filename || tr('flow.logo'),p.name || img.filename || tr('flow.logo'),p.mark)
+      if (img) saveLogoToLibrary(img,img.filename || english('flow.logo'),p.name || img.filename || english('flow.logo'),p.mark)
       p.logoLibraryMigrated=true
       markDirty()
     }
@@ -895,6 +1320,7 @@ function saveLater() {
 function studioRecord(list = projects) {
   const data = list.map((p) => ({
     ...p,
+    lightShadow: true,
     last: p.frames.indexOf(p.last),
     frames: p.frames.map(({ undo, redo, rendering, ...f }) => f),
   }))
@@ -908,26 +1334,26 @@ function saveStudio() {
   if (drag || gesture || angleDrag) return saveLater()
   writing = true
   const a = uploads.size,
-    b = customImages.size
+    b = customImages.size,
+    savedBy = crypto.randomUUID()
   let tx, settle
   const result = studioWrite = new Promise(resolve => { settle = resolve })
   try {
     tx = db.transaction('studio', 'readwrite')
     const store = tx.objectStore('studio')
     const check = store.get('revision')
-    check.onsuccess = () => {
-      if ((check.result || 0) !== revision) {
-        failure = tr('flow.anotherCopyIsOpen')
-        saveError = 'copy'
-        tx.abort()
-        return
-      }
+    const anotherCopy = () => {
+      failure = tr('flow.anotherCopyIsOpen')
+      saveError = 'copy'
+      tx.abort()
+    }
+    const write = () => {
       try {
         for (const [id, img] of [...uploads].slice(savedImages, a))
           store.put({ id, img, name: img.filename }, id)
         for (const [id, img] of [...customImages].slice(savedPapers, b))
           store.put({ id, img, name: bgNames[id] }, id)
-        store.put(studioRecord(), 'projects')
+        store.put({...studioRecord(), savedBy}, 'projects')
         store.put(revision + 1, 'revision')
       } catch (error) {
         failure = tr('flow.notSaved')
@@ -935,8 +1361,24 @@ function saveStudio() {
         tx.abort()
       }
     }
+    check.onsuccess = () => {
+      const found = check.result || 0
+      if (found === revision) return write()
+      if (found !== revision + 1 || !unsureWrites.size) return anotherCopy()
+      const last = store.get('projects')
+      last.onsuccess = () => {
+        if (!unsureWrites.has(last.result?.savedBy)) return anotherCopy()
+        revision = found
+        // Another copy that adds its work to this record keeps the mark: it must not count twice.
+        unsureWrites.clear()
+        write()
+      }
+    }
     const queued = saveTimer
+    const ended = () => studioWrite !== result || !writing
     tx.oncomplete = () => {
+      if (ended()) return
+      unsureWrites.clear()
       revision++
       writing = false
       failure = ''
@@ -947,7 +1389,9 @@ function saveStudio() {
       if (dirty) saveLater()
       settle(true)
     }
-    tx.onabort = () => {
+    tx.onabort = dropWrite = () => {
+      if (ended()) return
+      unsureWrites.add(savedBy)
       writing = false
       if (tx.error || !failure) saveError = tx.error?.name || 'write'
       failure ||= tr('flow.notSaved')
@@ -987,11 +1431,38 @@ function caseChanged() {
     brief.colors.join() !== (project.colors || []).join()
 }
 window.addEventListener('beforeunload', (e) => {
-  if (temporaryChanged() || temporary?.owner?.frames.some(f=>f.rendering) || window.chatDraftBusy?.() || dirty || writing || (brief?.editing && caseChanged()) || projects.some(p => p.frames.some(f => f.rendering))) {
+  if (activeExports || finalRunning || temporaryToSave() || temporary?.owner?.frames.some(f=>f.rendering) || window.chatDraftBusy?.() || dirty || writing || (brief?.editing && caseChanged()) || projects.some(p => p.frames.some(f => f.rendering))) {
     e.preventDefault()
     e.returnValue = true
   }
 })
+// Returns why Mogup must not start anew yet, or ''.
+async function saveBeforeRestart() {
+  if (activeExports || finalRunning) return tr('flow.waitForExportToFinish')
+  if (window.chatDraftBusy?.()) return tr('agent.preparingAttachments')
+  if ([...projects,...(temporary ? [temporary.owner] : [])].some(p=>p.frames.some(f=>f.rendering))) return tr('flow.waitForGenerationToFinish')
+  if ([...brandReads].some(({kit})=>kitKnown(kit))) return tr('exit.brandKit')
+  if (brief?.editing && caseChanged()) return tr('flow.applyTheBrandKitChanges')
+  await reconnectStudio()
+  if (temporaryToSave() && await keepUnsavedFrames() || !await flushStudio()) return saveCause()
+  showSave()
+  return ''
+}
+// The way on after the graphics card has stopped. Loading the page again is not enough in the desktop app: after
+// a second stop Chromium refuses 3D to it for a while. The app sees this address and starts anew. Without a save nothing restarts.
+let savingToRestart = false
+async function saveAndRestart() {
+  if (savingToRestart) return
+  savingToRestart = true
+  const problem = await saveBeforeRestart().catch(() => tr('recovery.writeFailed'))
+  savingToRestart = false
+  if (!problem) return navigator.userAgent.includes('Electron/') ? location.assign('/?restart') : location.reload()
+  // An open window covers the toast.
+  const place = dlg.open && document.querySelector('#export [role=status]')
+  if (place) place.textContent = problem
+  else toast(problem)
+}
+window.editorOpenedAgain = started => { if (started && studioLoaded) toast(tr('flow.editorOpenedAgain')) }
 // A workspace frame has no project record until the author chooses a destination.
 // Do not infer drafts from old case names, timestamps or frame counts.
 let temporary = null
@@ -1004,9 +1475,13 @@ function comparableFrames(p) {
 function temporaryChanged() {
   return !!temporary && (temporary.authored || temporary.original !== comparableFrames(temporary.owner))
 }
+// Text and files for the chat that are not sent yet are work too, and so is an image on its way, also when the frame itself is as it was opened.
+function temporaryToSave() {
+  return temporaryChanged() || !!temporary?.owner.frames.some(f=>{ const chat=chatSessions.get(f); return chat?.draft || chat?.media?.length || window.mogupGeneration?.runningFor(f) })
+}
 function openTemporaryFrame(scene, {authored=false}={}) {
   if (page!=='projects' || brief || temporary || !scene || !Array.isArray(scene.items)) return false
-  const s=copy(scene); s.name=builtInName(s.name)
+  const s=copy(scene); s.name=englishName(s.name)
   const f=frame(s)
   project={name:s.name, frames:[f]}
   temporary={owner:project, authored, original:''}
@@ -1020,7 +1495,7 @@ function openTemporaryFrame(scene, {authored=false}={}) {
 window.openTemporaryFrame=openTemporaryFrame
 window.mogupDrafts={openForAgent() {
   if (page!=='projects' || brief || temporary) return false
-  const s=startScene('cup'); s.items=[]; s.name=tr('app.newFrame')
+  const s=freshScene('cup'); s.items=[]; s.name=english('app.newFrame')
   return !!openTemporaryFrame(s)
 }}
 // Legacy explicit project-creation entry point (also used by render fixtures).
@@ -1028,7 +1503,7 @@ window.mogupDrafts={openForAgent() {
 function beginProject(scene) {
   if (temporary) return false
   if (brief) {if (brief.logoUrl) URL.revokeObjectURL(brief.logoUrl); brief=null}
-  const s=copy(scene); s.name=builtInName(s.name)
+  const s=copy(scene); s.name=englishName(s.name)
   const f=frame(s)
   project={name:s.name,kind:'case',frames:[f]}
   projects.push(project)
@@ -1043,7 +1518,10 @@ function temporaryTargets() {
 const framesAsDrafts = origin =>
   origin.frames.map(f=>({...origin,kind:'draft',name:f.s.name,frames:[f],last:f,opened:Date.now(),logoLibraryMigrated:true}))
 // Saves the unsaved frame for the save window and for the assistant. Returns the reason when nothing was saved.
-async function keepTemporaryFrame(kind,existing,name) {
+// One save at a time: a second request, such as closing the window, joins it.
+let keepingFrame = null
+const keepTemporaryFrame = (...choice) => keepingFrame ??= writeTemporaryFrame(...choice).finally(()=>{keepingFrame=null})
+async function writeTemporaryFrame(kind,existing,name) {
   if (!db) return tr('library.storageIsUnavailableYourFrameRemainsOpen')
   const origin=project
   const created=existing ? [] : kind==='draft'
@@ -1063,6 +1541,16 @@ async function keepTemporaryFrame(kind,existing,name) {
   temporary=null
   project=dest
 }
+// Without a question. Several frames stay together: as drafts they would come apart, and the next export would see only one of them.
+function keepUnsavedFrames() {
+  const {frames, name} = temporary.owner
+  return frames.length > 1 ? keepTemporaryFrame('case', null, name) : keepTemporaryFrame('draft')
+}
+// Before a long job: Windows can restart while the page is busy and cannot answer. A failed save does not stop the job.
+async function draftBeforeRender() {
+  if (!temporaryToSave() || temporary.owner !== project) return
+  if (!await keepUnsavedFrames()) head()
+}
 function temporaryDialog(leaving) {
   const pending=temporary
   if (!pending || pending.owner!==project) return
@@ -1077,7 +1565,7 @@ function temporaryDialog(leaving) {
 }
 // Where to save the unsaved frame: for the save window and for the question before Mogup closes.
 function frameSaveBody(owner,more='') {
-  const targetOptions=temporaryTargets().map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('')
+  const targetOptions=temporaryTargets().map((p,i)=>'<option value="'+i+'">'+esc(projectName(p))+'</option>').join('')
   return '<div id="frameSaveChoices" class="stack">'+
     '<button class="primary" id="frameSaveDraft">'+tr('library.saveToDrafts')+'</button>'+
     '<button class="outline" id="frameChooseCase">'+tr('library.saveToCase')+'</button>'+more+'</div>'+
@@ -1187,7 +1675,7 @@ function promptKinds(prompt) {
   const parts = text.split(aliases.some(([,s])=>s.includes(' with ')) ? /\s+(?:and|plus)\s+|\s*[+&,]\s*/ : /\s+(?:and|plus|with)\s+|\s*[+&,]\s*/)
   if (parts.length>1) return [...new Set(parts.filter(Boolean).flatMap(part=>promptKinds(part)))]
   const size=text.match(/(\d+)\s*[×x*]\s*(\d+)/)
-  const businessCard=/\b(?:business|visiting|name) ?cards?\b/.test(text)
+  const businessCard=/\b(?:(?:business|visiting|name) ?|b[- ]?)cards?\b/.test(text)
   if (size) {
     const formats=Object.values(products).filter(p=>p.size && p.size[0]===+size[1] && p.size[1]===+size[2])
     if (formats.length===1) {
@@ -1199,7 +1687,8 @@ function promptKinds(prompt) {
   }
   if (/\biphone\s*\d*\s*pro\b/.test(text)) return ['phone18Pro']
   const sheet = text.match(/(?:^|[^a-z])a([23456])(?:$|[^0-9])/)
-  if (sheet && !/folder|notebook|booklet|brochure|catalog/.test(text)) return [sheet[1]==='2'?'posterA2':'sheetA'+sheet[1]]
+  if (sheet && !/folder|notebook|booklet|brochure|catalog|magazine|a4 spread/.test(text)) return [sheet[1]==='2'?'posterA2':'sheetA'+sheet[1]]
+  if (/\blanyards?\b|\b(?:neck|badge) (?:strap|ribbon)s?\b/.test(text) && products.lanyardHook) return ['lanyardHook']
   if (/\bbadges?\b/.test(text)) return [/vertical|portrait|participant|event|conference|120/.test(text)?'badgeEvent':'badgeClip']
   if (businessCard) {
     if (/square|65\s*[×x*]/.test(text)) return ['cardSquare']
@@ -1207,7 +1696,9 @@ function promptKinds(prompt) {
     if (/vertical|portrait/.test(text)) return ['cardPortrait']
   }
   if (businessCard && products.card90) return [/\beuro|round/.test(text) ? 'cardEuro':'card90']
+  if (/\benvelopes?\b/.test(text) && products.envelopeDL) return [products.envelopeA7 && (/\ba7\b|5 ?x ?7/.test(text) || !/\bdl\b/.test(text) && /\b(?:greeting|invitation|card)\b/.test(text)) ? 'envelopeA7' : 'envelopeDL']
   if (/\b(?:fl[iy]ers?|leaflets?|dl)\b/.test(text) && products.flyerDL) return ['flyerDL']
+  if (/\bmagazines?\b/.test(text) && products.magazineA4) return [/\b(?:open(?:ed)?|unfolded|spreads?|pages)\b/.test(text) ? 'magazineOpen' : 'magazineA4']
   const pen = /\bpens?\b/.test(text)
   if (pen && /thin|slim|alumin/.test(text) && products.penEntity) return ['penEntity']
   if (aliases.length) return [aliases[0][0]]
@@ -1222,7 +1713,7 @@ function promptKinds(prompt) {
     if(products[id]) return [id]
   }
   if(pen && products.penMetal) return ['penMetal']
-  if(/\bfolders?\b/.test(text) && products.folderPFI) return [/closed/.test(text)?'folderClosed':'folderPFI']
+  if(/\bfolders?\b/.test(text) && products.folderPFI) return [/\b(?:open(?:ed)?|unfolded|pockets?)\b/.test(text)?'folderPFI':'folderClosed']
   if(/\b(?:brochure|booklet|catalog)s?\b/.test(text) && products.bookletA5) return ['bookletA5']
   if(/\b(?:totes?|shoppers?|shopping bags?)\b/.test(text) && products.toteCotton) return ['toteCotton']
   if(/\bshirts?\b/.test(text) && products.teeClassic) return ['teeClassic']
@@ -1248,6 +1739,16 @@ function clearCreation(prompt, matches) {
     parseColor(word) || matches.includes(promptKinds(word)[0])
   )
 }
+// "A closed folder" and "an open folder" name the angle of a new folder. Without such a word it stays partly open.
+function askedFold(text) {
+  if (/\b(?:half|partly|partially|slightly|ajar)\b/.test(text)) return
+  const near = words => new RegExp(`\\b(?:${words})(?: [\\w-]+){0,2} folders?\\b|\\bfolders?(?: (?:that|which|is|are|fully|completely))* (?:${words})\\b`).test(text)
+  return near('closed|shut|folded') ? 0 : near('open|opened|unfolded') ? 180 : undefined
+}
+function foldAsAsked(s, prompt) {
+  const angle = askedFold(promptText(prompt))
+  if (angle !== undefined) for (const o of s.items) if (isFolder(o) && !products[o.kind].start) setFold(s, o, angle)
+}
 function createFromPrompt(prompt, matches = promptKinds(prompt)) {
   const text = promptText(prompt)
   if (!matches.length) return false
@@ -1266,47 +1767,55 @@ function createFromPrompt(prompt, matches = promptKinds(prompt)) {
   const addFrame = page === 'board' || page === 'editor'
   const threeCans = /\b(?:three|3) cans\b/.test(text)
   function openScene(scene) {
+    if (addFrame) Object.assign(scene, { w: cur.s.w, h: cur.s.h, style: project.style ?? cur.s.style })
+    // An open lid or a drawer of a sketch reaches further than the thing itself.
+    if (scene.items.length === 1 && designs.includes(products[kind]) && canFold(scene.items[0])) showOpening(scene)
     if (!addFrame) return openTemporaryFrame(scene,{authored:true})
-    Object.assign(scene, { w: cur.s.w, h: cur.s.h, style: project.style ?? cur.s.style })
     scene.items.forEach((item, index) => caseItem(item, project, frames().length + index))
     if (scene.items.length === 1 && color) setMaterialColor(scene.items[0], 'color', color)
     frames().push(frame(scene))
     selectFrame(frames().at(-1))
   }
   if (matches.length > 1 || threeCans) {
-    const scene = startScene(kind)
+    const scene = freshScene(kind)
     scene.items = matches.map((k) => startScene(k).items[0])
     if (threeCans) scene.items = copy(sets[2].items)
     scene.name = scene.items.map((o) => kinds[o.kind]).join(' + ')
     realSizes(scene.items)
+    foldAsAsked(scene, prompt)
     layout(scene, 2)
     openScene(scene)
     return true
   }
-  const s = startScene(kind),
+  const s = freshScene(kind),
     o = s.items[0]
+  foldAsAsked(s, prompt)
   if (color) setMaterialColor(o, 'color', color)
   if (!products[kind]) o.height = /\b(?:tall|high|long)\b/.test(text) ? 1.2 : /\b(?:low|short)\b/.test(text) ? 0.75 : 1
   if (!products[kind]) o.scale = /\b(?:wide|thick)\b/.test(text) ? 1.2 : /\b(?:narrow|thin|slim)\b/.test(text) ? 0.75 : 1
   if (/\bmatte?\b/.test(text)) o.gloss = 4
   if (/gloss|shin[yi]/.test(text)) o.gloss = 84
   if (/metal|steel|alumin/.test(text)) o.metal = 85
+  if (/gloss|shin[yi]|metal|steel|alumin/.test(text)) glossOverPaper(o)
   if (/(?:without (?:an? |the )?|no )floor|float|levitat/.test(text)) s.floating = true
   s.zoom /= Math.max(o.height, o.scale)
   if (!products[kind]) s.py = (o.height - 1) * 0.29
-  s.name = kinds[kind] + ' · '+tr('flow.custom')
+  s.name = kinds[kind] + ' · '+english('flow.custom')
   openScene(s)
   return true
 }
 function isSampleText(o, key) {
   const layer = o.layers[key]
   return layer?.sampleText === o[key] && !!layer?.samplePose &&
-    layer.font===layer.samplePose.font && !layer.fontStyle && !layer.fontSource && !layer.anchor && !layer.sticker &&
-    Object.keys(layer.samplePose).every(k => layer[k] === layer.samplePose[k])
+    layer.font===layer.samplePose.font && !layer.fontStyle && !layer.fontSource && !layer.sticker &&
+    layer.anchor?.origin.join() === layer.samplePose.at && // sample text of a cover has its place on that side
+    Object.keys(layer.samplePose).every(k => k === 'at' || layer[k] === layer.samplePose[k])
 }
-function clearSampleText(o) {
+// With a place, only on the side of the object where that place is.
+function clearSampleText(o, place) {
   for (const key of extraKeys(o)) {
     if (!isSampleText(o, key) && !isRearMark(o, key)) continue
+    if (place && !sameSide(o, o.layers[key], place)) continue
     delete o[key]
     delete o.layers[key]
   }
@@ -1315,16 +1824,18 @@ function clearSampleText(o) {
 function samplePlace(o, layer) {
   const key = layer && layerKeys(o).find(k => o.layers[k] === layer)
   if (!key || !(isMogupMark(o[key]) || isSampleText(o, key))) return
-  const [w, h] = dimensions(o, key), { x, y, angle, anchor } = layer
-  return { key, x, y, angle, anchor, w:w * layer.sx, h:h * layer.sy / layerStretch(o.kind, layer) }
+  const [w, h] = dimensions(o, key), { x, y, angle, anchor } = layer, upright = { ...layer }
+  turnLayer(o.kind, upright, 0)
+  return { key, x, y, angle, anchor, w:w * upright.sx, h:h * upright.sy / layerStretch(o.kind, layer) }
 }
+// Artwork takes the samples off its own side. Those on the other sides stay.
 function clearSample(o, place) {
-  clearSampleText(o)
-  if (isMogupMark(o.logo)) {
+  clearSampleText(o, place)
+  if (isMogupMark(o.logo) && sameSide(o, o.layers.logo, place)) {
     o.logo = ''
     o.brandSlot = false
   }
-  if (place?.key.startsWith('print')) {
+  if (place.key?.startsWith('print')) {
     delete o[place.key]
     delete o.layers[place.key]
   }
@@ -1332,9 +1843,10 @@ function clearSample(o, place) {
 // Whole picture inside the place, with its own proportions.
 function takePlace(o, key, { x, y, angle, anchor, w, h }) {
   const layer = o.layers[key], [width, height] = dimensions(o, key), scale = Math.min(w / width, h / height)
-  Object.assign(layer, { x, y, angle, ...(anchor && { anchor }) })
+  Object.assign(layer, { x, y, angle:0, ...(anchor && { anchor }) })
   layer.sx = scale
   layer.sy = scale * layerStretch(o.kind, layer)
+  turnLayer(o.kind, layer, angle)
 }
 // The field is always one line. An input drops \n, so a line break is U+2028 there: it looks like a space and stays in the value.
 const lineBreak = '\u2028'
@@ -1350,15 +1862,29 @@ document.addEventListener('keydown', e => {
   e.preventDefault()
   document.execCommand('insertText', false, lineBreak)
 })
+const isLettering = el => !!el.matches?.('#lettering, #canvasText')
+// Other words, such as a logo of two lines, keep the lines they have: what is copied from them can be put back.
+const takesLines = el => isLettering(el) && ('lines' in el.dataset || (el.value + el.defaultValue).includes(lineBreak))
+// A whole line copied elsewhere brings its line break along: it is not a line of the lettering.
+const addLines = text => document.execCommand('insertText', false, fieldText(text.replace(/[\r\n]+$/, '')))
 document.addEventListener('paste', e => {
   const text = e.clipboardData?.getData('text/plain')
-  if (!e.target.matches?.('input[data-lines]') || !/[\r\n]/.test(text)) return
+  if (!takesLines(e.target) || !/[\r\n]/.test(text)) return
   e.preventDefault()
-  document.execCommand('insertText', false, fieldText(text))
+  addLines(text)
+})
+document.addEventListener('drop', e => {
+  const el = e.target, text = e.dataTransfer?.getData('text/plain')
+  if (!takesLines(el) || !/[\r\n]/.test(text)) return
+  e.preventDefault()
+  const at = document.caretPositionFromPoint?.(e.clientX, e.clientY)
+  el.focus()
+  if (at?.offsetNode === el) el.setSelectionRange(at.offset, at.offset)
+  addLines(text)
 })
 for (const type of ['copy', 'cut']) document.addEventListener(type, e => {
   const el = e.target
-  if (!el.matches?.('input[data-lines]')) return
+  if (!isLettering(el)) return
   const text = el.value.slice(el.selectionStart, el.selectionEnd)
   if (!text.includes(lineBreak)) return
   e.preventDefault()
@@ -1379,6 +1905,29 @@ function kit() {
     ),
   ])
 }
+function nextPrint(o) {
+  o.counter ??= 0
+  while (o.layers['print' + (o.counter + 1)]) o.counter++
+  return 'print' + ++o.counter
+}
+// A new layer in its usual place on the main print.
+function printLayer(o, text, point) {
+  const occupied = layerKeys(o).map((k) => o.layers[k].y)
+  const y =
+    [560, 275, 865, 420, 720, 1020].find((y) => occupied.every((v) => Math.abs(v - y) > 126)) ?? 560
+  const spec=products[o.kind]
+  const initial=o.layers.logo
+  const pen=spec?.shape==='pen'
+  const x=pen || spec?.open ? initial.x : 0
+  const scale=pen ? Math.min(initial.sx,6*1152/((spec.print[1]-spec.print[0])*(uploads.has(text)?350:135))) : 1
+  const layer = { ...transform(point?.x ?? x, point?.y ?? (spec?.open ? 344 : y)), ink:o.ink,
+    angle:pen?-90:0,sx:scale,sy:scale*layerStretch(o.kind,{}) }
+  // Store the resolved choice in the layer so other cases and saved versions
+  // keep their original typography when the brand kit changes.
+  const font = brandFont(project.fonts, 'heading') || brandFont(project.fonts, 'body') || 'Inter'
+  if (font && !uploads.has(text)) layer.font = font
+  return layer
+}
 function addPrint(text, existing, point, anchor, sibling) {
   adding = false
   const o = current(),
@@ -1388,26 +1937,28 @@ function addPrint(text, existing, point, anchor, sibling) {
   panel = 'material'
   tool = 'select'
   change(() => {
+    // Without a place of its own new artwork goes to the face that is turned to the camera.
+    const sample = uploads.has(text) && samplePlace(o, sibling)
+    const probe = { ...o, print0: text, layers: { ...o.layers, print0: printLayer(o, text) } }
+    // It is as large there as in the place of the sample.
+    if (sample && !sample.anchor) takePlace(probe, 'print0', { ...sample, angle: probe.layers.print0.angle })
+    let spot = !existing && (sibling || !(point || anchor)) && cameraSpot(models.find(m => m.item === o), probe, 'print0', sibling)
+    // A sample on the face in view gives its place.
+    if (sample?.anchor && spot?.anchor && sameFace(sample.anchor, spot.anchor)) spot = null
+    if (spot?.main) sibling = anchor = undefined
+    else if (spot) {
+      if (uploads.has(text) && (!sibling || sample)) clearSample(o, spot)
+      selected = nextPrint(o)
+      o.layers[selected] = printLayer(o, text)
+      o[selected] = text
+      return takeSpot(o, selected, spot)
+    }
     const place = !existing && uploads.has(text) && samplePlace(o, sibling)
-    if (!existing && uploads.has(text) && (!sibling || place)) clearSample(o, place)
+    if (!existing && uploads.has(text) && (!sibling || place))
+      clearSample(o, place || (anchor ? { anchor, x:0, y:0 } : printLayer(o, text, point)))
     if (!existing) {
-      o.counter ??= 0
-      while (o.layers['print' + (o.counter + 1)]) o.counter++
-      const key = 'print' + ++o.counter
-      const occupied = layerKeys(o).map((k) => o.layers[k].y)
-      const y =
-        [560, 275, 865, 420, 720, 1020].find((y) => occupied.every((v) => Math.abs(v - y) > 126)) ?? 560
-      const spec=products[o.kind]
-      const initial=o.layers.logo
-      const pen=spec?.shape==='pen'
-      const x=pen || spec?.open ? initial.x : 0
-      const scale=pen ? Math.min(initial.sx,6*1152/((spec.print[1]-spec.print[0])*(uploads.has(text)?350:135))) : 1
-      o.layers[key] = { ...transform(point?.x ?? x, point?.y ?? (spec?.open ? 344 : y)), ink:o.ink,
-        angle:pen?-90:0,sx:scale,sy:scale*layerStretch(o.kind,{}) }
-      // Store the resolved choice in the layer so other cases and saved versions
-      // keep their original typography when the brand kit changes.
-      const font = brandFont(project.fonts, 'heading') || brandFont(project.fonts, 'body') || 'Inter'
-      if (font && !uploads.has(text)) o.layers[key].font = font
+      const key = nextPrint(o)
+      o.layers[key] = printLayer(o, text, point)
       if (anchor) setFace(o, o.layers[key], {anchor})
       if (sibling) {
         const layer=o.layers[key]
@@ -1561,7 +2112,7 @@ document.addEventListener('input', (e) => {
   markDirty()
   if (el.id === 'textInk') t.color = el.value
   if (el.id === 'lettering') {
-    o[selected] = artworkText(el.value || el.defaultValue)
+    setLettering(o, selected, artworkText(el.value || el.defaultValue))
     $('.chosen .layer span').textContent = artworkText(el.value)
     showFontNote()
   }
@@ -1575,7 +2126,8 @@ document.addEventListener('change', (e) => {
     const text = artworkText(el.value).trim()
     if (!text) {
       el.value = el.defaultValue
-      $('.chosen .layer span').textContent = current()[selected] = artworkText(el.value)
+      setLettering(current(), selected, artworkText(el.value))
+      $('.chosen .layer span').textContent = artworkText(el.value)
     } else {
       if (selected === 'logo' && el.value !== el.defaultValue) current().brandSlot = false
       if (!kit().includes(text)) kit().push(text)
@@ -1608,8 +2160,18 @@ function opaqueImage(img) {
   c.drawImage(img, 0, 0, 32, 32)
   return c.getImageData(0, 0, 32, 32).data.every((v, i) => i % 4 < 3 || v > 250)
 }
+// A project saved before the lighter shadow opens with the shadow it was made with. New frames in it get the new one.
+// The demo case nobody opened is ours, not the user's.
+function keepOldShadow(p) {
+  if (p.lightShadow) return
+  p.lightShadow = true
+  if (p.brand && !p.kind && !p.opened) return
+  for (const f of p.frames)
+    for (const s of [f.s, ...f.history.flatMap(v => [v.s, v.shoot?.source])]) if (s) s.oldShadow = true
+}
 // Old projects could combine a background shadow and an independent overlay.
 function upgradeFoliage(s) {
+  upgradeShootKey(s)
   // Pictures are read after the projects, so only the key tells whether this one is up to date.
   const upToDate = s.treatment?.key === shootKey(s)
   // Scenes saved with a model that got a neutral id or a newer version.
@@ -1644,12 +2206,20 @@ function effectLayer(effect) {
   return {effect, tint, opacity, blend}
 }
 // The tiles show the frame under each standard effect, so the settings of the chosen effect do not change them.
-let effectTiles = { stamp: '', urls: {} }
+let effectTiles = { stamp: '', urls: {}, last: {} }
 function effectTile(s, key) {
   // The files of a font, a finish or an environment can arrive after the first picture.
-  const stamp = JSON.stringify([fontLoads, !!catalogPack, !!studioMaps[environmentId(s)], {...s, overlay:null}])
-  if (effectTiles.stamp !== stamp) effectTiles = { stamp, urls: {} }
-  return effectTiles.urls[key] ??= preview({...s, oldLeaves:key !== 'leaves' && s.oldLeaves, overlay:effectLayer(key)})
+  const stampNow = () => JSON.stringify([fontLoads, !!catalogPack, !!studioMaps[environmentId(s)], {...s, overlay:null}])
+  const stamp = stampNow()
+  // The tiles of the same frame before the edit stay until the new ones are ready.
+  if (effectTiles.stamp !== stamp || effectTiles.frame !== cur)
+    effectTiles = { stamp, frame: cur, urls: {}, last: effectTiles.frame === cur ? {...effectTiles.last, ...effectTiles.urls} : {} }
+  const { urls, last } = effectTiles
+  return smallPicture('effect-' + key, urls[key] || last[key], !urls[key] && (() => {
+    const url = preview({...s, oldLeaves:key !== 'leaves' && s.oldLeaves, overlay:effectLayer(key)})
+    if (stampNow() === effectTiles.stamp) effectTiles.urls[key] = url
+    return url
+  }))
 }
 function overlayPanel(s) {
   const layer = s.overlay
@@ -1660,7 +2230,7 @@ function overlayPanel(s) {
         ico('clearOverlay', 'Trash2', tr('flow.deleteOverlay'))) : ''),
       s.oldLeaves ? btn('clearOldLeaves', icon('X', 14) + tr('flow.removeLeafShadow'), 'outline') : '',
       '<div class="effectGrid">' + Object.entries(effects).map(([key, [name]]) =>
-        btn('effect:' + key, '<img alt="" src="' + effectTile(s, key) + '">' + builtInName(name),
+        btn('effect:' + key, effectTile(s, key) + builtInName(name),
           'product' + (layer?.effect === key ? ' on' : ''))).join('') +
         btn('overlayFile', '<i>' + icon('ImagePlus', 20) + '</i>'+tr('flow.yourFile')+'', 'product uploadEffect') + '</div>',
     ) +
@@ -1748,12 +2318,32 @@ function startCase(editing = false) {
 }
 // Thumbnail rendering shares the camera with the editor. Work only while the
 // owning shelf is visible and give input a chance between expensive models.
-let shelfObserver, shelfFrame
+let shelfObserver, shelfFrame, shelfWait, warmTimer
+// The shaders of the shelves are built in the background, begun once Home is drawn and the hand rests: on Windows
+// they take seconds. One at a time, so that a click gets in between. Only the shaders matter, so these are the objects
+// quickest to build: a creamJar takes a second. The second name is the mockup whose light asks for its own shader.
+const warmUp = [['glassPanel'], ['keyHeart', 'creamJar', true], ['keyHeart', 'keyHeart', true], ['plasticCard'], ['envelopeDL'], ['signRound'], ['flaskStrainer']]
+function warmShaders(wait = 600) {
+  clearTimeout(warmTimer)
+  if (warmUp.length) warmTimer = setTimeout(() => {
+    warmTimer = 0
+    if (page !== 'projects' || dlg.open) return
+    const [kind, light = kind, polymer] = warmUp.shift(), sample = k => samples.find(s => s.items[0].kind === k)
+    const item = structuredClone(sample(kind)?.items[0]), s = sample(light)
+    if (polymer && item) choosePolymer(item)
+    if (item && s) render.attempt(() => paint({ ...s, items: [item] }, document.createElement('canvas'), 480, false, false, true))
+    warmShaders(100)
+  }, wait)
+}
+for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown'])
+  addEventListener(type, () => { if (warmTimer) warmShaders() }, { capture: true, passive: true })
 function loadShelf(root, jobs) {
   shelfObserver?.disconnect()
   cancelAnimationFrame(shelfFrame)
-  shelfFrame = 0
-  const queue = new Set(), failed = new Set()
+  clearTimeout(shelfWait)
+  clearTimeout(warmTimer)
+  shelfFrame = warmTimer = 0
+  const queue = new Set(), failed = new Set(), waiting = new Map()
   const shelf = root.querySelector('.shelf')
   function resume() {
     if (shelfObserver === observer && !shelfFrame && queue.size) shelfFrame = requestAnimationFrame(next)
@@ -1763,12 +2353,23 @@ function loadShelf(root, jobs) {
     if (!shelf.isConnected || page !== 'projects') return
     // Software rendering can block interaction with the dialog covering the shelf.
     if (dlg.open) return dlg.addEventListener('close', resume, {once:true})
-    const image = queue.values().next().value
-    if (!image) return
+    if (!queue.size) return
+    // A card whose shaders are still being built lets the others go first. It keeps its place on the shelf.
+    const image = [...queue].find(i => !waiting.has(i) || waiting.get(i)())
+    if (!image) {
+      shelfWait = setTimeout(resume, 60)
+      return
+    }
     queue.delete(image)
     try {
-      image.src = jobs[image.dataset.preview]()
-      observer.unobserve(image)
+      const picture = jobs[image.dataset.preview](image)
+      if (typeof picture === 'function') {
+        waiting.set(image, picture)
+        queue.add(image)
+      } else {
+        image.src = picture
+        observer.unobserve(image)
+      }
     } catch (error) {
       console.error(error)
       // One more try after the other cards, then the card stays plain.
@@ -1781,6 +2382,7 @@ function loadShelf(root, jobs) {
       }
     }
     if (queue.size) shelfFrame = requestAnimationFrame(next)
+    else warmShaders()
   }
   const observer = shelfObserver = new IntersectionObserver(entries => {
     if (shelfObserver !== observer) return
@@ -1794,8 +2396,10 @@ function loadShelf(root, jobs) {
 }
 function shelfImage(jobs, scene, large = false) {
   const cached = keptThumb(scene)
-  if (cached && (!large || cached.large)) return '<img alt="" src="'+cached.src+'">'
-  return '<img alt="" data-preview="'+(jobs.push(()=>thumb(scene, large))-1)+'">'
+  if (large && cached?.large) return '<img alt="" src="'+cached.src+'">'
+  // A picture of another size stands in until the one for this place is ready.
+  const shown = !large && (cached?.src || Object.values(cached?.sizes || {}).at(-1))
+  return '<img alt=""'+(shown ? ' src="'+shown+'"' : '')+' data-preview="'+(jobs.push(place=>thumb(scene, large, place))-1)+'">'
 }
 function paletteChanges() {
   const changes = new Map()
@@ -1842,7 +2446,7 @@ function caseBrandPage(picture, changes) {
       : btn('caseFile:palette', icon('Pipette', 24) + '<strong>' + tr('flow.pickFromImage') + '</strong>', 'kitDrop')) +
     btn('brandImport', icon('Upload', 24) + '<strong>' + tr('flow.fromPdfOrWebsite') + '</strong><small>' + tr('brandImport.dropAPdfOrImages') + '</small>', 'kitDrop') +
     '</div>' + referenceStrip(brief) +
-    '<input type="file" id="brandFile" accept="image/png,image/webp,image/jpeg" hidden></div>' +
+    '<input type="file" id="brandFile" accept="image/png,image/webp,image/jpeg,image/svg+xml,.svg" hidden></div>' +
     '<h2>' + tr('flow.caseFrames') + '</h2><p class="note">' +
     (!logo && project.mark ? tr('flow.theSharedLogoWillDisappear') : tr('flow.theSharedLogoWillBe')) +
     ' ' + tr('flow.replacingAColorUpdatesThe') + '</p><div class="products singles">' +
@@ -1852,7 +2456,7 @@ function caseBrandPage(picture, changes) {
         if ((logo || undefined) !== project.mark) replaceMark(s, f.history[0].s, project.mark, mark)
         for (const o of s.items) if (!isDevice(o) && changes.has(o.color)) o.color = changes.get(o.color)
         return s
-      })) + '<span>' + esc(builtInName(f.s.name)) + '</span></div>').join('') +
+      })) + '<span>' + esc(shownFrameName(f.s)) + '</span></div>').join('') +
     '</div></div></div>'
 }
 function caseView(root, review = !!root.querySelector('.reviewPicks.on')) {
@@ -1887,12 +2491,12 @@ function caseView(root, review = !!root.querySelector('.reviewPicks.on')) {
     return btn(
       'pickScene:' + id,
       picture(id, v, stamp, on && (mark => caseScene(id, { mark, colors }, index))) +
-        '<span>' + esc(builtInName(v.name)) + '</span>' + (on ? '<b>' + icon('Check', 14) + '</b>' : ''),
+        '<span>' + tileName(builtInName(v.name)) + '</span>' + (on ? '<b>' + icon('Check', 14) + '</b>' : ''),
       'product' + (on ? ' on' : ''),
     ).replace('<button', '<button aria-pressed="' + on + '"')
   }
   const cards = (data, key, ids) => data.map((v, i) => {
-    if ((ids && !ids.includes(i)) || (query && !matchesMockup(v, query))) return ''
+    if ((ids && !ids.includes(i)) || hiddenViews.has(v) || (query && !matchesMockup(v, query))) return ''
     return card(v, key === 's' ? 'm'+v.items[0].kind : key+i)
   }).join('')
   const singles = editing ? '' : review ? selection.map(id => card(caseTemplate(id), id)).join('') : cards(samples, 's')
@@ -1943,7 +2547,7 @@ function caseView(root, review = !!root.querySelector('.reviewPicks.on')) {
         palette(suggested, null, 'sample')
       : '') +
     referenceStrip(brief) +
-    '<input type="file" id="brandFile" accept="image/png,image/webp,image/jpeg" hidden>' + settingsEntry() + '</div>' +
+    '<input type="file" id="brandFile" accept="image/png,image/webp,image/jpeg,image/svg+xml,.svg" hidden>' + settingsEntry() + '</div>' +
     '<div class="shelf"><div class="spread"><h2>' +
     (review ? tr('flow.selectedMockups') : tr('flow.chooseMockups')) +
     '</h2><div class="row">' +
@@ -1955,7 +2559,7 @@ function caseView(root, review = !!root.querySelector('.reviewPicks.on')) {
     (singles ? '<div class="products singles">' + singles + '</div>' : '') +
     (groups ? '<h2>'+tr('flow.compositions')+'</h2>' + groups : '') +
     (query || review ? '' : btn('moreScenes', icon(brief.moreScenes ? 'ChevronDown' : 'ChevronRight') +
-      tr('flow.otherViews')+' · ' + variants.length, 'moreScenes')) +
+      tr('flow.otherViews')+' · ' + variants.filter(v => !hiddenViews.has(v)).length, 'moreScenes')) +
     (views ? '<div class="products singles">' + views + '</div>' : '') +
     (!singles && !groups && !views ? noMatches() : '') +
     '</div></div>'
@@ -2029,10 +2633,10 @@ async function readBrand(e) {
   const file = e.target.files[0],
     owner = brief
   if (!file) return
-  if (file.size > 12e6 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-    return toast(tr('app.chooseAPngJpgOr'))
   try {
-    const img = await createImageBitmap(file)
+    const format = await importFormat(file)
+    if (file.size > 12e6 || !['JPEG', 'PNG', 'WebP', 'SVG'].includes(format)) return toast(tr('flow.chooseALogoFile'))
+    const img = await decodeArtwork(file, format)
     if (owner !== brief) {
       img.close()
       return
@@ -2067,7 +2671,7 @@ function caseItem(o, p, index) {
       place.x = Math.sign(o.layers.logo.x) * (spec.size[0] + spec.spine) / 2 * unit
       place.y = (spec.size[1] - spec.pocket) / 2 * unit
     }
-    Object.assign(o.layers.logo,{...place, sx:size, sy:size})
+    Object.assign(o.layers.logo,{...place, sx:size, sy:size * layerStretch(o.kind, {})})
   }
   o.logo = p.mark || ''
   for (const k of extraKeys(o)) {
@@ -2090,7 +2694,7 @@ function caseTemplate(id) {
 }
 function caseScene(id, data, index) {
   const s = copy(caseTemplate(id))
-  s.name = builtInName(s.name)
+  s.name = englishName(s.name)
   s.items.forEach((o, j) => caseItem(o, data, index + j))
   return s
 }
@@ -2117,7 +2721,7 @@ function replaceMark(s, original, old, mark) {
 }
 function finishCase() {
   const { editing, logo, name, colors, picked } = brief
-  const data = { name: name.trim() || tr('app.newCase'), colors, fonts:brief.fonts, refs: brief.refs, photoStyle:brief.photoStyle, logoLibraryMigrated:true }
+  const data = { name: name.trim() || english('app.newCase'), colors, fonts:brief.fonts, refs: brief.refs, photoStyle:brief.photoStyle, logoLibraryMigrated:true }
   // A kit goes on the frames the same way as with "Apply brand kit".
   if (brief.brandKit) return libraryGroups.applyKit(brief.brandKit, project, {
     page:brief.origin, brand:setupBrand(), fields:{name:data.name, refs:data.refs, photoStyle:data.photoStyle},
@@ -2191,6 +2795,7 @@ function finishCase() {
   }
   if (brief.logoUrl) URL.revokeObjectURL(brief.logoUrl)
   page = editing ? brief.origin : 'board'
+  if (!editing) visitCase()
   brief = null
   markDirty()
   if (!editing) {

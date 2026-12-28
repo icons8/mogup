@@ -19,7 +19,8 @@ picture = dict(name='my-logo.png', mimeType='image/png', buffer=stream.getvalue(
 
 def pink(image):
     small = image.convert('RGB').resize((200, 150))
-    return sum(r > 120 and r - g > 80 and b > 40 and r > b for r, g, b in small.getdata())
+    # The sample logo is orange: there green is above blue.
+    return sum(r > 120 and r - g > 80 and b > 40 and r > b > g for r, g, b in small.getdata())
 
 
 with sync_playwright() as pw:
@@ -65,7 +66,8 @@ with sync_playwright() as pw:
     click('pickScene:mbox')
     click('finishCase')
     p.wait_for_function("page === 'editor'")
-    p.evaluate("run('tab:item')")
+    # The artwork layers are in the Material tab.
+    click('tab:material')
     if not p.locator('[data-do="edit:logo"]:visible').count():
         p.locator('#panel summary', has_text='Artwork').click()
     click('edit:logo')

@@ -36,9 +36,9 @@ try:
   ev("viewQuality='eco';beginProject(startScene('cup',null,440,400));setRT('simple');draw()")
   ev((Path(__file__).with_name('lobe.js')).read_text())
   if opt.acceptance:
-   ev("beginProject(startScene('cup',null,440,400));Object.assign(cur.s.items[0],{color:'#e6e6e6',metal:0,gloss:90});cur.s.ground='#e6e9f0';draw(false,false)")
+   ev("beginProject(startScene('cup',null,440,400));applyLightPreset(cur.s,'white');Object.assign(cur.s.items[0],{color:'#e6e6e6',metal:0,gloss:90});cur.s.ground='#e6e9f0';draw(false,false)")
    assert ev("cur.s.look==='white' && environmentId(cur.s)==='silk' && rtMode==='simple'")
-   assert ev("environmentId(startScene('ampoule',null,440,400))==='silk'")
+   assert ev("environmentId(startScene('ampoule',null,440,400))==='bank'")
    ev("applyLightPreset(cur.s,'atelier');draw(false,false)")  # the old lighting remains selectable
    assert ev("studioSettings(cur.s).gain===.35")
    for variant,patch in [('fixed',{}),('rot90',{'iblAngle':90}),('reflect-rose',{'reflector':'#ef8eac'}),('reflect-mint',{'reflector':'#79dfb7'}),('zero',{'iblPower':0})]:

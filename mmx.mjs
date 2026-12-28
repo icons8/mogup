@@ -114,4 +114,4 @@ export function mmxProfile(env = process.env, { timeout = imageTimeout, chatTime
 }
 
 // Everything the user can attach by its own sign-in.
-export const connectorProfiles = (env = process.env) => [...sceneCLIs(env), mmxProfile(env)]
+export const connectorProfiles = (env = process.env, options) => [...sceneCLIs(env, options), mmxProfile(env)]

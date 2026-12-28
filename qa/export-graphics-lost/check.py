@@ -7,16 +7,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
-HOOK = """([place, crashAt]) => {
+HOOK = """([place, crash]) => {
   const original = paint, blobOf = HTMLCanvasElement.prototype.toBlob, gl = render.canvas.getContext('webgl2')
   let once = false
   window.lossLog = null
   function lose(at) {
     if (at !== place || once) return
     once = true
-    if (!crashAt) return gl.getExtension('WEBGL_lose_context').loseContext()
-    // The page stays busy while its graphics process dies, as in a long export.
-    while (Date.now() < crashAt) {}
+    if (!crash) return gl.getExtension('WEBGL_lose_context').loseContext()
+    // The page stands still in this very place, as in a long export, until its graphics process is dead.
+    confirm('crash')
     lossLog = {event: render.unavailable()}
     lossLog.contextLost = gl.isContextLost()
     lossLog.framebuffer = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
@@ -31,6 +31,20 @@ COLORS = """async bytes => {
 }"""
 
 BROWSER = None
+
+class Card:
+    """The graphics process of the test's own browser."""
+    def __init__(self, ctx, p): self.cdp = ctx.browser.new_browser_cdp_session() if ctx.browser else ctx.new_cdp_session(p); self.p = p
+    def processes(self): return {x['id'] for x in self.cdp.send('SystemInfo.getProcessInfo')['processInfo'] if x['type'] == 'GPU'}
+    def crash(self):
+        """Kill it and come back only when that process is gone."""
+        old = self.processes(); assert old, 'no graphics process to crash'
+        try: self.cdp.send('Browser.crashGpuProcess', {})
+        except Exception as error: print('   crash command:', str(error)[:120], flush=True)
+        for _ in range(400):
+            if not old & self.processes(): return
+            self.p.wait_for_timeout(25)
+        raise AssertionError('the graphics process did not die')
 
 class Editor:
     def __init__(self, pw, root, folder):
@@ -107,26 +121,41 @@ def crash(pw, root, place, reopen=False, shots=None):
     with TemporaryDirectory() as folder:
         e = Editor(pw, root, folder); p = e.open()
         out = {'card': p.evaluate("() => { const g = render.canvas.getContext('webgl2'); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) }")}
-        cdp = e.ctx.browser.new_browser_cdp_session() if e.ctx.browser else e.ctx.new_cdp_session(p)
+        card = Card(e.ctx, p)
+        # The app shows the render card, where the message stands. A plain browser hides it.
+        p.evaluate("document.body.classList.remove('noRT')")
         p.evaluate("cur.testId='survivor';run('saveVersion')")
-        busy = time.time() + 6
-        e.export(long='4096', hook=[place, int(busy * 1000)])
-        time.sleep(3)
-        try: cdp.send('Browser.crashGpuProcess', {})
-        except Exception as error: out['crash'] = str(error)[:120]
-        out['crashed before the page went on, s'] = round(busy - time.time(), 1)
-        out.update(e.result()); out['refused'] = refused(out); out['log'] = p.evaluate('lossLog')
+        if place:
+            # The page asks and waits: it goes on only after the process is dead, however slow the machine is.
+            # It may ask before the driver hears that Export is pressed, so the answer cannot wait for that.
+            died = []
+            def stop(asked):
+                try: assert asked.message == 'crash', asked.message; card.crash(); died.append(place)
+                finally: asked.accept()
+            p.once('dialog', stop)
+            e.export(long='4096', hook=[place, True]); out.update(e.result())
+            assert died == [place], 'the card did not stop at ' + place
+        else:
+            # The file is already on the disk when the card stops.
+            e.export(long='4096'); first = e.result()
+            assert first['files'] == 1 and 'File ready' in first['text'], first
+            saved = Path(e.files[0].path()).read_bytes()
+            card.crash(); p.wait_for_function('render.unavailable()')
+            out.update(e.result()); out['file untouched'] = Path(e.files[0].path()).read_bytes() == saved
+        out['refused'] = refused(out); out['log'] = p.evaluate('window.lossLog')
         out['stopped afterwards'] = p.evaluate('render.unavailable()')
         if e.files: out['colors'] = e.colors()
         print('crash', place, json.dumps(out), flush=True)
         if reopen:
-            if shots: p.screenshot(path=str(shots / 'export-error.png'))
+            if shots: shots.mkdir(parents=True, exist_ok=True); p.screenshot(path=str(shots / 'export-error.png'))
             p.keyboard.press('Escape'); p.wait_for_function('!dlg.open')
             p.wait_for_timeout(500)
             if shots: p.screenshot(path=str(shots / 'canvas-after.png'))
             out['canvas'] = p.locator('#rtSetup').inner_text()
-            # Exactly what the message says: save, close, open again, export smaller.
-            step('save'); e.save()
+            assert p.locator('#rtSetup').is_visible() and p.locator('#rtSetup [data-do=saveAndRestart]').is_visible(), 'the message is not on the screen'
+            # What the message says: close, open again, export smaller. The frame went to Drafts before the export.
+            step('saved already')
+            p.wait_for_function("!dirty && !writing && !failure && !temporaryChanged() && projects.some(x=>x.frames.some(f=>f.testId==='survivor'))")
             step('close and open'); e.ctx.close()
             e = Editor(pw, root, folder); p = e.open(mug=False)
             step('find the frame')
@@ -168,7 +197,7 @@ def kept(pw, root):
     """Work not saved before a crash: added pictures after Save and reopening, and Use artwork."""
     with TemporaryDirectory() as folder:
         e = Editor(pw, root, folder); p = e.open(); out = {}
-        cdp = e.ctx.browser.new_browser_cdp_session() if e.ctx.browser else e.ctx.new_cdp_session(p)
+        card = Card(e.ctx, p)
         p.evaluate(PICTURES)
         out['pictures before'] = p.evaluate(STORED)
         p.evaluate("""() => { window.artwork = null; cur.testId = 'pictures'
@@ -180,9 +209,7 @@ def kept(pw, root):
         # The browser gives a canvas back only a moment after the loss. Click in between, when it is still blank.
         p.evaluate("""() => { window.atClick = 0; artworkDraft.canvas.addEventListener('contextlost', () => {
           atClick = (%s)(() => artworkDraft.canvas); document.querySelector('#artUse').click() }) }""" % shades)
-        step('use artwork')
-        try: cdp.send('Browser.crashGpuProcess', {})
-        except Exception as error: out['crash'] = str(error)[:120]
+        step('use artwork'); card.crash()
         p.wait_for_function('atClick'); out['canvas at the click'] = p.evaluate('atClick')
         p.wait_for_function("artwork || document.querySelector('#artStatus').textContent")
         out['artwork after'] = p.evaluate("() => artwork ? (%s)(() => artwork) : document.querySelector('#artStatus').textContent" % shades)
@@ -240,6 +267,10 @@ if __name__ == '__main__':
         part('now, exact places', lambda: exact(pw, ui, [(x, 'png') for x in places] + [('beforeBlob', 'jpg'), ('afterBlob', 'alpha')]),
             lambda r: [k for k, v in r.items() if not v['refused']])
         part('now, real crash before paint', lambda: crash(pw, ui, 'beforePaint'), stopped)
+        # A card that stops after the save: the file stays whole, the editor says so and draws again once reopened.
+        part('now, real crash after the save', lambda: crash(pw, ui, None, True, o.shots and o.shots / 'after-save'), lambda r:
+            [] if r['files'] == 1 and 'File ready' in r['text'] and r['file untouched'] and r['colors'] > 1000 and
+            r['stopped afterwards'] and 'graphics card stopped' in r['canvas'] and r['again']['files'] == 1 else ['crash after the save'])
         part('now, pictures for renderer and models', lambda: requests(pw, ui),
             lambda r: [k for k, v in r.items() if not v[0] or 'graphics card stopped' not in v[1]])
         if before:

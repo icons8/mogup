@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version, the same as in native/desktop/package.json. Public versions end in .0
+        description: Version, the same as in native/desktop/package.json. Public versions start at 0.3.0
         required: true
         type: string
       sums:

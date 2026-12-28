@@ -1,5 +1,7 @@
 #context .popover.light {--inset:12px;grid-template-columns:minmax(0,1fr);width:min(262px,100%);padding:var(--inset);gap:10px;overscroll-behavior:contain}
 #context .mapCurrent, #panel .mapCurrent {display:flex;width:100%;height:auto;padding:5px;text-align:left;gap:9px}
+/* The map alone lights the frame: it is marked like a chosen preset. */
+:is(#context,#panel) .mapCurrent.on {color:var(--accent-ink);background:var(--selected);border-color:var(--accent)}
 .mapCurrent img {width:42px;height:38px;object-fit:cover;border-radius:5px}
 .mapCurrent span {flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .mapCurrent small {display:block;color:var(--muted);font-size:11px}
@@ -22,7 +24,7 @@
 .mapTile .downloadMap svg {transform:rotate(180deg)}
 .mapTiles .outline {grid-column:1/-1}
 @media (min-width:751px) {
-main:not(.full):has(.popover.light) #inspectorBody {visibility:hidden}
+main:not(.full):has(.popover.light:not(.entering,.leaving)) #inspectorBody {visibility:hidden}
 main:not(.full) #context .popover.light {
   top:-10px;left:calc(100% + 12px);width:var(--inspector);height:calc(100dvh - var(--head));
   max-height:none;align-content:start;gap:14px;border:none;border-left:1px solid var(--line);

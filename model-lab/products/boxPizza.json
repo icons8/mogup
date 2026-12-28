@@ -1,0 +1,20 @@
+{
+  "id": "boxPizza",
+  "name": "Pizza box 33 cm",
+  "category": "package",
+  "aliases": ["pizza box", "pizza carton", "corrugated pizza box", "food delivery box"],
+  "source": "https://boxtec.com.au/product/piz-13k-330x330x40/",
+  "ref": "Boxtec PIZ 13K; FEFCO 0426",
+  "measured": "The product page gives 330 × 330 × 40 mm inside, kraft corrugated board. The panels follow the dieline of FEFCO 0426 (https://packdroid.com/templates/pizza-box-corrugated-self-locking-fefco-0426-pizza): a double front wall with a cut for a finger, single side walls, a lid with two ears and a front flap that go inside.",
+  "estimated": "E-flute board 1.5 mm thick, so the box is 336 × 334.5 × 43 mm outside. The ears and the flap take 93% of the height of the walls. The locks in the floor, the curved vents in the folds of the ears and the flutes in the cut edges are not shown.",
+  "material": "paper",
+  "color": "#c79c6b",
+  "trimColor": "#80603c",
+  "detailColor": "#80603c",
+  "shape": "box",
+  "style": "pizza",
+  "size": [336, 334.5, 43],
+  "radius": 0.6,
+  "sheet": 1.5,
+  "seam": 3
+}

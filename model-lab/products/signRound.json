@@ -1,0 +1,22 @@
+{
+  "id": "signRound",
+  "name": "Round wall sign",
+  "category": "outdoor",
+  "aliases": ["round sign", "projecting sign", "blade sign", "shop sign", "hanging sign", "cafe sign"],
+  "source": "https://www.hanging-signs.co.uk/fixed-projection-sign-box.html",
+  "ref": "Hanging Signs · fixed projection sign box, 600 mm circle",
+  "measured": "A round case 600 mm across made of 2 mm aluminium, 40 to 200 mm deep by order, 60 mm here. Two projection arms and a base plate of steel.",
+  "estimated": "The square 25 mm arms, the distance between them, the 80 × 290 mm plate and the 100 mm gap to the wall are read from the maker's photos. The small screws on the edge are left out. The wall itself is not a part of the model.",
+  "material": "plastic",
+  "color": "#f4f4f1",
+  "trimColor": "#24262a",
+  "detailColor": "#8d9196",
+  "shape": "sign",
+  "stand": "wall",
+  "build": "roundSign",
+  "size": [700, 600, 80],
+  "opening": [600, 600],
+  "panel": 60,
+  "fold": 0.6,
+  "bracket": [100, 25, 105, 80, 290, 6]
+}

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from brand_test import pdf
 
 root = Path(__file__).parent
 
@@ -90,12 +91,12 @@ def reading(p):
             ev("dlg.close(); chatOwner.media=[]; attachMedia([pdfFile('bad.pdf',()=>Promise.reject(Error()))])")
             assert ev('!chatOwner.media.length && !chatOwner.preparing')
             # Closed while reading: a new kit is kept, a kit with materials keeps its own document.
-            close = """async kit=>{let done; const opened=openPdf(pdfFile('new.pdf',()=>new Promise(r=>{done=r})),kit===null?null:brandKits[kit])
-              dlg.close(); done(new ArrayBuffer(5)); await opened}"""
-            ev(close, None)
+            close = """async ([kit,data])=>{let done; const opened=openPdf(pdfFile('new.pdf',()=>new Promise(r=>{done=r})),kit===null?null:brandKits[kit])
+              dlg.close(); done(new Uint8Array(data).buffer); await opened}"""
+            ev(close, [None, list(pdf())])
             assert ev('[brandKits.length,brandKits[0].title,brandKits[0].pdf.name]') == [1, 'new', 'new.pdf']
             ev("Object.assign(brandKits[0],{entries:[],selected:[1],pdf:new File(['x'],'own.pdf')})")
-            ev(close, 0)
+            ev(close, [0, list(pdf())])
             assert ev('[brandKits.length,brandKits[0].pdf.name,brandKits[0].selected]') == [1, 'own.pdf', [1]]
     assert not errors, errors
 

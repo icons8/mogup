@@ -60,7 +60,7 @@ test('Final follows the tint of the editor',()=>{
     const s=plain(c.glassStain({glassTint:t},amber,0,sheet))
     s.volume.forEach((v,i)=>assert.ok(Math.abs(v*sheet-.24*s.film[i])<1e-9,'flat glass'))
   }
-  assert.match(source('final.js'),/\{volume,stain\}=glassStain\(o,g\.glassColor,wall,sheet\)/)
+  assert.match(source('final.js'),/\{volume,stain,film\}=glassStain\(o,g\.glassColor,wall,sheet\)/)
   assert.match(source('pilot/cycles.py'),/absorb=m\['absorb'\]/)
 })
 test('a preset with low absorption still reaches the vivid end',()=>{

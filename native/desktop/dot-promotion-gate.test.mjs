@@ -48,7 +48,7 @@ test('actual fixture ASAR catalog bound byte-for-byte; same count and changed de
  }
  // Installers that look at another channel, and public numbers, stop before the promotion check.
  await writeFile(join(dist,'paired-'+version+'.json'),JSON.stringify({...hashes,channel:channelId({...cfg,channel:'other'})}))
- for(const [args,why] of [[['release',version],/another update channel/],[['sign','0.3.0'],/end in \.0/]])
+ for(const [args,why] of [[['release',version],/another update channel/],...['0.3.0','0.3.1','0.10.0'].map(number=>[['sign',number],/public versions start at 0\.3\.0/])])
    assert.match(spawnSync(process.execPath,[script,...args],{cwd:wt,env:{HOME:home,MOGUP_PUBLISHER_CONFIG:settings,PATH:join(dir,'no-tools')},encoding:'utf8'}).stderr,why)
  let externalCalls=0
  const io=new Proxy({},{get:()=>()=>{externalCalls++;throw Error('unexpected external action')}})

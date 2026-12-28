@@ -1,0 +1,46 @@
+{
+  "id": "lanyardHook",
+  "name": "Lanyard",
+  "category": "merch",
+  "aliases": ["lanyard", "neck strap", "badge lanyard", "badge strap", "badge ribbon"],
+  "source": "https://fyldepm.co.uk/products/archives/20mm-flat-polyester-lanyard-fpl20",
+  "ref": "Fylde · 20 mm flat polyester lanyard FPL20 with a metal trigger clip",
+  "measured": "Flat strap 20 mm wide, 900 mm long. Metal swivel hook for a 20 mm strap, 58 mm long (https://www.carolhardware.com/knowledge/20mm-inner-width-square-lobster-clasp-swivel-trigger-clip-hook).",
+  "estimated": "The loop is laid out by eye, the strap is 0.9 mm thick. The outline of the hook follows catalog photos; its opening is 13 mm wide to take the loop of the 90 × 120 mm event badge. The artwork repeats every 200 mm, twice on each side. To hang the badge, put the middle of its loop, 138 mm above its lower edge, on the wire of the hook, 1.3 mm above the lowest point.",
+  "shape": "badge",
+  "style": "lanyard",
+  "size": [140, 470, 20],
+  "opening": [20, 200],
+  "board": 0.9,
+  "strap": {
+    "half": [
+      [1.5, 64],
+      [6, 100],
+      [20, 175],
+      [42, 270],
+      [59, 345],
+      [61, 395],
+      [42, 441],
+      [0, 461]
+    ],
+    "tiles": 2,
+    "start": 32,
+    "lean": 62,
+    "z": 4
+  },
+  "hook": {
+    "eye": [13, 17],
+    "neck": [4.4, 30],
+    "bar": 50,
+    "crimp": [56, 67, 5.4],
+    "wire": 1.3
+  },
+  "printY": 235,
+  "material": "plastic",
+  "color": "#2c4bd8",
+  "trimColor": "#b4b8c0",
+  "parts": ["Strap", "Hook"],
+  "logo": {
+    "scale": 1.8
+  }
+}

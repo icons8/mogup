@@ -9,7 +9,7 @@ import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
-import {authentic,channelNumber,compare,digest,message,packageName,packageURL,PUBLIC_URL,RELEASES} from './releases.mjs'
+import {authentic,channelNumber,compare,digest,FIRST_PUBLIC,message,packageName,packageURL,PUBLIC_URL,RELEASES} from './releases.mjs'
 import {parsePublicFeed,PUBLIC_KEY} from './public-feed.mjs'
 
 export const REPOSITORY=new URL(RELEASES).pathname.split('/').slice(1,3).join('/')
@@ -34,7 +34,7 @@ export function parseSums(text,version) {
 
 export function checkRequest({version,sums,repository,ref,pub,packages}) {
   need(/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(version||''),'The version must look like 1.2.0')
-  need(channelNumber({url:PUBLIC_URL},version),'Public versions end in .0. The numbers in between are for private builds.')
+  need(channelNumber({url:PUBLIC_URL},version),'Public versions start at '+FIRST_PUBLIC+'. Lower numbers are for private builds.')
   need(repository===REPOSITORY && ref==='refs/heads/main','Releases are made only from the main branch of '+REPOSITORY)
   need(pub,'The update channel is off. Set PUBLIC_KEY in public-feed.mjs first.')
   parsePublicFeed(JSON.stringify({url:PUBLIC_URL,channel:'stable',pub}))

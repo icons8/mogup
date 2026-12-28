@@ -1,5 +1,6 @@
 """Artwork dragged with a real mouse: over an edge, to another part, to another object, and after wrapping."""
 from math import hypot
+from os import environ
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -342,10 +343,71 @@ def built_in(page):
     assert not errors, errors
 
 
+def cartons(page):
+    """A carton and its lid are one surface: the logo goes over the side and over the top, and opening the lid leaves it in place."""
+    ev, settle, scene, errors = start(page)
+    shots = environ.get('QA_SHOTS')
+    spots = '''normal=>{const m=models[0],r=photo.getBoundingClientRect(),home=flowHome(m,current(),'logo').side
+      const s=home.edges.find(e=>e.side.n.dot(new T.Vector3(...normal))>.9).side
+      const q=projectOnCanvas(m.localToWorld(s.ex.clone().multiplyScalar((s.L+s.R)/2).addScaledVector(s.ey,(s.U+s.D)/2).addScaledVector(s.n,s.off)))
+      const to=[q.x+r.left,q.y+r.top],hit=pick(...to)
+      return {side:s.id,to,seen:!!hit&&flowSide(flowNet(m),hit.child,hit.faceId)===s}}'''
+    # Some cartons stand and some lie, so the camera goes to where both sides are seen.
+    face = '''normal=>{const m=models[0]
+      const [a,b]=[flowHome(m,current(),'logo').side.n.clone(),new T.Vector3(...normal)].map(n=>n.transformDirection(m.matrixWorld))
+      const c=a.clone().cross(b);if(c.y<-.1||Math.abs(c.y)<=.1&&c.x<0)c.negate()
+      const d=a.add(b).addScaledVector(c,.55).normalize()
+      Object.assign(cur.s,{angle:Math.atan2(d.x,d.z)/rad,elev:Math.asin(d.y)/rad});redraw()}'''
+    # The artwork over the lower edge and on its way round: which sides show it, and how tall it is there.
+    round_ = '''()=>{const m=models[0],p=flowPieces(m,current(),'logo')
+      return p.list.map(({side,maps})=>[side.n.toArray().map(Math.round).join(),Math.hypot(...maps[0].map.slice(2,4))]).sort()}'''
+    for kind in ('boxGift', 'boxMailer', 'boxTuck', 'boxDrawer', 'boxSleeve'):
+        for normal in ([1, 0, 0], [0, 1, 0]):
+            scene(kind, {'x': 40, 'y': 480, 'sx': .5, 'sy': .5}, {'zoom': .8})
+            ev(face, normal)
+            settle()
+            first, saved, undo = ev(STATE), ev('JSON.stringify(cur.s.items)'), ev('cur.undo.length')
+            goal = ev(spots, normal)
+            assert goal['seen'], ('the camera does not see the side', kind, normal)
+            page.mouse.move(*first['at'])
+            page.mouse.down()
+            seen = []
+            for i in range(1, 17):
+                page.mouse.move(*[first['at'][j]+(goal['to'][j]-first['at'][j])*i/16 for j in (0, 1)])
+                settle()
+                now = ev(STATE)
+                assert now['frame'] and all(abs(a-b) <= .01*b for a, b in zip(now['size'], first['size'])), (kind, normal, now)
+                seen.append(now)
+                if shots and now['pieces'] > 1 and all(s['pieces'] < 2 for s in seen[:-1]):
+                    page.screenshot(path=f'{shots}/{kind}-{"side" if normal[0] else "top"}.png')
+            page.mouse.up()
+            settle()
+            sides = [s['side'] for s in seen]
+            assert sides[-1] == goal['side'] and sum(a != b for a, b in zip(sides, sides[1:])) == 1, (kind, normal, sides)
+            assert max(s['pieces'] for s in seen) > 1 and ev('cur.undo.length') == undo+1, (kind, normal)
+            page.keyboard.press('ControlOrMeta+z')
+            settle()
+            assert ev('JSON.stringify(cur.s.items)') == saved, (kind, normal)
+        scene(kind, {'x': 0, 'y': 1120, 'sx': .6, 'sy': 1.2, 'flow': 1}, {'angle': 30, 'elev': 20, 'zoom': .8})
+        before, layer, undo = ev(round_), ev("JSON.stringify(current().layers.logo)"), ev('cur.undo.length')
+        assert len(before) > 1, (kind, before)
+        ev('change(()=>setFold(cur.s,current(),openingOf(current()).half))')
+        page.wait_for_function('!!foldOf(models[0])')
+        settle()
+        after = ev(round_)
+        assert [side for side, _ in after] == [side for side, _ in before], (kind, before, after)
+        assert all(abs(a-b) <= .01 for (_, a), (_, b) in zip(after, before)), (kind, before, after)
+        assert ev("JSON.stringify(current().layers.logo)") == layer, kind
+        if shots: page.screenshot(path=f'{shots}/{kind}-open.png')
+        assert ev('cur.undo.length') == undo+1
+        print('PASS a carton with its lid is one surface:', kind, flush=True)
+    assert not errors, errors
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chrome')
-        for scenario in (run, lids, built_in):
+        for scenario in (run, lids, built_in, cartons):
             page = browser.new_page(viewport={'width': 1440, 'height': 900}, offline=True)
             scenario(page)
             page.close()

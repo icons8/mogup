@@ -149,6 +149,24 @@ def outline_test(page):
     assert not ev('overlay.childNodes.length')
     ev("()=>{selected='object';current().yaw-=20;draw(true)}")
     assert ev(place) == first
+    # At the right edge the camera axes stand on the left. During a slider they come back to the corner, where the reset button was.
+    ev("()=>{Object.assign(current(),{yaw:30});selected='object'}")
+    apart = '''()=>{const [a,b]=['#axis','.resetTurn'].map(q=>document.querySelector(q).getBoundingClientRect())
+      return a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top}'''
+    moved = 0
+    for x in (.6, .9, 1.2, 1.5, 1.8):
+        ev("x=>{Object.assign(current(),{x,y:0,z:.5});draw()}", x)
+        if not ev("document.querySelector('#axis').classList.contains('opposite')"):
+            continue
+        assert ev(apart), x
+        side = ev("document.querySelector('#axis').getBoundingClientRect().x")
+        for gloss in (20, 30, 40):
+            ev('gloss=>{current().gloss=gloss;draw(true)}', gloss)
+        moved += ev("document.querySelector('#axis').getBoundingClientRect().x") != side
+        assert ev(apart), f'the axes cover the reset button at {x}'
+        ev('draw()')
+        assert ev(apart), x
+    assert moved, 'the axes never changed sides'
     print('PASS a finish slider keeps the outline, a turn moves it')
 
 
@@ -159,7 +177,9 @@ def lettering_test(page):
     page.goto(Path(__file__).with_name('index.html').resolve().as_uri())
     page.wait_for_function('window.studioStarted')
     ev = page.evaluate
-    height = lambda selector: ev('s=>$(s).getBoundingClientRect().height', selector)
+    # Measured once the bar has finished growing in.
+    height = lambda selector: ev("""async s=>{await Promise.allSettled(document.getAnimations()
+      .filter(a=>isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));return $(s).getBoundingClientRect().height}""", selector)
     words = lambda: ev('current()[selected]')
     # The layer as it is printed.
     ink = lambda: ev("""()=>{const c=document.createElement('canvas');c.width=1200;c.height=700
@@ -236,6 +256,20 @@ def lettering_test(page):
     ev("""()=>{const data=new DataTransfer();data.setData('text/plain','One\\r\\nTwo')
       $('#canvasText').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))}""")
     assert words() == 'One\nTwo' and shown() == ['One\nTwo'] * 2
+    # A whole line copied elsewhere comes without the line break after it.
+    page.locator('#canvasText').select_text()
+    ev("""()=>{const data=new DataTransfer();data.setData('text/plain','One\\r\\nTwo\\r\\n')
+      $('#canvasText').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))}""")
+    assert words() == 'One\nTwo' and shown() == ['One\nTwo'] * 2, words()
+    # Dragged lines stay lines too, and land where they are dropped.
+    drop = lambda text, end: ev("""([text,end])=>{const el=$('#canvasText'),r=el.getBoundingClientRect(),data=new DataTransfer();data.setData('text/plain',text)
+      el.dispatchEvent(new DragEvent('drop',{dataTransfer:data,clientX:end?r.right-3:r.left+2,clientY:r.top+r.height/2,bubbles:true,cancelable:true}))}""", [text, end])
+    drop('A\nB\n', True)
+    assert words() == 'One\nTwoA\nB', words()
+    drop('0\n1', False)
+    assert words() == '0\n1One\nTwoA\nB' and shown() == [words()] * 2, words()
+    page.locator('#canvasText').select_text()
+    ev("document.execCommand('insertText',false,'One\\u2028Two')")
     # Copied and cut lines leave as ordinary line breaks.
     taken = lambda kind: ev("""kind=>{const el=$('#canvasText'),data=new DataTransfer();el.focus();el.select()
       el.dispatchEvent(new ClipboardEvent(kind,{clipboardData:data,bubbles:true,cancelable:true}))
@@ -246,8 +280,118 @@ def lettering_test(page):
     page.fill('#lettering', '')
     page.locator('#lettering').blur()
     assert '\n' in words() and '\u2028' not in ev('JSON.stringify(cur.s)')
+    # Escape brings the words back in the panel too, and the next edit is a step of undo of its own.
+    kept, steps = words(), 'cur.undo.length'
+    to_end('#lettering')
+    page.keyboard.type('zz')
+    page.keyboard.press('Escape')
+    assert words() == kept and ev("document.activeElement.id!=='lettering' && selected!=='object' && !!selected"), words()
+    count = ev(steps)
+    to_end('#lettering')
+    page.keyboard.type('y')
+    assert ev(steps) == count + 1
+    # A click on the canvas field right after an edit in the panel puts the caret there.
+    page.click('#canvasText')
+    assert ev("document.activeElement.id==='canvasText'")
+    page.keyboard.press('End')
+    page.keyboard.type('w')
+    assert words() == kept + 'yw', words()
+    # The frame of the artwork has a light edge under its line, as the frame of an object has around it.
+    assert ev("document.querySelector('.printBounds .halo').getAttribute('points')===document.querySelector('.printBounds .interior').getAttribute('points')")
+    # A name of two lines keeps its edge and its distance to the job title, above it and below it. Undo brings the card back.
+    layout = lambda name, role: ev("""keys=>{const o=current(),box=k=>{const l=o.layers[k],[w,h]=dimensions(o,k)
+      return [l.x-w*l.sx/2,l.x+w*l.sx/2,l.y-h*l.sy/2,l.y+h*l.sy/2].map(Math.round)},[a,b]=keys.map(box);return [a[0],a[1],b[2]-a[3],b[0],b[1]]}""", [name, role])
+    for kind, side in [('card90', 0), ('cardEuro', 0), ('cardUS', 1), ('cardPortrait', 0), ('cardSquare', 0)]:
+        open_text(kind, 'print2')
+        was, card = layout('print2', 'print3'), ev('JSON.stringify(cur.s)')
+        first, last = words().split(' ')
+        page.click('#canvasText')
+        page.keyboard.press('Home')
+        for _ in first:
+            page.keyboard.press('ArrowRight')
+        page.keyboard.press('Delete')
+        page.keyboard.press('Enter')
+        page.locator('#canvasText').blur()
+        assert words() == first + '\n' + last, (kind, words())
+        now = layout('print2', 'print3')
+        same = [abs(a - b) <= 1 for a, b in zip(was, now)]
+        assert same[side] and all(same[2:]) and not same[1 - side], (kind, was, now)
+        ev("run('undo')")
+        assert ev('JSON.stringify(cur.s)') == card, kind
+    # A logo of two lines is not library lettering. Its words leave with an ordinary line break and can be put back.
+    ev("""()=>{document.activeElement.blur();const s=startScene('mugClassic');s.items[0].logo='Northern\\nLight';beginProject(s);obj=0;page='editor';run('object:0');run('edit:logo')}""")
+    page.wait_for_selector('#canvasText')
+    assert ev("!('lines' in $('#canvasText').dataset)")
+    assert taken('copy') == ['Northern\nLight', 'Northern\nLight']
+    assert taken('cut') == ['Northern\nLight', '']
+    ev("""()=>{const data=new DataTransfer();data.setData('text/plain','Northern\\nLight\\n')
+      $('#canvasText').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))}""")
+    assert words() == 'Northern\nLight' and shown() == [words()] * 2, words()
     assert not errors, errors
     print(f'PASS one-line text fields: {checked[0]} library texts, {checked[1]} with line breaks')
+
+
+def to_end(page, field):
+    # The End key does not move the caret of a text field on macOS.
+    page.locator(field).evaluate('f=>f.setSelectionRange(f.value.length,f.value.length)')
+
+
+def next_lettering_test(page):
+    """A press on the canvas ends the edit of the words: the next letters never go to another artwork."""
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(Path(__file__).with_name('index.html').resolve().as_uri())
+    page.wait_for_function('window.studioStarted')
+    ev = page.evaluate
+    ev("()=>{beginProject(startScene('book'));page='editor';redraw()}")
+    page.wait_for_timeout(500)
+    # Two texts of the notebook that a click finds.
+    spots = ev("""()=>{const o=cur.s.items[0],r=photo.getBoundingClientRect()
+      return layerKeys(o).filter(k=>k!=='logo'&&typeof o[k]==='string'&&o[k]&&!printImage(o[k])).map(k=>{const b=layerFrame(models[0],o,k);return [k,r.x+b.x,r.y+b.y]})
+        .filter(([k,x,y])=>pick(x,y)?.layer===k)}""")
+    assert len(spots) > 1, spots
+    (first, *one), (second, *two) = spots[:2]
+    text = lambda key: ev('k=>cur.s.items[0][k]', key)
+    was, other, steps = text(first), text(second), ev('cur.undo.length')
+
+    def write(letter):
+        page.click('#canvasText')
+        to_end(page, '#canvasText')
+        page.keyboard.type(letter)
+
+    page.mouse.click(*one)
+    write('x')
+    assert text(first) == was + 'x'
+    page.mouse.click(*two)
+    assert ev('selected') == second and ev("document.activeElement.id!=='canvasText'")
+    assert page.input_value('#canvasText').replace('\u2028', '\n') == other == page.input_value('#lettering').replace('\u2028', '\n')
+    write('y')
+    assert (text(first), text(second)) == (was + 'x', other + 'y') and ev('cur.undo.length') == steps + 2
+    # Beside the object nothing is selected, and the letters go nowhere.
+    empty = ev("()=>{const r=photo.getBoundingClientRect();for(const [x,y] of [[.03,.5],[.97,.5],[.5,.97]]){const at=[r.x+r.width*x,r.y+r.height*y];if(!pick(...at)&&document.elementFromPoint(...at)===photo)return at}}")
+    page.mouse.click(*empty)
+    page.keyboard.type('77')
+    assert ev('selected') is None and (text(first), text(second)) == (was + 'x', other + 'y')
+    ev("run('undo')")
+    assert (text(first), text(second)) == (was + 'x', other)
+    ev("run('undo')")
+    assert (text(first), text(second)) == (was, other)
+    # The same from the field of the panel.
+    page.mouse.click(*one)
+    page.focus('#lettering')
+    to_end(page, '#lettering')
+    page.keyboard.type('z')
+    page.mouse.click(*two)
+    page.keyboard.type('77')
+    assert (text(first), text(second)) == (was + 'z', other)
+    # The plus stays clear of the lock, also at the smallest text.
+    for key, *at in spots:
+        page.mouse.click(*at)
+        page.wait_for_timeout(100)
+        assert ev("""()=>{const [a,b]=['.selectionAdd','.bounds .lock'].map(q=>document.querySelector(q).getBoundingClientRect())
+          return a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top}"""), key
+    assert not errors, errors
+    print('PASS a press on the canvas ends the edit of one text before the next')
 
 
 def run(page):
@@ -287,6 +431,7 @@ def run(page):
     assert not page.locator('header [data-do=collapseSeries]').count() and ev("!!$('.sceneList [data-do=collapseSeries]')")
     toggle.focus()
     page.keyboard.press('Enter')
+    page.wait_for_selector('#series', state='hidden')  # it slides out first
     assert page.is_hidden('#series') and toggle.count()==1 and toggle.get_attribute('title')=='Expand menu'
     assert ev("document.activeElement===document.querySelector('#context .dock').firstElementChild")
     page.keyboard.press('Enter')
@@ -302,7 +447,8 @@ def run(page):
     assert page.text_content('[data-do="selection:brand"]')=='From brand kit'
     page.wait_for_function("Math.abs($('#selectionMenu').getBoundingClientRect().left-$('.selectionAdd').getBoundingClientRect().left)<2")
     page.keyboard.press('Escape')
-    assert page.is_hidden('#selectionMenu') and ev("selected==='object'")
+    expect(page.locator('#selectionMenu')).to_be_hidden()
+    assert ev("selected==='object'")
     page.click('.selectionAdd')
     page.click('#selectionMenu [data-do=write]')
     assert page.input_value('#canvasText')=='Text'
@@ -321,7 +467,8 @@ def run(page):
     page.click('.finishDrag')
     assert page.is_visible('#panel .mogupCatalog') and page.is_visible('dialog .quickFinish')
     page.click('dialog [data-do="finish:3"]')
-    assert page.is_hidden('dialog') and ev('current().metal===96 && !current().glass')
+    expect(page.locator('#action')).to_be_hidden()
+    assert ev('current().metal===96 && !current().glass')
     assert page.is_visible('#panel [data-do="finish:3"].chosen[aria-pressed=true]')
     click('undo')
     assert ev('JSON.stringify(cur.s)')==before
@@ -460,8 +607,8 @@ def run(page):
     upload(artwork('Second.png', '#ee2288'))
     page.wait_for_function("selected==='print1'")
     assert ev('uploads.has(current().logo) && current().print1')
-    # New artwork keeps its proportions on the wall of the mug and the bottle, and on a face of them.
-    assert ev("""() => ['cup','bottle','can','box'].every(kind => {
+    # New artwork keeps its proportions on the wall of the mug and the bottle, on the front of the box and the notebook, and on a face of them.
+    assert ev("""() => ['cup','bottle','can','box','book'].every(kind => {
       const id=[...uploads.keys()].at(-1), ratio=l=>l.sy/l.sx, near=(a,b)=>Math.abs(a-b)<1e-9
       cur.s=startScene(kind); obj=0
       const o=current(), stretch=ratio(o.layers.logo)
@@ -472,15 +619,15 @@ def run(page):
       const reset=near(ratio(layer),stretch)
       setFace(o,layer,{anchor}); const face=near(ratio(layer),1)
       setFace(o,layer,{slot:0,uv:{x:0,y:576}}); const back=near(ratio(layer),stretch)
-      replaceSceneItem(o,'box'); const box=near(ratio(layer),1)
+      replaceSceneItem(o,'box'); const box=near(ratio(layer),layerStretch('box',{}))
       replaceSceneItem(o,kind)
       agentPatch(cur.s,o,{layer:{createText:'Hey'}})
       const brand=near(ratio(startScene(kind,id).items[0].layers.logo),stretch)
       const made=near(ratio(layer),stretch) && near(ratio(o.layers[extraKeys(o).at(-1)]),stretch)
-      // Artwork of a project saved before this correction stays even on a face and on a box.
+      // Artwork of a project saved before this correction stays even on a face and on a box. That of a can was right, so it stays right.
       Object.assign(layer,{sx:2,sy:2}); setFace(o,layer,{anchor}); const oldFace=ratio(layer)===1
       delete layer.anchor; replaceSceneItem(o,'box')
-      return brand && added && reset && face && back && box && made && oldFace && ratio(layer)===1
+      return brand && added && reset && face && back && box && made && oldFace && near(ratio(layer),stretch===1 ? layerStretch('box',{}) : 1)
     })""")
     print('PASS sample replacement and artwork proportions')
     keep_frame()
@@ -549,18 +696,23 @@ def run(page):
     drag(page.locator('.popover.camera .positionArm rect').first,18,0)
     before=ev('cur.s.elev')
     drag(angles.nth(1),-12,0)
-    assert abs(ev('cur.s.elev')-before+6)<.01
+    assert ev('cur.s.elev')<before and ev('cur.s.elev')%10==0   # a drag goes in steps of 10°
     click('popup:camera')
     click('tab:camera')
     assert page.is_visible('#panel .cameraPanel')
     page.locator('#panel summary', has_text='Camera position').click()
     assert angles.nth(0).is_visible()
     set_angle(0,'179,5')
-    assert ev('cur.s.angle')==179.5
+    # The exact number typed by hand stays in the scene, the field shows whole degrees.
+    assert ev('cur.s.angle')==179.5 and angles.nth(0).input_value()=='180°'
     drag(angles.nth(0),20,0)
-    assert ev('cur.s.angle')==-170.5
+    assert ev('cur.s.angle')==-170
     drag(angles.nth(0),-40,0)
-    assert ev('cur.s.angle')==169.5
+    assert ev('cur.s.angle')==170
+    set_angle(0,'13')
+    for key,value in (('ArrowUp',20),('ArrowUp',30),('ArrowDown',20),('Shift+ArrowUp',21),('ArrowDown',20)):
+        angles.nth(0).press(key)
+        assert ev('cur.s.angle')==value,(key,ev('cur.s.angle'))
     set_angle(0,'0')
     set_angle(1,'0')
     arms=page.locator('.positionArm rect')
@@ -578,7 +730,7 @@ def run(page):
     drag(angles.nth(1),30,0)
     assert ev('cur.s.elev')==89.9
     angles.nth(1).press('ArrowDown')
-    assert abs(ev('cur.s.elev')-88.9)<.001
+    assert ev('cur.s.elev')==80
     assert ev('cur.s.items')==items
     print('PASS both camera diagrams and numeric drags, typing, keyboard, wrap and limits')
     assert not errors,errors
@@ -591,5 +743,6 @@ if __name__=='__main__':
         wheel_undo_test(browser.new_page(viewport={'width':1440,'height':900},offline=True))
         outline_test(browser.new_page(viewport={'width':1440,'height':900},offline=True))
         lettering_test(browser.new_page(viewport={'width':1440,'height':900},offline=True))
+        next_lettering_test(browser.new_page(viewport={'width':1440,'height':900},offline=True))
         run(browser.new_page(viewport={'width':1440,'height':900},offline=True))
         browser.close()

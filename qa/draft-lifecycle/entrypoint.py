@@ -78,7 +78,7 @@ def check(root, screenshot, chrome):
             click('home');p.click('#frameChooseCase');p.select_option('#frameCaseTarget','new')
             p.fill('#frameCaseName','Studio B');p.click('#frameSaveCase button[type=submit]')
             p.wait_for_function("page==='projects' && !temporary");saved();p.reload();assert p.evaluate('studioStarted')
-            click('myCases');click('project:3');assert p.evaluate("page==='board'");click('frame:0')
+            click('myCases');click('project:3');assert p.evaluate("page==='board'");click('grid');click('frame:0')
             assert p.evaluate("project.name==='Studio B' && project.kind==='case' && cur.s.items[0].kind==='book'")
             assert p.locator('header .breadcrumb').inner_text().splitlines()[0]=='Mogup';assert p.locator('header .boardLink').is_visible()
             home();mug();p.evaluate("run('copy:0')")

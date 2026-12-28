@@ -22,10 +22,12 @@ test('the first public update starts from the listed installer release',async()=
   assert.deepEqual(await first({version:'0.5.0',history:[release('0.4.0'),release('0.3.0')],list:[record,next]}),next)
 })
 
-test('no version is listed yet, so the rule lets nothing through',async()=>{
-  assert.deepEqual(installerReleases,[])
-  assert(Object.isFrozen(installerReleases))
-  await assert.rejects(first({list:undefined}),/DOT_PROMOTION_HOLD/)
+test('only 0.3.0 is listed, and the rule lets nothing else through',async()=>{
+  assert.deepEqual(installerReleases,[{version:'0.3.0',sha256:'cef38b03f74df8c5bff9720d3dedfe5c09e727db1c49b0348ad42b679cfca340',size:16598323}])
+  assert(Object.isFrozen(installerReleases) && installerReleases.every(Object.isFrozen))
+  assert.deepEqual(await first({list:undefined}),installerReleases[0])
+  // 0.3.1 has to be listed after its release, before an update can start from it.
+  await assert.rejects(first({version:'0.3.2',history:[release('0.3.1'),release('0.3.0')],list:undefined}),/DOT_PROMOTION_HOLD/)
 })
 
 const refused={

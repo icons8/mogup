@@ -714,3 +714,25 @@ test('voice reuses only an explicitly connected official OpenAI endpoint; remova
   assert.equal((await (await post(JSON.stringify({remove:first.selected}),'/connections')).json()).voice,false)
   assert.equal((await post('audio','/voice','audio/webm')).status,503)
 })
+
+test('a TIFF is read by the Mac itself and comes back as a PNG, other files are refused', async (t) => {
+  const { post } = await start(t, {}, assert.fail)
+  const send = data => post(data, '/picture', 'application/octet-stream')
+  // 2 × 1 pixels, RGB, no compression.
+  const tags = [[256,4,2],[257,4,1],[258,3,8],[259,3,1],[262,3,2],[273,4,122],[277,3,3],[278,4,1],[279,4,6]]
+  const tiff = Buffer.alloc(128)
+  tiff.write('II*\0', 'latin1'); tiff.writeUInt32LE(8, 4); tiff.writeUInt16LE(tags.length, 8)
+  tags.forEach(([tag, type, value], i) => { const at = 10 + i * 12; tiff.writeUInt16LE(tag, at); tiff.writeUInt16LE(type, at + 2); tiff.writeUInt32LE(1, at + 4); tiff.writeUInt32LE(value, at + 8) })
+  tiff.set([255, 0, 0, 0, 0, 255], 122)
+  assert.equal((await post(tiff, '/picture')).status, 415)
+  if (process.platform !== 'darwin') return assert.equal((await send(tiff)).status, 501)
+  const good = await send(tiff), png = Buffer.from(await good.arrayBuffer())
+  assert.equal(good.status, 200)
+  assert.equal(good.headers.get('content-type'), 'image/png')
+  assert.equal(png.toString('latin1', 1, 4), 'PNG')
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2, 1])
+  assert.equal((await send(Buffer.from('not a picture'))).status, 415)
+  assert.equal((await send(tiff.subarray(0, 40))).status, 422)
+  const huge = Buffer.from(tiff); huge.writeUInt32LE(9000, 18); huge.writeUInt32LE(9000, 30)
+  assert.ok([413, 422].includes((await send(huge)).status))
+})

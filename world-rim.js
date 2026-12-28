@@ -1,6 +1,9 @@
 // A physical emitter in the world environment, not an alpha rim, LUT or bloom.
 // Reflection mipmaps and the nine diffuse SH terms receive the same weighted light.
 let rimDecode
+// The programs and light maps are megabytes of base64: the decoder of the browser takes milliseconds where
+// a callback for every byte takes a second. Node and older browsers have only the slow way.
+const unpack = Uint8Array.fromBase64 ? s => Uint8Array.fromBase64(s) : s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
 function floatingPanelSettings(f,id){
   if(!f.floating || !f.floatingRim || !studioMaps[id])return
   const power=Math.min(1,Math.max(0,(f.rimPower??48)/100))
@@ -16,7 +19,7 @@ function addFloatingPanels(data,sh,rig){
   if(u[4]!==0x8c3a||u[9]!==128||u[10]!==128||u[13]!==6||u[14]!==4||u[15]!==0)return
   if(!rimDecode){
     const lut=(w)=>Float32Array.from({length:32*(1<<w)},(_,n)=>((n>>w?1:0)+(n%2**w)/2**w)*2**(Math.max(1,n>>w)-15))
-    rimDecode={g:lut(6),b:lut(5),basis:worldRimBasis.map(x=>({...x,t:Uint8Array.from(atob(x.tex),c=>c.charCodeAt(0)),q:Float32Array.from({length:256},(_,v)=>x.peak*(v/255)**2)}))}
+    rimDecode={g:lut(6),b:lut(5),basis:worldRimBasis.map(x=>({...x,t:unpack(x.tex),q:Float32Array.from({length:256},(_,v)=>x.peak*(v/255)**2)}))}
   }
   const [a,b]=rimDecode.basis, g=rimDecode.g,blue=rimDecode.b, ktx=data.slice(), out=new Uint32Array(ktx.buffer)
   const f32=new Float32Array(1),ui=new Uint32Array(f32.buffer)
@@ -135,7 +138,7 @@ function shapeWorld(data,sh,rig){
 function assembledPanels(map,rig){
   if(!map || !rig)return
   const cached=assembledWorldCache.find(v=>v.source===map.ktx && v.key===rig.key);if(cached)return cached
-  const data=typeof map.ktx==='string'?Uint8Array.from(atob(map.ktx),x=>x.charCodeAt(0)):map.ktx, sh=new Float32Array(map.sh)
+  const data=typeof map.ktx==='string'?unpack(map.ktx):map.ktx, sh=new Float32Array(map.sh)
   // Contrast controls the environment, not the separate optional light cards.
   let effective=(rig.contrast!==1 || rig.side || rig.tint.some(v=>v!==1))?shapeWorld(data,sh,rig):null
   if(rig.edge)effective=shapeWorld(effective?.ktx??data,effective?.sh??sh,{contrast:1,side:rig.edge}) || effective

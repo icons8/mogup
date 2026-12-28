@@ -96,6 +96,8 @@ const services = {
   },
   'generativelanguage.googleapis.com': {
     name: 'Google', family: 'nano-banana', model: 'gemini-nano-banana-3', transparent: true,
+    // https://ai.google.dev/gemini-api/docs/pricing: the free tier has no images.
+    limitHint: ' A free key makes no images: turn on billing for it in Google AI Studio.',
     request: ({ model, token, prompt, images, format, transparent }) => ({
       path: '/v1beta/interactions', headers: { 'x-goog-api-key': token, 'Api-Revision': '2026-05-20' },
       body: { model, store: false,
@@ -123,22 +125,35 @@ async function readAll(body, limit) {
 }
 
 // Built-in fetch gives up when no headers arrive for 300 seconds. An image can take longer.
-export function longFetch(url, { method, headers, body, signal }) {
+export function longFetch(url, { method, headers, body, signal }, agent) {
   return new Promise((resolve, reject) => {
     const request = (url.startsWith('http:') ? http : https).request(url,
-      { method, headers: { ...headers, 'Content-Length': Buffer.byteLength(body) }, signal },
-      response => resolve({ ok: response.statusCode >= 200 && response.statusCode < 300, status: response.statusCode, body: Readable.toWeb(response) }))
+      { method, headers: { ...headers, 'Content-Length': Buffer.byteLength(body) }, signal, agent },
+      response => {
+        signal?.addEventListener('abort', () => response.destroy(signal.reason), { once: true })
+        resolve({ ok: response.statusCode >= 200 && response.statusCode < 300, status: response.statusCode, body: Readable.toWeb(response) })
+      })
     request.on('socket', socket => socket.setKeepAlive(true, 30000))
     request.on('error', reject)
+    // While a proxy keeps silent the request has no socket yet and says nothing of its end.
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
     request.end(body)
   })
 }
+
+// Built-in fetch does not see the proxy of the person. Only the requests with a key and a text body go this way:
+// the chat and the images of a connection. proxy: the variables for an address, as in a terminal.
+export const proxyFetch = (proxy = async () => process.env) => async (url, options) =>
+  String(url).startsWith('https:') && typeof options?.body === 'string'
+    ? longFetch(String(url), options, new https.Agent({ proxyEnv: await proxy(String(url)) }))
+    : fetch(url, options)
 
 // The provider's own words never leave this function: they can repeat the key or the prompt.
 function httpFailure(status, text) {
   if (/moderation_blocked|content_policy|safety|"code"\s*:\s*"?1027\b|PROHIBITED_CONTENT/i.test(text)) return 'DECLINED'
   // The other block codes of the Gemini Interactions API. They come with 400.
   if (/"code"\s*:\s*"(jailbreak|blocklist|content_blocked|recitation|spii|language|image_recitation|image_other|no_image)"/.test(text)) return 'DECLINED'
+  if (/location is not supported/i.test(text)) return 'REGION'
   if ([402, 429].includes(status) || /insufficient_quota|billing_hard_limit/i.test(text)) return 'LIMIT'
   if (status === 401 || /API_KEY_INVALID|invalid_api_key|API key not valid/i.test(text)) return 'LOGIN'
   if ([403, 404].includes(status)) return 'ACCESS'
@@ -152,7 +167,7 @@ export function apiImages(url, token, send = fetch) {
   if (protocol !== 'https:' || !token || !Object.hasOwn(services, host)) return null
   const service = services[host], { name, family, model, transparent } = service
   return {
-    name, family, model, transparent, imageGeneration: true, editsFrame: true, paid: true, signInHint: 'Check the ' + name + ' key in the connections.',
+    name, family, model, transparent, imageGeneration: true, editsFrame: true, paid: true, limitHint: service.limitHint, signInHint: 'Check the ' + name + ' key in the connections.',
     async generate({ prompt, images = [], format, transparent = false, signal }) {
       const { path, headers, body } = service.request({ model, token, prompt, images, format, transparent })
       const timer = AbortSignal.timeout(imageTimeout)
@@ -172,7 +187,7 @@ export function apiImages(url, token, send = fetch) {
         if (error.message === 'Image request failed') throw error
         if (timer.aborted) throw imageFailure('TIMEOUT')
         const code = error.cause?.code || error.code
-        throw imageFailure(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].includes(code) ? 'CONNECT' : 'INCOMPLETE')
+        throw imageFailure(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'ERR_PROXY_TUNNEL'].includes(code) ? 'CONNECT' : 'INCOMPLETE')
       }
       if (!reply || typeof reply !== 'object') throw imageFailure('INCOMPLETE')
       if (reply.error) throw imageFailure(httpFailure(0, JSON.stringify(reply.error)))
@@ -184,10 +199,11 @@ export function apiImages(url, token, send = fetch) {
 }
 
 // Status and text for the editor. The code comes from the provider, the words are ours.
-export function explainFailure({ name, signInHint = '' }, code) {
+export function explainFailure({ name, signInHint = '', limitHint = '' }, code) {
   const charged = ' It may still have been charged: check your usage before trying again. The frame is kept.'
   return {
-    LIMIT: [429, 'The ' + name + ' limit or balance is used up. Try again later.'],
+    LIMIT: [429, 'The ' + name + ' limit or balance is used up. Try again later.' + limitHint],
+    REGION: [403, name + ' does not work in your country or region. Choose another connection.'],
     LOGIN: [401, name + ' did not accept the sign-in. ' + signInHint],
     NOT_INSTALLED: [503, name + ' is not installed. ' + signInHint],
     ACCESS: [403, name + ' did not give access to this model. Check your plan.'],

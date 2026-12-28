@@ -16,11 +16,47 @@ function projectOnCanvas(p) {
   const { width, height } = photo.getBoundingClientRect()
   return { x: ((1 + p.x) * width) / 2, y: ((1 - p.y) * height) / 2 }
 }
+// The mesh of the main artwork. A soft keyring starts with its edge and a cap with its crown.
+function printMesh(m) {
+  const main = c => [].concat(c.material).some(mat => mat.slot === 0)
+  return main(m.children[0]) ? m.children[0] : m.children.find(main) || m.children[0]
+}
+// Where a point of the artwork lies on the mesh: read from its texture coordinates, so it is always where the print is.
+// Past the edge the nearest triangle goes on.
+function printedPoint(mesh, u, v) {
+  const {index, groups, attributes: {position, uv}} = mesh.geometry, list = Array.isArray(mesh.material)
+  let best = -Infinity, found
+  for (const g of list ? groups : [{start: 0, count: index?.count ?? position.count}]) {
+    if (list && mesh.material[g.materialIndex]?.slot !== 0) continue
+    for (let i = g.start; i < g.start + g.count && best < 0; i += 3) {
+      const t = [i, i+1, i+2].map(n => index ? index.getX(n) : n)
+      const [a, b, c] = t.map(n => [uv.getX(n) - u, uv.getY(n) - v])
+      const s = [b[0]*c[1] - b[1]*c[0], c[0]*a[1] - c[1]*a[0], a[0]*b[1] - a[1]*b[0]], total = s[0] + s[1] + s[2]
+      if (Math.abs(total) < 1e-12) continue
+      const low = Math.min(...s.map(n => n / total))
+      if (low > best) { best = low; found = [t, s.map(n => n / total)] }
+    }
+  }
+  if (!found) return null
+  const p = new T.Vector3()
+  found[0].forEach((n, i) => p.addScaledVector(new T.Vector3().fromBufferAttribute(position, n), found[1][i]))
+  return p
+}
 function surfaceWorld(m, x, y) {
-  const geo = m.children[0].geometry
-  if (geo.userData.surface) return geo.userData.surface(.5+x*printScale(m.name)/2048,1-y/1152).applyMatrix4(m.matrixWorld)
+  const mesh = printMesh(m), geo = mesh.geometry
+  if (geo.userData.surface) {
+    const u = .5+x*printScale(m.name)/2048, v = 1-y/1152, {tag, film, opening} = products[m.name] || {}
+    // The hanging tag is printed in the left margin of the page, beside the bag.
+    const p = tag && u < .5-film.wide/2/opening[0] && printedPoint(mesh, u, v)
+    return p ? mesh.localToWorld(p) : geo.userData.surface(u, v).applyMatrix4(m.matrixWorld)
+  }
   const profile = geo.userData.profile
   let p
+  // The size of the first mesh says nothing about artwork on another one, nor about a watch face far in front of the middle.
+  if (!profile && (mesh !== m.children[0] || m.name === 'watch46')) {
+    p = printedPoint(mesh, .5+x*printScale(m.name)/2048, 1-y/1152)
+    if (p) return mesh.localToWorld(p)
+  }
   if (!profile) {
     const { width, height, depth } = geo.parameters
     const bottom = m.lid || products[m.name]?.opening ? m.children[0].position.y-height/2 : 0
@@ -70,7 +106,8 @@ function pick(clientX, clientY) {
     m.children[0].localToWorld(hit.object.worldToLocal(hit.point))
     hit.object = m.children[0]
   }
-  const child=m.children.indexOf(hit.object),localPoint=m.worldToLocal(hit.point.clone()).toArray();
+  const child=m.children.indexOf(hit.object),spot=m.worldToLocal(hit.point.clone());
+  const localPoint=(unfoldHit(m,child,hit.faceIndex,spot)?.point || spot).toArray();
   const sticker = mat.slot === 5
   const width = sticker ? stickerWidth(o, m.userData.sheet) : 2048 / printScale(o.kind)
   const area = printWindow(o.kind)
@@ -114,6 +151,7 @@ function pickPrint(e) {
 }
 function hitPart(o, slot) {
   if ((slot === 3 || slot === 5) && isDevice(o)) return 1
+  if (hasStrap(o) && (slot === 5 || slot === strapSlot)) return 3
   return parts[o.kind][slot] ? slot : 0
 }
 function boundsOf(points, angle = 0) {
@@ -176,7 +214,7 @@ function layerFrame(m, o, key) {
   }
   // Artwork over an edge: its centre may lie on the bevel, next to the face the frame belongs to.
   const flows = t.flow && flowsLayer(o, key) && hit?.index === obj &&
-    m.localToWorld(new T.Vector3(...hit.localPoint)).distanceTo(world(m, t.x, t.y)) < flowNet(m)?.scale*.03
+    m.localToWorld(foldPoint(m, hit.child, new T.Vector3(...hit.localPoint))).distanceTo(world(m, t.x, t.y)) < flowNet(m)?.scale*.03
   if (!drag && !flows && (!hit || hit.index !== obj || (t.anchor ? !anchorChildHit(m,t.anchor,hit.child) : hit.slot !== (t.sticker ? 5 : 0) || Math.abs(printDelta(hit.uv.x-t.x,t.sticker?0:printPeriod(o.kind))) > 65))) return null
   const width = w * t.sx, height = h * t.sy, rotation = t.angle * rad
   // Fit a single plane over the printable patch. On a cylinder use the
@@ -241,17 +279,18 @@ function startTurn(o) {
   if (o.start) return o.start
   // Saved before the turn was recorded: how a lying object was placed is unknown, so its turn counts as the start.
   if (Math.abs(Math.cos((o.pitch || 0) * rad) * Math.cos((o.roll || 0) * rad)) < Math.SQRT1_2) return turnOf(o)
+  if (isFolder(o)) return { pitch: 0, yaw: foldYaw(o), roll: 0 }
   const kind = retiredModels[o.kind] || o.kind
   const { pitch = 0, yaw = 0, roll = 0 } = samples.find(s => s.items[0].kind === kind)?.items[0] || {}
   return { pitch, yaw, roll }
 }
 const isTurned = o => objectTurn(o).angleTo(objectTurn(startTurn(o))) > .05 * rad
 function resetTurn(s, o) {
-  const rest = restHeight(o), tilted = o.roll || o.pitch
+  const held = holdFloor(s), tilted = o.roll || o.pitch
   Object.assign(o, startTurn(o))
   // From the floor it returns to the height of a new object, from the air it keeps its height.
-  if (hasFloor(s) && tilted && !o.roll && !o.pitch && Math.abs(rest) < .001) o.y = 0
-  else settle(s, o, rest, tilted)
+  if (hasFloor(s) && tilted && !o.roll && !o.pitch && !held.floor && Math.abs(held.above(o)) < .001) o.y = 0
+  held.apply()
 }
 // Only the drag sensitivity depends on perspective at the object's position.
 function axisScale(box, dir) {
@@ -288,6 +327,14 @@ function ringTangent(node, radius, x, y) {
   }
   return {x: -u.x * Math.sin(theta) + v.x * Math.cos(theta), y: -u.y * Math.sin(theta) + v.y * Math.cos(theta)}
 }
+// A turn goes in steps of 10° to round numbers. Shift keeps its 15°, Alt (Option) turns by whole degrees.
+const turnStep = e => e.shiftKey ? 15 : e.altKey ? 1 : 10
+const toStep = (n, step) => Math.round(n / step) * step || 0
+// The stored angle that a turn around this axis of the object adds to. Only then a round number can be reached.
+function turnedAngle(o, axis, turntable) {
+  const pitch = o.pitch || 0, roll = o.roll || 0
+  return axis === 'z' && !turntable ? roll : turntable || !pitch && !roll ? (axis === 'x' && !turntable ? pitch : o.yaw || 0) : axis === 'x' && !roll ? pitch : 0
+}
 function spinAngle(t, dx, dy) {
   const length = Math.hypot(t.x,t.y)
   return length < 10 ? (dx-dy)*.8*rad : (dx*t.x + dy*t.y) / (length * Math.max(length,32))
@@ -304,8 +351,15 @@ function redrawPart(old, next) {
   for (const name of next.getAttributeNames()) if (old.getAttribute(name) !== next.getAttribute(name)) old.setAttribute(name, next.getAttribute(name))
   ;[...next.childNodes].forEach((node, i) => redrawPart(old.childNodes[i], node))
 }
-let drawnFrame = ''
+let drawnFrame = '', drawnAxis
 function showSelection(motion) {
+  // Under the hand the outline is only drawn, nothing in it moves by itself.
+  if (motion === true) return drawSelection(motion)
+  const before = motionBefore(overlay)
+  drawSelection(motion)
+  motionAfter(overlay, before)
+}
+function drawSelection(motion) {
   // Everything is measured before the outline is replaced: a measure after it lays out the whole page again.
   const before = drawnFrame, clear = () => { overlay.innerHTML = '' }
   drawnFrame = ''
@@ -370,7 +424,7 @@ function showSelection(motion) {
   } else if (drag?.op === 'rotate') {
     reading = Math.round(isObject ? o.yaw : o.layers[selected].angle) + '°'
   } else if (drag?.op === 'turn') {
-    reading = 'X ' + o.pitch + '°  Z ' + o.yaw + '°'
+    reading = 'X ' + Math.round(o.pitch) + '°  Z ' + Math.round(o.yaw) + '°'
   }
   const turnName = isObject ? tr('editing.rotateObject') : tr('editing.rotate')
   const status = drag?.moved ? '<output class="readout">' + reading + '</output>' : ''
@@ -382,9 +436,10 @@ function showSelection(motion) {
       : printImage(o[selected])
         ? tr('editing.image')
         : tr('editing.text')
-  const area = stage.getBoundingClientRect(), dock = $('#context .dock')?.getBoundingClientRect()
+  const area = stage.getBoundingClientRect(), dock = $('#context .dock')?.getBoundingClientRect(), axis = $('#axis').getBoundingClientRect().x
+  const outline = isObject ? '' : box.points.map(p => (w/2+p.x)+','+(h/2+p.y)).join(' ')
   const frame =
-    '<div class="bounds' + (isObject ? '' : ' printBounds') + '" aria-label="' +
+    '<div class="bounds' + (isObject ? '' : ' printBounds') + '" data-motion="bounds:' + motionId(o) + ':' + selected + '" aria-label="' +
     name +
     '" style="width:' +
     w +
@@ -399,12 +454,11 @@ function showSelection(motion) {
     'rad)">' +
     (isObject
       ? '<span class="partTag">' +
-        builtInName(parts[o.kind][part]) +
+        builtInName(partsOf(o)[part]) +
         '</span>' + (tool === 'scale' ? '' : objectAxes()) + (tool==='select' || tool==='move' ? '' : '<button class="moveObject" data-handle="move" aria-label="' + centerTool[1] + '" title="' + centerTool[1] + '">' +
         icon(centerTool[0], 15) +
         '</button>')
-      : '<svg width="100%" height="100%"><polygon class="interior" data-handle="move" points="' +
-        box.points.map(p => (w/2+p.x)+','+(h/2+p.y)).join(' ') +
+      : '<svg width="100%" height="100%"><polygon class="halo" points="' + outline + '"/><polygon class="interior" data-handle="move" points="' + outline +
         '"><title>'+tr('editing.move')+' · ' + name + '</title></polygon></svg>') +
     handles +
     (isObject && tool === 'scale' ? '' : '<button type="button" ' + (isObject ? 'data-handle="spin" data-axis="y"' : 'data-handle="rotate"') +
@@ -425,6 +479,9 @@ function showSelection(motion) {
   const place = isObject ? [overlay.style.width, overlay.style.height, ...[area, dock].flatMap(r => r ? [r.x, r.y, r.width, r.height] : 0), frame].join() : ''
   if (motion === true && place && place === before) {
     drawnFrame = before
+    // The camera axes go back to their corner when the toolbar hides, and the reset button may be there.
+    if (axis !== drawnAxis) placeResetTurn()
+    drawnAxis = axis
     return
   }
   if (motion === true && isObject && before) {
@@ -437,6 +494,7 @@ function showSelection(motion) {
     overlay.innerHTML = frame
   }
   drawnFrame = place
+  drawnAxis = axis
   const buttons = [...overlay.querySelectorAll('.rotation,.lock')], rects = buttons.map(button => button.getBoundingClientRect())
   for (const [i, button] of buttons.entries()) {
     let r = rects[i]
@@ -542,6 +600,8 @@ function start(e) {
   if (expanded) conversation(false)
   if (!drag && placeChatPoint(e)) return
   if (drag || !render || e.target.closest('[data-do],[popovertarget],#selectionMenu') || (e.button > 1 && e.target !== photo)) return
+  // A press on the canvas takes no focus by itself. It ends the edit of the words first: they belong to the artwork selected now.
+  if (isLettering(document.activeElement) && (e.target === photo || e.target.closest('[data-handle]'))) document.activeElement.blur()
   if (e.button === 0 && backEditing() && startBackRect(e)) return
   const node = e.target.closest('[data-handle]'),
     p = pointer(e)
@@ -573,7 +633,7 @@ function start(e) {
       part = hitPart(current(), hit.slot)
       if (hit.layer === 'object') highlightMaterial(part)
       selectLayer(tool === 'select' ? hit.layer : 'object', tool)
-      if (selected==='object') selectedFace={item:current(),part,hit}
+      if (selected==='object') selectedFace={item:current(),part,hit,eye:localEye(models.find(m=>m.item===current()))}
       op = 'move'
     } else {
       selected = null
@@ -614,7 +674,7 @@ function start(e) {
     // Above a floor only a steep arrow changes the height. The others keep it, however the object is tilted.
     if (hasFloor(cur.s)) {
       if (Math.abs(drag.dir.y) < .7) drag.dir.setY(0).normalize()
-      drag.low = Math.max(0, restHeight(o))
+      drag.low = Math.max(0, holdFloor(cur.s).above(o))
     }
     Object.assign(drag, axisScale(box, drag.dir))
   }
@@ -629,6 +689,8 @@ function start(e) {
       drag.tangent = ringTangent(node, radius, p.x - box.x, p.y - box.y)
     }
   }
+  // A grabbed axis keeps its light: the captured pointer no longer hovers it.
+  if (drag.axis && node.ownerSVGElement) node.classList.add('active')
   stage.setPointerCapture(e.pointerId)
   e.preventDefault()
 }
@@ -668,7 +730,7 @@ function adjust(e) {
   if (!drag.moved) {
     if (Math.hypot(dx, dy) < 2) return
     drag.moved = true
-    if (selected === 'object' && ['spin', 'turn', 'scale', 'resize'].includes(op)) drag.rest = restHeight(current())
+    if (selected === 'object' && ['move', 'slide', 'spin', 'turn', 'scale', 'resize'].includes(op)) drag.floor = holdFloor(cur.s)
     record()
     if (['move', 'rotate', 'resize'].includes(op) && selected !== 'object') markFlow(current(), selected)
   }
@@ -694,6 +756,7 @@ function adjust(e) {
     const nearest = Math.round(n / step) * step
     return !e.altKey && Math.abs(n - nearest) < tolerance ? nearest : n
   }
+  drag.floor?.reset()
   if (op === 'orbit') {
     // Integer degrees stall the highlights during a slow orbit.
     const angle = ((s.angle - (dx / photo.clientWidth) * 240 + 2340) % 360) - 180
@@ -710,12 +773,13 @@ function adjust(e) {
   } else if (op === 'slide') {
     const pixels = ax || ay ? (dx * ax + dy * ay) / Math.hypot(ax, ay) : dy * -Math.sign(drag.dw)
     const mid = ((formats[o.kind]?.[2] ?? 3.56) * a.height) / 2
-    const depth = -new T.Vector3(a.x, a.y + mid, a.z).applyMatrix4(camera.matrixWorldInverse).z
+    const depth = camera.span(-new T.Vector3(a.x, a.y + mid, a.z).applyMatrix4(camera.matrixWorldInverse).z)
     // Solve pixels = distance * length / (depth + distance * dw).
     // Limit sensitivity when the axis points almost straight at the camera.
     const focal = camera.projectionMatrix.elements[5] * photo.clientHeight / 2
     const units = depth / Math.max(focal * .24, drag.length - pixels * drag.dw)
-    drag.path = pixels * units
+    // What was pulled past the floor is forgotten: the way up starts at once.
+    drag.path = pixels * units + (drag.over || 0)
     // Other objects guide the move only along an axis of the scene.
     const key = ['x','y','z'].find(k => Math.abs(drag.dir[k]) > 1 - 1e-9)
     if (key) {
@@ -727,21 +791,19 @@ function adjust(e) {
     // Down to the floor and no further.
     if (drag.low + drag.dir.y * drag.path < 0) {
       drag.path = -drag.low / drag.dir.y
+      drag.over = drag.path - pixels * units
       for (const k of 'xyz') o[k] = a[k] + drag.dir[k] * drag.path
     }
   } else if (op === 'spin' || op === 'turn') {
-    const tilt = (key, delta) => {
-      const n = (a[key] || 0) + delta
-      o[key] = e.shiftKey ? 15 * Math.round(n / 15) : Math.round(snap(n, 45, 3))
-    }
+    const tilt = (key, delta) => { o[key] = toStep((a[key] || 0) + delta, turnStep(e)) }
     if (axis) {
-      let delta = spinAngle(drag.tangent, dx, dy) / rad
-      if (e.shiftKey) delta = 15 * Math.round(delta / 15)
+      const from = e.shiftKey ? 0 : turnedAngle(a, axis, drag.turntable)
+      const delta = toStep(from + spinAngle(drag.tangent, dx, dy) / rad, turnStep(e)) - from
       drag.path = delta
       const result = new T.Group()
       result.rotation.order = 'YXZ'
       result.quaternion.setFromAxisAngle(drag.dir, delta*rad).multiply(objectTurn(a))
-      o.pitch = result.rotation.x / rad; o.yaw = result.rotation.y / rad; o.roll = result.rotation.z / rad
+      for (const [k, r] of [['pitch', 'x'], ['yaw', 'y'], ['roll', 'z']]) o[k] = +(result.rotation[r] / rad).toFixed(6) || 0
     } else {
       tilt('pitch', dy * .8)
       tilt('yaw', dx * .8)
@@ -750,7 +812,12 @@ function adjust(e) {
     const delta = (angleAt(now, box) - angleAt(p, box)) / rad
     const k = isObject ? 'yaw' : 'angle',
       next = a[k] + delta
-    t[k] = e.shiftKey ? Math.round(next / 15) * 15 : Math.round(snap(next, 45, 3))
+    const turn = toStep(next, turnStep(e))
+    if (isObject) t[k] = turn
+    else {
+      Object.assign(t, { sx: a.sx, sy: a.sy, angle: a.angle })
+      turnLayer(o.kind, t, turn)
+    }
   } else if (op === 'resize') {
     let d = rotate(dx, dy, -box.angle), width = box.w, height = box.h
     if (!isObject) {
@@ -773,10 +840,20 @@ function adjust(e) {
   } else if (isObject) {
     // Move in the camera plane at the object's depth, including in the top view.
     const mid = (formats[o.kind] ? formats[o.kind][2] / 2 : o.kind === 'cup' ? 1.16 : 1.8) * start.height
-    const pos = new T.Vector3(start.x, start.y + mid, start.z).project(camera)
-    pos.x += (2 * dx) / photo.clientWidth
-    if (!e.shiftKey) pos.y -= (2 * dy) / photo.clientHeight
-    pos.unproject(camera)
+    const place = dy => {
+      const pos = new T.Vector3(start.x, start.y + mid, start.z).project(camera)
+      pos.x += (2 * dx) / photo.clientWidth
+      if (!e.shiftKey) pos.y -= (2 * dy) / photo.clientHeight
+      return pos.unproject(camera)
+    }
+    let pos = place(dy - (drag.over || 0))
+    // In a view from the side the object stops at the floor and goes up again at once.
+    // From above it slides along the floor towards the viewer.
+    const under = pos.y - mid - start.y + (drag.floor?.above(o) ?? Infinity)
+    if (under < 0 && !e.shiftKey && !s.cameraRoll && Math.abs(s.elev) < 30) {
+      drag.over = (drag.over || 0) - under / (place(0).y - place(1).y)
+      pos = place(dy - drag.over)
+    }
     if (e.shiftKey) {
       const depth = (dy * 9.84) / s.zoom / photo.clientHeight
       pos.add(new T.Vector3(0, 0, depth).applyQuaternion(camera.quaternion))
@@ -811,14 +888,16 @@ function adjust(e) {
     const target = pickPrint(e)
     const direct = hit?.slot === 0 && target?.slot === 0 && target.index === obj && hit.index === obj
     const period=printPeriod(o.kind)
-    const delta = direct ? { x: printDelta(target.uv.x-hit.uv.x,period), y: target.uv.y - hit.uv.y } : drag.inverse(dx, dy)
+    const round = period && hit?.slot === 0 && hit.index === obj && models[obj].children[0].geometry.userData.profile
+    const delta = direct ? { x: printDelta(target.uv.x-hit.uv.x,period), y: target.uv.y - hit.uv.y }
+      : round ? holdOnRound(models[obj], a, hit.uv, pointerRay(e.clientX, e.clientY).ray) : drag.inverse(dx, dy)
     const max = 984 / printScale(o.kind)
     const x=printDelta(a.x+delta.x,period)
     t.x=!e.altKey && Math.abs(x)<9 ? 0 : period ? x : bound(x,-max,max)
     const area = printWindow(o.kind)
     t.y = bound(a.y + delta.y, area.top + 20, area.top + area.height - 20)
   }
-  if (drag.rest !== undefined) settle(v, o, drag.rest, start.roll || start.pitch)
+  drag.floor?.apply()
   if (t?.sticker && ['move', 'rotate', 'resize'].includes(op))
     fitSticker(o, selected, models.find(m => m.item === o).userData.sheet)
   motionDraw()
@@ -829,6 +908,7 @@ function finish(cancel = false) {
   drag = null
   if (stage.hasPointerCapture(d.id)) stage.releasePointerCapture(d.id)
   if (d.frame !== cur) return
+  if (!d.moved) overlay.querySelector('.axisDiagram .active')?.classList.replace('active', 'hovered')
   if (!cancel && !d.moved && d.turntable) return run('tool:rotate')
   if (d.moved && cancel) {
     const prev = cur.undo.pop()
@@ -842,6 +922,13 @@ function finish(cancel = false) {
   }
 }
 photo.addEventListener('contextmenu',e=>e.preventDefault())
+// Windows opens the menu where the right button is released. After the frame has been turned this may be a text field.
+let rightPress = null
+addEventListener('pointerdown', e => { rightPress = e.button === 2 ? e.target : null }, true)
+addEventListener('contextmenu', e => {
+  if (rightPress && !e.target.contains(rightPress)) e.preventDefault()
+  rightPress = null
+}, true)
 stage.addEventListener('pointerdown', start)
 stage.addEventListener('pointermove', (e) => {
   if (drag) return adjust(e)
@@ -882,7 +969,7 @@ function placeDropped(o, alone) {
   v.z = new T.Vector3(0, mid, 0).project(camera).z
   v.unproject(camera)
   o.x = v.x
-  if (alone || !hasFloor(cur.s)) o.y = v.y - mid
+  if (!hasFloor(cur.s)) o.y = v.y - mid
   o.z = v.z
   if (!alone) clearPlace(cur.s, o)
 }
@@ -942,19 +1029,19 @@ function startupFailure(title, detail = '') {
 async function startStudio() {
   let errorTitle = tr('editing.couldNotStartTheFilament')
   try {
-    const [driver] = await Promise.all([initialize(), restoreStudio(), restoreMaps(), prepareSamples(),
+    const [driver] = await Promise.all([initialize(), restoreStudio(), restoreMaps(), prepareSamples(), loadCatalogPack().catch(()=>{}), // the foil samples of the library need it
       document.fonts.load('700 16px Inter', tr('editing.mogupText')).catch(()=>{}),
       document.fonts.load('700 16px Roboto', tr('editing.mogupText')).catch(()=>{})])
     if (!driver) return startupFailure(tr('editing.webgl2IsUnavailable'),
       tr('editing.toUse3dTurnOn'))
     let catalogLoadError=false
-    if(projects.some(p=>p.frames?.some(f=>f.s?.items?.some(o=>catalogRecipe(o)))))try{await loadCatalogPack()}catch{catalogLoadError=true}
+    if(!catalogPack&&projects.some(p=>p.frames?.some(f=>f.s?.items?.some(o=>catalogRecipe(o)))))try{await loadCatalogPack()}catch{catalogLoadError=true}
     render = driver
     errorTitle = tr('editing.couldNotOpenTheStudio')
     redraw()
     showSave()
     if(catalogLoadError)toast(tr('editing.textureUnavailableShowingTheBase'))
-    new ResizeObserver(draw).observe($('#viewport'))
+    new ResizeObserver(() => { if (viewSize() !== drawnSize) draw() }).observe($('#viewport'))
     return true
   } catch (e) {
     console.error(e)
@@ -964,7 +1051,7 @@ async function startStudio() {
 window.studioStarted = startStudio()
 // These controls live above the canvas. They never become part of a saved render.
 const gizmos = $('#gizmos')
-let gesture
+let gesture, shownGizmos
 function positionSelectionTools(bar) {
   const area=stage.getBoundingClientRect()
   const width=stage.clientWidth, height=stage.clientHeight
@@ -1001,11 +1088,15 @@ function positionSelectionTools(bar) {
   const above2=[axis,$('#rtModes'),$('#rtSetup'),...document.querySelectorAll('#context .dock,#tools > .group')]
     .map(node=>node.getBoundingClientRect()).filter(r=>r.width)
   if (reset) above2.push(reset)
+  const lock=overlay.querySelector('.bounds .lock')?.getBoundingClientRect()
+  if (lock) above2.push(lock)
   const fits=([x,y])=>x>=6 && y>=6 && x+size2<=width-6 && y+size2<=height-6 &&
     above2.every(r=>x+size2+6<r.left-area.left || x-6>r.right-area.left || y+size2+6<r.top-area.top || y-6>r.bottom-area.top)
   const left=edge.left-area.left, right=edge.right-area.left, top=edge.top-area.top
   const inside=bound(right-size2-12,6,width-size2-6), high=bound(top+12,6,height-size2-6)
   const spots=[[right+12,top-6],[right-size2-12,top+12],[right+12,top+size+12],[left-size2-12,top-6]]
+  // The lock of a small outline stands right at that corner: the plus goes above it.
+  if (lock && lock.top<edge.top+size2) spots.splice(1,0,[right+12,Math.min(top-6,lock.top-area.top-8)-size2])
   if (reset && reset.right<edge.right) spots.splice(2,0,[right-size2-12,reset.bottom-area.top+8])
   // An outline larger than the canvas: the first free place down its right side.
   for (let y=high; y<height-size2-6; y+=8) spots.push([inside,y])
@@ -1027,12 +1118,12 @@ function positionSelectionTools(bar) {
 }
 // The card of the render comes and goes without a redraw, and the plus steps out of its way.
 new ResizeObserver(()=>{
-  const bar=gizmos.querySelector('.quickActions')
+  const bar=gizmos.querySelector('.quickActions:not(.leaving)')
   if (bar && !gesture && !gizmos.querySelector(':popover-open')) positionSelectionTools(bar)
 }).observe($('#rtSetup'))
 function showGizmos(motion=false) {
   // A redraw in motion leaves the open plus menu, its slider and the focus where they are.
-  if (gesture || plusSliding() || (motion && plusView) || document.activeElement?.id==='canvasText') return
+  if (gesture || pressesText || plusSliding() || (motion && plusView) || document.activeElement?.id==='canvasText') return
   const s = cur.s,
     layer = s.overlay,
     o = current()
@@ -1041,6 +1132,7 @@ function showGizmos(motion=false) {
     kind +
     '" data-gesture="' +
     kind +
+    (kind.endsWith('Drag') ? '' : '" data-motion="handle:' + kind) +
     (title ? '" title="' + title : '') +
     '" aria-label="' +
     (title || text) +
@@ -1050,22 +1142,23 @@ function showGizmos(motion=false) {
     text +
     '</span></button>'
   let html = ''
-  if ($('main').classList.contains('full') && !pop) return gizmos.replaceChildren()
+  if ($('main').classList.contains('full') && !pop) {
+    shownGizmos = ''
+    return swapHTML(gizmos, '')
+  }
   if (pop === 'light' || (!pop && panel === 'light')) {
     html = handle('lamp', 'Sun', tr('hdri.light'), tr('editing.dragHorizontallyToRotateUp'))
-    html += handle('mapLight','Orbit','HDRI',tr('editing.dragHorizontallyToRotateHdri'))
+    if (!evenFill(s)) html += handle('mapLight','Orbit','HDRI',tr('editing.dragHorizontallyToRotateHdri'))
     if ((s.bg !== null && !s.floating) || s.items.filter((o) => !o.hidden && formats[o.kind]).length > 1)
       html += handle('penumbra', 'MoveHorizontal', tr('editing.shadowSharpness'))
   } else if (!pop && (panel==='item' || panel==='material') && o && !o.hidden && frameBox && tool==='select' && !drag?.moved && !motion) {
     const chip=(color,label,i='')=>btn('canvasColor'+(i===''?'':':'+i),'<i style="background:'+color+'"></i>','quickColor'+(i===part?' on':''),label)
     if (selected==='object') {
-      const finish=part===2 ? '' : handle('finishDrag','Move',tr('editing.material'),
+      const finish=part>1 ? '' : handle('finishDrag','Move',tr('editing.material'),
         part || o.glass ? tr('editing.chooseMaterialDragRightFor') : tr('editing.chooseMaterialDragRightFor2'))
       // Every part has its color at hand: the screen, the body, the lid.
-      html=parts[o.kind].map((name,i)=>chip(o[['color','cap','ring'][i]],tr('editing.color')+' · '+builtInName(name),i)).join('')+
-        (sheetBends(o) ?
-          handle('bendDrag','Move',tr('editing.bend'),tr('editing.dragAlongTheSheetWidth'))+
-          btn(o.bendReverse?'bend:front':'bend:back',tr('editing.reverse')) : finish)
+      html=partsOf(o).map((name,i)=>chip(i===3 ? strapTone(o) : o[partColor(i)],tr('editing.color')+' · '+builtInName(name),i)).join('')+
+        (sheetBends(o) ? handle('bendDrag','Move',tr('editing.bend'),tr('editing.dragAlongTheSheetWidth')) : finish)
     } else if (printImage(o[selected])) {
       html=btn('replaceArtwork', icon('ImagePlus',14)+tr('editing.replace'))+
         btn('replaceFromKit', icon('SwatchBook',14)+tr('editing.fromBrandKit'))
@@ -1080,8 +1173,9 @@ function showGizmos(motion=false) {
     const addLabel=tr('editing.add')
     if(plusView==='effect' && !canPlusEffect(o)) plusView=''
     // The plus stands at the top right corner of the outline, the bar keeps the colors and the material.
-    html='<div class="quickActions'+(selected==='object'?'':' decalQuickActions')+'">'+html+'</div>'+
-      '<button class="selectionAdd" popovertarget="selectionMenu" title="'+addLabel+'" aria-label="'+addLabel+'">'+icon('Plus',18)+'</button>'+
+    const owner=motionId(o)+':'+selected
+    html='<div class="quickActions'+(selected==='object'?'':' decalQuickActions')+'" data-motion="bar:'+owner+'">'+html+'</div>'+
+      '<button class="selectionAdd" data-motion="plus:'+owner+'" popovertarget="selectionMenu" title="'+addLabel+'" aria-label="'+addLabel+'">'+icon('Plus',18)+'</button>'+
       '<div id="selectionMenu" popover role="group" aria-label="'+(plusView==='effect'?tr('printFinish.effect'):addLabel)+'">'+(plusView==='effect' ? plusEffect(o) :
       action('selection:upload','ImageUpload',tr('editing.upload'))+
       action('selection:generate','Sparkles',tr('editing.create'))+
@@ -1100,26 +1194,35 @@ function showGizmos(motion=false) {
     html = handle('defocus', 'MoveHorizontal', tr('editing.backgroundBlur'))
   }
   const focus=plusView && plusFocus()
-  gizmos.innerHTML = html
-  const bar=gizmos.querySelector('.quickActions')
+  // The same tools again: an open plus menu stays open. Nothing again: what is leaving goes on.
+  const same = html === shownGizmos && (!html || gizmos.querySelector('#selectionMenu:popover-open'))
+  if (!same) {
+    const old = motionBefore(gizmos)
+    // The plus menu that opens again in the same place is not a menu that leaves.
+    if (old && plusView) old.menu = null
+    gizmos.innerHTML = html
+    motionAfter(gizmos, old)
+  }
+  shownGizmos = html
+  const bar=gizmos.querySelector('.quickActions:not(.leaving)')
   if (!bar) plusView=''
   if (!html) return
   if (bar) {
     positionSelectionTools(bar)
-    return reopenPlus(focus)
+    return same || reopenPlus(focus)
   }
-  if ($('.lamp')) {
+  if ($('.lamp:not(.leaving)')) {
     const power = s.power ?? 100,
       angle = s.direction ?? 0
     $('.lamp').style.left = 72 + angle / 10 + '%'
     $('.lamp').style.top = 37 - power * 0.13 + '%'
   }
-  if ($('.mapLight')) {
+  if ($('.mapLight:not(.leaving)')) {
     $('.mapLight').style.left=24+(s.iblAngle||0)/14+'%'
     $('.mapLight').style.top=37-(s.iblPower??100)*.08+'%'
   }
-  if ($('.penumbra')) $('.penumbra').style.left = 59 + (100 - shadowSoftness(s)) * 0.27 + '%'
-  if ($('.moveLayer')) {
+  if ($('.penumbra:not(.leaving)')) $('.penumbra').style.left = 59 + (100 - shadowSoftness(s)) * 0.27 + '%'
+  if ($('.moveLayer:not(.leaving)')) {
     $('.moveLayer').style.left =
       bound(50 + ((layer.x || 0) * 100 * photo.clientWidth) / stage.clientWidth, 12, 88) + '%'
     $('.moveLayer').style.top = bound(50 + (layer.y || 0) * 100, 10, 88) + '%'
@@ -1135,7 +1238,7 @@ gizmos.addEventListener('click', e=>{
   if (!finish) return
   const rect=finish.getBoundingClientRect()
   run('tab:material')
-  modal(tr('editing.material')+' · '+builtInName(parts[current().kind][part]),
+  modal(tr('editing.material')+' · '+builtInName(partsOf(current())[part]),
     '<div class="quickFinish">'+finishChoices(current())+'</div>',rect)
 })
 gizmos.addEventListener('pointerdown', (e) => {
@@ -1193,8 +1296,11 @@ gizmos.addEventListener('pointermove', (e) => {
     o[k] = percent(original[k] + dx * 0.6)
     label = tr('editing.gloss',{value:o[k]})
     if (!part && !o.glass) {
-      o.metal = percent(original.metal - dy * 0.6)
+      setMetal(o, percent(metalOf(original) - dy * 0.6))
       label += ' · '+tr('editing.metal',{metal:o.metal})
+      if (original.paperFinishId) o.paperFinishId = original.paperFinishId
+      if (original.coatBand) o.coatBand = original.coatBand
+      glossOverPaper(o)
     }
   } else if (active === 'defocus') {
     scene.blur = bound(Math.round(s.blur + dx * 0.22), 0, 40)
@@ -1207,7 +1313,7 @@ gizmos.addEventListener('pointermove', (e) => {
     label = Math.round(t.scale * 100) + '%'
   } else if (active === 'rotateLayer') {
     const angle = (s.overlay.angle || 0) + dx * .7
-    t.angle = bound(e.shiftKey ? Math.round(angle/15)*15 : Math.round(angle), -180, 180)
+    t.angle = bound(toStep(angle, turnStep(e)), -180, 180)
     label = t.angle + '°'
   } else if (active === 'opacity') {
     t.opacity = percent(s.overlay.opacity + dx * 0.55)
@@ -1219,8 +1325,8 @@ gizmos.addEventListener('pointermove', (e) => {
     node.style.top = bound(top + dy, 22, stage.clientHeight - 22) + 'px'
   for (const el of document.querySelectorAll('[type=range][data-bind]')) {
     const key = el.dataset.bind
-    const target = el.dataset.target === 'overlay' ? t : el.dataset.target === 'cam' ? scene : o
-    const value = key === 'shadowSharpness' ? 100 - shadowSoftness(target) : key === 'shadowFade' ? shadowFade(target) : target[key]
+    const target = el.dataset.target === 'overlay' ? t : el.dataset.target === 'cam' ? scene : el.dataset.target === 'cap' ? capFields(o) : o
+    const value = key === 'shadowSharpness' ? 100 - shadowSoftness(target) : key === 'shadowFade' ? shadowFade(target) : key === 'metal' && target === o ? metalOf(o) : target[key]
     if (value != null) syncAmount(el, value)
   }
   motionDraw()
@@ -1265,6 +1371,22 @@ gizmos.addEventListener('keydown',e=>{
     e.target.defaultValue=e.target.value
   }
 })
+// Escape brings the words back in the field of the panel too.
+$('#panel').addEventListener('keydown',e=>{
+  const field=e.target
+  if(field.id!=='lettering' || e.key!=='Escape' || e.isComposing) return
+  e.stopPropagation()
+  if(field.value!==field.defaultValue){
+    field.value=field.defaultValue
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+    field.dispatchEvent(new Event('change',{bubbles:true}))
+  }
+  field.blur()
+})
+// A press on the canvas field ends the edit in the panel, and the redraw that follows must not take the field away.
+let pressesText=false
+addEventListener('pointerdown',e=>{pressesText=e.target.id==='canvasText'},true)
+for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>{pressesText=false},true)
 stage.addEventListener('dblclick', (e) => {
   if(e.target.closest('#gizmos')) return
   if (tool !== 'select' || !selected || selected === 'object') return
@@ -1330,10 +1452,10 @@ $('#context').addEventListener('pointerdown', (e) => {
   }
   cube.onlostpointercapture = () => {
     cube.onpointermove = null
+    // The redraw replaces the ball while its axis is still lit, so the light can go out softly.
+    if (frame === cur && moved) return redraw()
     delete cube.dataset.move
-    if (frame !== cur) return
-    if (moved) redraw()
-    else if (action) run(action)
+    if (frame === cur && action) run(action)
   }
 })
 
@@ -1364,6 +1486,10 @@ let angleDrag
 function cameraDegrees(key,value) {
   return key==='elev' ? bound(value,-89.9,89.9) : ((value%360+540)%360)-180
 }
+function cameraText(key) {
+  const n=Math.round(cameraDegrees(key,cur.s[key])*10)/10
+  return String(n===-180 ? 180 : n || 0).replace('.',tr('app.decimalSeparator'))
+}
 // Both the quick camera menu and the sidebar contain the same controls.
 const cameraPanel = $('main')
 cameraPanel.addEventListener('pointerdown',e=>{
@@ -1388,7 +1514,7 @@ cameraPanel.addEventListener('pointerdown',e=>{
       const angle=polar(event)
       delta=key==='elev' ? bound(angle,-90,90)-origin : angle-origin
     }
-    const next=cameraDegrees(key,Math.round((start+delta)*10)/10)
+    const next=cameraDegrees(key,toStep(start+delta,turnStep(event)))
     if (next===s[key]) return
     if (!moved) record()
     moved=true
@@ -1406,7 +1532,8 @@ cameraPanel.addEventListener('pointerdown',e=>{
 })
 cameraPanel.addEventListener('focusin',e=>{
   if (!e.target.matches('.positionChart input')) return
-  e.target.value=e.target.value.replace('°','')
+  // The field shows whole degrees. While it is edited it holds the exact number.
+  e.target.value=cameraText(e.target.parentElement.dataset.angle)
   e.target.select()
 })
 cameraPanel.addEventListener('input',e=>{
@@ -1436,12 +1563,14 @@ cameraPanel.addEventListener('keydown',e=>{
   if (!step) return
   e.preventDefault()
   const key=e.target.parentElement.dataset.angle
-  const next=cameraDegrees(key,cur.s[key]+step*(e.shiftKey?10:e.altKey?.1:1))
+  // To the next round number: 10°, with Shift 1°, with Alt (Option) 0.1°.
+  const size=e.shiftKey?1:e.altKey?.1:10, now=cur.s[key]/size, near=1e-6
+  const next=cameraDegrees(key,+((step>0?Math.floor(now+near)+1:Math.ceil(now-near)-1)*size).toFixed(1))
   if (next===cur.s[key]) return
   delete e.target.editedScene
   if (!e.repeat) record()
   cur.s[key]=next
-  e.target.value=String(Math.round(next*10)/10).replace('.',tr('app.decimalSeparator'))
+  e.target.value=cameraText(key)
   e.target.select()
   axes()
   motionDraw()

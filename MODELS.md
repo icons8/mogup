@@ -3,7 +3,7 @@
 - [Dimensions, sources and GLB files](model-lab/CATALOG.md)
 - [The mogup-model skill](.agents/skills/mogup-model/SKILL.md)
 
-The library has 81 models: merch, drinks, bottles, office, packaging, print, screens and outdoor. The
+The library has 127 models: merch, drinks, bottles, office, packaging, print, screens and outdoor. The
 description of each object names the source of its dimensions and what was assumed. The models are made for pictures. For
 production, check dimensions, materials and tolerances against the original.
 
@@ -16,7 +16,12 @@ production, check dimensions, materials and tolerances against the original.
   a product page, a drawing or a dieline it opened, or the dimensions you gave. It shows the source and the dimensions
   first. Without a source it builds nothing and asks for a link, a drawing or a front photo with a dimension. Numbers are
   checked locally, and the object is saved in the library of this browser profile. The chat can build vessels
-  by profile, mug handles, lids, flat sheets, boxes and folders.
+  by profile, mug handles, flat sheets, boxes, folders, envelopes, stickers, brochures, books, notebooks and badges.
+  Lids, flaps, covers, drawers and caps of these objects open with the same slider as in the library, and you can ask for
+  the position at once: "Make a mailer box 220 × 160 × 70 mm, half open". Something else that opens is put together from
+  up to 24 boxes and round parts, and up to four groups of them swing on an edge or slide: "Make a nightstand
+  400 × 500 × 350 mm with a drawer above two doors". Each named group has its own slider, so "Open the drawer" leaves
+  the doors closed. Closed, Partly open and Open move all of them.
 - **From the repository.** For complex geometry use the skill above. The editor does not import PDF or DXF drawings as
   geometry. Other kinds of objects need a new builder or a prepared mesh.
 
@@ -34,8 +39,9 @@ uses the same [builder](products.js) with the parameters from `assets/products.j
 starting frame, so set relative sizes by hand when you combine objects.
 
 Glass is a [Filament](https://google.github.io/filament/main/materials.html) material with a separate layer for print. The
-inner wall and the bottom are real geometry. Refraction through a liquid and caustics are not calculated. In GLB files glass
-is exported as alpha blending.
+inner wall and the bottom are real geometry. A glass cup or bottle with a wall and a base can hold liquid: its level, color
+and dispersion belong to the object in the frame, not to the model. The editor and the Cycles renders refract through it,
+caustics are not calculated. In GLB files glass is exported as alpha blending and the vessel is empty.
 
 ## Rules for the author of a model
 

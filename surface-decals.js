@@ -4,17 +4,21 @@ function canPlaceOnFace(o,key) {
 }
 function faceAnchor(model, hit) {
   const child=model.children.indexOf(hit.object)
+  // The strap of a badge carries its artwork on a sheet of its own.
+  if (model.userData.strap && [5,strapSlot].includes(hit.object.material.slot)) return null
   // Store the reverse in unrolled paper coordinates, even when selected mid-bend.
-  if (model.gpu.paper && hit.face.materialIndex===5) {
+  if (model.gpu.paper && !foldOf(model) && hit.face.materialIndex===5) {
     const {width,height,depth}=hit.object.geometry.parameters
     return {child,origin:[(.5-hit.uv.x)*width,hit.uv.y*height,-depth/2],
       normal:[0,0,-1],right:[-1,0,0],down:[0,-1,0],unit:height/1152,paper:true}
   }
-  const origin=model.worldToLocal(hit.point.clone())
-  const normal=hit.face.normal.clone().applyQuaternion(hit.object.quaternion).normalize()
-  const localCamera=model.worldToLocal(camera.position.clone())
+  const flat=unfoldHit(model,child,hit.faceIndex,model.worldToLocal(hit.point.clone()))
+  const origin=flat?.point || model.worldToLocal(hit.point.clone())
+  const normal=flat?.normal || hit.face.normal.clone().applyQuaternion(hit.object.quaternion).normalize()
+  const back=unfoldFrame(model,child,origin.x,origin.y)
+  const localCamera=model.worldToLocal(camera.position.clone()).applyMatrix4(back)
   if (normal.dot(localCamera.sub(origin))<0) normal.negate()
-  const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).applyQuaternion(model.quaternion.clone().invert())
+  const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).applyQuaternion(model.quaternion.clone().invert()).transformDirection(back)
   const right=up.cross(normal).normalize()
   const down=right.clone().cross(normal).normalize()
   // Match the physical pixel density of the original artwork.
@@ -38,7 +42,9 @@ function anchorUV(anchor,point) {
 function lookAtAnchor(s,o,anchor) {
   const model=models.find(m=>m.item===o)
   if (!model) return
-  const n=new T.Vector3(...anchor.normal).applyQuaternion(model.quaternion)
+  const fold=foldOf(model), n=new T.Vector3(...anchor.normal)
+  if (fold) n.transformDirection(fold.frame(anchor.child,...anchor.origin))
+  n.applyQuaternion(model.quaternion)
   s.cameraRoll=0
   Object.assign(s,cameraOrigin)
   s.angle=Math.atan2(n.x,n.z)/rad
@@ -55,6 +61,7 @@ function chooseFace(o,key) {
 }
 function setFace(o,layer,hit) {
   const was=layerStretch(o.kind,layer)
+  delete layer.sticker // from the strap of a badge
   if (hit.slot===0) {
     delete layer.anchor
     Object.assign(layer,hit.uv)
@@ -155,7 +162,8 @@ function selectedDecalFace(o,key){
       return {w:f.w/a.unit,h:f.h/a.unit,cx:c.x,cy:c.y,angle:Math.atan2(f.ex.dot(d),f.ex.dot(r))/rad}
     }
   }
-  for(const child of a?[m.children[a.child]]:m.children){
+  const parts=flatParts(m).children
+  for(const child of a?[parts[a.child]]:parts){
     if(!child?.geometry?.groups||!Array.isArray(child.material))continue
     for(let j=0;j<child.geometry.groups.length;j++){
       const group=child.geometry.groups[j]
@@ -202,7 +210,7 @@ function applyDecalFace(o,key,op){
   const t=o.layers[key]
   if(op==='align'){
     if(Math.abs(t.angle-f.angle)<1e-7)return
-    return change(()=>{t.angle=f.angle})
+    return change(()=>turnLayer(o.kind,t,f.angle))
   }
   const [w,h]=dimensions(o,key), b=stickerRotatedExtent(w,h,t.sx,t.sy,(t.angle-f.angle)*rad)
   const k=Math.min(f.w/b.width,f.h/b.height)
@@ -262,7 +270,7 @@ function stackPrintGeometry(m,a){
   return {geo,indices,uvs,w,h,left,top}
 }
 function singlePrintFaces(m,childIndex) {
-  const child=m.children[childIndex], g=child?.geometry
+  const child=flatParts(m).children[childIndex], g=child?.geometry
   if(!g)return []
   return g.groups.flatMap((group,j)=>{
     const patch=decalFlatPatch(child,j)

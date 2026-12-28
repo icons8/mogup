@@ -1,6 +1,6 @@
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
 const c=vm.createContext({products:{toteCotton:{material:'fabric'},can:{material:'metal'},device:{material:'plastic',device:true}},MOGUP_ANGLE_COAT_V1:true,tr:require('../../qa/english.cjs').tr})
-for(const f of ['cloth-finishes','packaging-finishes','catalog-finishes'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),c)
+for(const f of ['any-material','cloth-finishes','packaging-finishes','catalog-finishes'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),c)
 test('mixed frames keep all and only active final material disclosures',()=>{
  const items=[{kind:'toteCotton',textileId:'linen'},{kind:'can',surfaceFinishId:'film.mica'},{kind:'can',catalogFinishId:'brushed'}]
  const args=items.map(o=>({items:[o]}))

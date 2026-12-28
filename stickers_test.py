@@ -40,7 +40,7 @@ def test_stickers(page):
     page.wait_for_function('!dirty && !writing && !failure')
     page.reload()
     click('project:1')
-    if ev("page==='board'"): click('frame:0')
+    if ev("page==='board'"): click('grid'); click('frame:0')
     assert ev('current().layers.print1') == saved
     click('export')
     page.locator('[data-export="png"]').click()
@@ -70,11 +70,20 @@ def test_stickers(page):
           const r=photo.getBoundingClientRect()
           if (!frameBox || pick(r.x+frameBox.x,r.y+frameBox.y).layer!=='print1' || before!==front()) return false
           const canvas=document.createElement('canvas')
+          const bare=copy(cur.s)
+          delete bare.items[0].print1
+          delete bare.items[0].layers.print1
+          const pixels=(s,angle)=>{
+            paint({...s,angle},canvas,640,false,true)
+            return canvas.getContext('2d').getImageData(0,0,640,canvas.height).data
+          }
+          // What the sticker itself adds to the frame, against the same frame without it. A phone may have an orange screen,
+          // and on a back in the shade #ff0000 is about (138, 4, 11), so red is told by share.
           function reds(angle) {
-            paint({...cur.s,angle},canvas,640,false,true)
-            const p=canvas.getContext('2d').getImageData(0,0,640,canvas.height).data
+            const was=pixels(bare,angle), p=pixels(cur.s,angle)
             let n=0
-            for(let i=0;i<p.length;i+=4) if(p[i]>130 && p[i+1]<60 && p[i+2]<60)n++
+            for(let i=0;i<p.length;i+=4) if(p[i]>70 && p[i+1]<p[i]*.36 && p[i+2]<p[i]*.36 &&
+              Math.abs(p[i]-was[i])+Math.abs(p[i+1]-was[i+1])+Math.abs(p[i+2]-was[i+2])>30)n++
             return n
           }
           return reds(152)>120 && reds(0)<20

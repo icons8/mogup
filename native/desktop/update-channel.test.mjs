@@ -7,7 +7,7 @@ import {mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {runInNewContext} from 'node:vm'
-import {available,channelNumber,digest,message,packageFolder,packageURL,PACKAGE_LIMIT,privateChannel,PUBLIC_URL,releaseNotice,systemUpdateRequest,updates} from './releases.mjs'
+import {available,channelNumber,digest,FIRST_PUBLIC,message,packageFolder,packageURL,PACKAGE_LIMIT,privateChannel,PUBLIC_URL,releaseNotice,systemUpdateRequest,updates} from './releases.mjs'
 import {releaseFolder} from './release-folder.mjs'
 import {buildFeed,parsePublicFeed,PUBLIC_KEY} from './public-feed.mjs'
 
@@ -413,8 +413,11 @@ test('private and public builds share a profile without breaking each other',asy
   } finally { await rm(profile,{recursive:true,force:true}) }
 })
 
-test('public versions end in .0 and private ones do not',()=>{
+test('public versions start at 0.3.0 and private ones stay below',()=>{
+  assert.equal(FIRST_PUBLIC,'0.3.0')
   const relay={url:'https://relay.fixture.invalid'}, pages={url:PUBLIC_URL}
-  for(const v of ['0.3.0','1.0.0','0.10.0']) { assert(channelNumber(pages,v)); assert(!channelNumber(relay,v)) }
-  for(const v of ['0.2.67','0.3.1','0.3.10']) { assert(!channelNumber(pages,v)); assert(channelNumber(relay,v)) }
+  for(const v of ['0.3.0','0.3.1','0.3.10','0.10.0','1.0.0','1.0.1']) { assert(channelNumber(pages,v)); assert(!channelNumber(relay,v)) }
+  for(const v of ['0.0.1','0.2.0','0.2.67','0.2.999999']) { assert(!channelNumber(pages,v)); assert(channelNumber(relay,v)) }
+  // Not a version at all: neither channel takes it.
+  for(const v of ['01.0.0','0.3','0.3.0.1','0.3.0-beta','v0.3.0','0.3.0\n','',undefined]) for(const feed of [pages,relay]) assert(!channelNumber(feed,v))
 })

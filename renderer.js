@@ -1,5 +1,5 @@
 // Filament drives the editable scene. The offline preview uses CPU mesh primitives for picking and UVs.
-const defaultLightPreset = 'white' // New frames and an explicit light reset only.
+const defaultLightPreset = 'atelier' // New frames and an explicit light reset only.
 // Original tabletop setups: key establishes shape; a lower fill opens the dark
 // side; a rear kicker separates the edge. No photo or external lighting asset.
 // Artist-selected emitter swatches in display sRGB. Filament and Blender
@@ -30,7 +30,7 @@ function lightPreset(f) {
 }
 function applyLightPreset(f, look) {
   f.look = look
-  for (const k of ['hdri', 'iblPower', 'iblAngle', 'direction', 'power', 'softness', 'shadowFade', 'kelvin','bounce','lightCard','bankWidth','slit','keyHeight','keyColor','nightLighting','worldColor','worldContrast','sidePanel','edgePanel']) delete f[k]
+  for (const k of ['hdri', 'iblPower', 'iblAngle', 'direction', 'power', 'softness', 'shadowFade', 'kelvin','bounce','lightCard','bankWidth','slit','keyHeight','keyColor','nightLighting','worldColor','worldContrast','sidePanel','edgePanel','mapShadow']) delete f[k]
 }
 function shadowSoftness(f) {
   return f.softness ?? lightPreset(f).softness
@@ -74,6 +74,10 @@ function threePointRows(frame) {
 }
 // Authoring values shared by the live shader and the final-scene snapshot.
 const renderColorContract=Object.freeze({targetTone:'PBR_NEUTRAL',cyclesView:'Khronos PBR Neutral',exposureEV:0,aperture:16,shutter:1/125,iso:100})
+// The quick view has no PBR Neutral operator. These numbers bend its linear one into the same curve: a straight line that
+// takes away the gray of the surface reflection. Fitted to the operator of Cycles, mean error .02 in OKLab.
+// Library scenes ask for it with colorView:'neutral'. A project without the field keeps the ACES picture it was made with.
+const neutralGrade={exposure:-.995,contrast:.952,saturation:1.045,toe:1.998,mid:.039,highlights:1.97}
 function sceneEV(s){return Number.isFinite(s?.exposureEV)?Math.max(-3,Math.min(3,s.exposureEV)):0}
 function studioLightColor(kelvin=6500) {
   const w=(6500-kelvin)/4000
@@ -86,10 +90,13 @@ function sceneLightColor(s){
   const rgb=new T.Color(s.keyColor).toArray();return white.map((v,i)=>v*rgb[i])
 }
 // The sticker sheet, the display film and the key labels have materials of their own.
+// The parts under the front glass look like the other black parts of their device.
+const underGlass = (kind) => products[kind]?.device === 'laptop' && !products[kind].detailColor ? 2 : 10
 const isOverlay = (slot) => slot === 5 || slot === 8 || slot === 9
 function surfaceCoat(kind,slot,isGlass) {
   const spec=products[kind]
   const trim=slot===1 || (slot===2 && kind!=='book')
+  if(slot===strapSlot) return .23
   if(isGlass || slot>4 || trim || ['paper','metal','fabric'].includes(spec?.material) || kind==='box' || kind==='book') return 0
   // Subsurface material has no clear-coat lobe (see print.mat).
   if(spec?.material==='wax' || (spec?.material==='plastic'&&!spec.device&&spec.shape!=='badge')) return 0
@@ -130,6 +137,8 @@ function glassStain(o,rgb,wall,sheet=.1) {
   return {stain:[...stain,deep],film,
     volume:rgb.map((v,i)=>{const plain=1.45*light*power*(1-v);return plain+((wall?1.5*stain[i]:.24*film[i]/sheet)-plain)*blend})}
 }
+// The flat color glass shows and mirrors. A file without a background keeps nothing of the color that was behind it.
+const flatBackdrop = (s, cutout) => new T.Color(!cutout && s.bg !== null && s.ground || '#eeeeee').toArray()
 // The backdrop as light: the studio color, or the middle of a photo.
 const photoLight = new WeakMap()
 function backdropLight(s) {
@@ -149,16 +158,26 @@ function backdropLight(s) {
 // Glass shows the backdrop through its tint, so even a deep color can be too pale for white ink.
 // The light crosses about three walls: two of them, at an angle. In renders of the editor white ink falls below
 // 3:1 when more than .165 of white light comes through, and from there dark ink reads better, in Final too.
-const darkGlassInk = new WeakSet()
+const darkGlassInk = new WeakMap()
 function chooseGlassInk(o,s) {
   darkGlassInk.delete(o)
   if (!o.glass || !o.backLabel?.design) return
   const spec = vialFinishes[o.kind] ? vessel(o) : products[o.kind], color = new T.Color(o.color).toArray()
   const wall = (spec?.wall ? spec.wall*productScale(spec) : .062)*o.scale
-  const {stain} = glassStain(o,color,wall), {through} = glassOptics(o), behind = backdropLight(s)
+  const {stain} = glassStain(o,color,wall), {through} = glassOptics(o)
+  let behind = backdropLight(s), wet = false
+  if (holdsWater(o)) {
+    // The liquid colors the backdrop too, once it stands behind the middle of the label.
+    const {base,top} = liquidRoom(spec), [low,high] = spec.print, r = o.backLabel.rect || defaultBackRect, a = backArea(o.kind)
+    const middle = high-(a.top+a.height*(r.y+r.h/2))*(high-low)
+    const tint = new T.Color(o.liquidColor || liquidDefaults.liquidColor).toArray()
+    wet = base+(top-base)*liquidLevel(o)/100 > middle
+    if (wet) behind = behind.map((v,i)=>v*tint[i])
+  }
   const light = [.2126,.7152,.0722].reduce((sum,k,i)=>
     sum+k*(through*behind[i]*Math.exp(-3*wall*stain[i])+(1-through)*color[i]),0)
-  if (light > .165) darkGlassInk.add(o)
+  // Clear glass alone always takes dark ink, dark wine in it needs white.
+  if (wet || light > .165) darkGlassInk.set(o,light > .165)
 }
 // Studio-only haze must not extend the serialized Cycles surface contract.
 function glassStudioHaze(o,clearLining=false) {
@@ -175,6 +194,53 @@ function floorRigSpread(f,height) {
   const typicalHeight=.42*Math.max(0,height)
   const sigma=typicalHeight*Math.tan(angle*.5)*.5/incidence
   return Math.min(2,sigma/(.7*Math.hypot(.81,.39)*.88))
+}
+// How much an edge of the new shadow blurs for each unit of its height above the floor.
+function shadowBlur(f) {
+  const soft=shadowSoftness(f)/100
+  return .004+.2*soft*soft
+}
+// The hue an object gives its shadow: its color in display values without the brightness, red and blue, packed
+// around the middle for the floor map. Every object goes one way: a dark or a muted color leaves its hue as clearly
+// as a bright one, and the less color there is, the more of a little warmth it takes, so white and gray never leave
+// a gray film.
+const shadowTint=.8, shadowWarmth=[.055,-.075]
+function shadowHue(o, low = 0) {
+  // The color of a shop is its sign, three meters above the ground: the wall throws the shadow.
+  // A wall sign hangs on a gray bracket: with a hue of its own the disc split their one shadow into two colors.
+  const p=products[o.kind], bracket=p?.category==='outdoor' && p.stand==='wall'
+  let hue=colorHue((bracket ? '#ffffff' : isDevice(o) || products[o.kind]?.lightBox ? o.cap : o.glass && o.liquid ? o.liquidColor||liquidDefaults.liquidColor : o.color)||'#ffffff')
+  // The light of a plain screen reaches the table too: three quarters of the hue are the screen. A dark screen gives
+  // no light and the screen of a lying device looks up, so there the table sees the body.
+  if(isDevice(o) && o.color && !o.pages) {
+    const screen=colorHue(o.color), share=.75*brightHue(o.color)*(1-low)
+    hue=hue.map((v,i)=>v+(screen[i]-v)*share)
+  }
+  // A low thing shows the table only its narrow side. A dark color at full strength shone around it like a lamp.
+  if(low) hue=hue.map(v=>v*(1-.6*low*(1-brightHue((isDevice(o) ? o.cap : o.color)||'#ffffff'))))
+  // As a root with its sign, floor.mat takes it back.
+  return hue.map(v=>(Math.round(127*Math.sign(v)*Math.sqrt(Math.min(1,Math.abs(v))))+128)/255)
+}
+// 0 for a dark color like navy or pine, 1 for a bright one.
+function brightHue(color) {
+  const {r,g,b}=new T.Color(color).convertLinearToSRGB(), t=Math.min(1,Math.max(0,(Math.max(r,g,b)-.5)/.2))
+  return t*t*(3-2*t)
+}
+// 1 for a thing that lies: a folder, a card, a flat box. 0 for one that stands.
+function lowShape(m) {
+  const {x,y,z}=new T.Box3().setFromObject(m).getSize(new T.Vector3())
+  return Math.min(1,Math.max(0,(.7-y/Math.max(x,z,.001))/.3))
+}
+function colorHue(color) {
+  const {r,g,b}=new T.Color(color).convertLinearToSRGB()
+  const y=.2126*r+.7152*g+.0722*b, top=Math.max(r,g,b,.45), chroma=(Math.max(r,g,b)-Math.min(r,g,b))/top
+  // A near gray or near black color stays quiet.
+  const gain=chroma>.001 ? (1-Math.exp(-2.4*chroma))/chroma*Math.min(1,chroma/.45) : 1, plain=1-Math.min(1,2*chroma)
+  // A darkened yellow looks olive, so the less blue a color has, the more its shadow leans to orange.
+  const blue=(b-y)/top*gain, red=(r-y)/top*gain+.25*(1-plain)*Math.max(0,-blue)
+  // Green gives the table back its brightest channel, so at the strength of a blue it glows. It stops where a sky blue does.
+  const calm=Math.min(1,.42/Math.max(.42,-red))
+  return [red,blue].map((v,i)=>v*calm+plain*shadowWarmth[i])
 }
 function hasFineArtwork(o) {
   // A solid colour has no extra spatial detail to sample. Explicit custom
@@ -225,12 +291,97 @@ function smoothStripLobes(bytes) {
     }
   }
 }
+// Filament waits for a program at the first draw with it: on Windows the programs of a shelf take seconds in all.
+// The browser builds them in the background, the page only must not ask about them too early. So a picture drawn
+// with attempt() leaves out what is not built yet and answers to Filament from the source of the shader. Its
+// answers are kept and repeated to the real program once that is ready. Such a picture is not whole: the caller
+// throws it away and draws again when the function it got says so. Any other draw waits, as before.
+function backgroundPrograms(gl) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  if (!parallel) return work => void work()
+  const own = {}, sources = new WeakMap(), texts = new WeakMap(), pending = new Map()
+  let current = null, used = null, missed = null, sent = null
+  const hook = (name, run) => { if (gl[name]) { own[name] = gl[name].bind(gl); gl[name] = run } }
+  const built = p => !pending.has(p) || own.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR) || performance.now() - pending.get(p).began > 30000
+  // The first question to a ready program waits for all that was sent to the graphics card before it.
+  const caughtUp = () => !sent || gl.getSyncParameter(sent, gl.SYNC_STATUS) === gl.SIGNALED
+  const use = p => { if (used !== p) own.useProgram(used = p) }
+  // True while the program is left out. Otherwise it is ready to use, after a wait if this draw has to be whole.
+  const absent = p => {
+    const wait = pending.get(p)
+    if (!wait) return false
+    if (missed && (missed.has(p) || !built(p) || !caughtUp())) return !!missed.add(p) // One answer for the whole picture.
+    pending.delete(p)
+    for (const answer of wait.later) answer()
+    return false
+  }
+  hook('shaderSource', (shader, text) => { sources.set(shader, text); own.shaderSource(shader, text) })
+  hook('attachShader', (p, shader) => {
+    texts.set(p, [...texts.get(p) || [], sources.get(shader) || ''])
+    own.attachShader(p, shader)
+  })
+  hook('linkProgram', p => {
+    // Small programs are quick, and what they draw may be kept for other pictures.
+    if (texts.get(p)?.some(t => t.length > 10000)) pending.set(p, { text: texts.get(p).join('\n'), later: [], blocks: [], began: performance.now() })
+    texts.delete(p)
+    own.linkProgram(p)
+  })
+  hook('deleteProgram', p => { pending.delete(p); own.deleteProgram(p) })
+  hook('detachShader', (p, shader) => absent(p) ? pending.get(p).later.push(() => own.detachShader(p, shader)) : own.detachShader(p, shader))
+  hook('useProgram', p => { current = p; if (!p || !absent(p)) use(p) })
+  hook('getProgramParameter', (p, what) => {
+    if (what === parallel.COMPLETION_STATUS_KHR || !absent(p)) return own.getProgramParameter(p, what)
+    const wait = pending.get(p)
+    wait.samplers ??= [...wait.text.matchAll(/^uniform (?:\w+ )?\w*sampler\w+ (\w+);/gm)].map(m => ({ name: m[1], size: 1, type: gl.SAMPLER_2D }))
+    return what === gl.ACTIVE_UNIFORMS ? wait.samplers.length : true
+  })
+  hook('getActiveUniform', (p, i) => absent(p) ? pending.get(p).samplers[i] : own.getActiveUniform(p, i))
+  hook('getUniformBlockIndex', (p, name) => {
+    if (!absent(p)) return own.getUniformBlockIndex(p, name)
+    const { text, blocks } = pending.get(p)
+    return text.includes('uniform ' + name) ? blocks.push(name) - 1 : gl.INVALID_INDEX
+  })
+  hook('uniformBlockBinding', (p, i, to) => {
+    if (!absent(p)) return own.uniformBlockBinding(p, i, to)
+    const { blocks, later } = pending.get(p)
+    later.push(() => {
+      const real = own.getUniformBlockIndex(p, blocks[i])
+      if (real !== gl.INVALID_INDEX) own.uniformBlockBinding(p, real, to)
+    })
+  })
+  hook('getUniformLocation', (p, name) => absent(p) ? { p, name } : own.getUniformLocation(p, name))
+  for (const name in gl) if (/^uniform(Matrix)?\d/.test(name)) hook(name, (at, ...values) => {
+    if (!at?.p) return own[name](at, ...values)
+    const set = () => { use(at.p); own[name](own.getUniformLocation(at.p, at.name), ...values) }
+    if (absent(at.p)) pending.get(at.p).later.push(set)
+    else set()
+  })
+  for (const name in gl) if (/^draw(Arrays|Elements|RangeElements)/.test(name)) hook(name, (...values) => {
+    if (current && absent(current)) return
+    use(current)
+    own[name](...values)
+  })
+  return work => {
+    missed = new Set()
+    try { work() } finally {
+      const left = missed
+      missed = null
+      if (left.size) {
+        gl.deleteSync(sent)
+        sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        gl.flush()
+        return () => [...left].every(built) && caughtUp()
+      }
+    }
+  }
+}
 async function initialize() {
   const canvas = document.createElement('canvas')
   const options = { alpha: true, preserveDrawingBuffer: true, antialias: false }
   // Filament reuses this context on the same canvas.
   const gl = canvas.getContext('webgl2', options)
   if (!gl) return null
+  const attempt = backgroundPrograms(gl)
   // This Filament build drops setAnisotropy. Continued artwork is often seen at a sharp angle,
   // so its sampler, the only one that mirrors, gets the setting here. The rest keep their look.
   const sharp = gl.getExtension('EXT_texture_filter_anisotropic'), setSampler = gl.samplerParameteri
@@ -240,7 +391,7 @@ async function initialize() {
   }
   const deviceEdge = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS))
   inkDeviceEdge=deviceEdge
-  const bytes = (i) => Uint8Array.from(atob(filamentData[i]), (x) => x.charCodeAt(0))
+  const bytes = (i) => unpack(filamentData[i])
   const F = Object.assign(await Filament({ wasmBinary: bytes(0) }), Filament)
   Filament = F
   F.assets = {}
@@ -265,17 +416,23 @@ async function initialize() {
     transforms = engine.getTransformManager()
   const material = engine.createMaterial(bytes(1)),
     subsurface = engine.createMaterial(bytes(3)),
-    glassMaterial = engine.createMaterial(Uint8Array.from(atob(glassData), x => x.charCodeAt(0))),
+    glassMaterial = engine.createMaterial(unpack(glassData)),
     original = engine.createIblFromKtx1(bytes(2))
   const fallbackCube = original.getReflectionsTexture()
   let environment = original
   const maps = new Map()
   let activeRadiance=fallbackCube, rimKeys=new Set()
+  // A model put aside keeps its materials, and the engine stops for good at a material whose cubemap is gone.
+  const radianceOf=new Map()
+  function setRadiance(m,texture=activeRadiance) {
+    m.setTextureParameter('radiance',texture,sampler)
+    radianceOf.set(m,texture)
+  }
   function selectEnvironment(id,f,rim) {
     const map=studioMaps[id], k=rim ? id+'/'+rim.key : id
     if(map && !maps.has(k)){
       const rig=assembledPanels(map,rim)
-      let data=rig?.ktx ?? (typeof map.ktx==='string'?Uint8Array.from(atob(map.ktx),x=>x.charCodeAt(0)):map.ktx)
+      let data=rig?.ktx ?? (typeof map.ktx==='string'?unpack(map.ktx):map.ktx)
       const sh=rig?.sh ?? new Float32Array(map.sh)
       // Keep the historic GGX artefact fix confined to preview intermediate roughness levels.
       if(id==='strip' && typeof map.ktx==='string'){if(rig)data=data.slice();smoothStripLobes(data)}
@@ -292,6 +449,7 @@ async function initialize() {
     // The original sixteen base environments keep their cache; retain at most two
     // adjustable rigs so moving a color/range control cannot leak cubemaps.
     for(const [key,v] of maps)if(key!==k && (rimKeys.has(key)?rimKeys.size>2:maps.size-rimKeys.size>16)){
+      for(const [m,texture] of radianceOf)if(texture===v.texture)setRadiance(m,fallbackCube)
       engine.destroyIndirectLight(v.light);engine.destroyTexture(v.texture);maps.delete(key);rimKeys.delete(key)
     }
   }
@@ -305,14 +463,20 @@ async function initialize() {
   // operators. Never feed an undefined enum into WASM or claim exact parity.
   const toneEnum=F.ColorGrading$ToneMapping
   const effectiveTone=toneEnum?.[renderColorContract.targetTone] ? renderColorContract.targetTone : 'ACES_LEGACY'
-  const sceneTone=s=>s?.colorView==='standard' && toneEnum?.LINEAR ? 'LINEAR' : effectiveTone
+  const sceneTone=s=>toneEnum?.LINEAR && (s?.colorView==='standard' ? 'LINEAR' : s?.colorView==='neutral' && 'PBR_NEUTRAL') || effectiveTone
   const grades=new Map()
   let appliedTone='',appliedEV
+  function gradeOf(tone){
+    const grade=F.ColorGrading.Builder(), all=v=>[v,v,v], {exposure,contrast,saturation,toe,mid,highlights}=neutralGrade
+    if(toneEnum?.[tone])return grade.toneMapping(toneEnum[tone]).build(engine)
+    return tone==='PBR_NEUTRAL' && grade.toneMapping(toneEnum.LINEAR).exposure(exposure).contrast(contrast).saturation(saturation)
+      .curves(all(toe),all(mid),all(highlights)).build(engine)
+  }
   function setPresentation(s){
     const tone=sceneTone(s), ev=sceneEV(s)
     if(tone!==appliedTone){
-      const mapper=toneEnum?.[tone]
-      if(mapper){if(!grades.has(tone))grades.set(tone,F.ColorGrading.Builder().toneMapping(mapper).build(engine));view.setColorGrading(grades.get(tone))}
+      if(!grades.has(tone))grades.set(tone,gradeOf(tone))
+      if(grades.get(tone))view.setColorGrading(grades.get(tone))
       appliedTone=tone
     }
     if(ev!==appliedEV){eye.setExposure(renderColorContract.aperture,renderColorContract.shutter,renderColorContract.iso*2**ev);appliedEV=ev}
@@ -376,23 +540,26 @@ async function initialize() {
   grain.setImage(engine, 0, F.PixelBuffer(noise, F.PixelDataFormat.RGBA, F.PixelDataType.UBYTE))
   grain.generateMipmaps(engine)
   const meshes = new Map()
-  function meshData(kind,fine=false) {
-    const model = buildObject(kind)
+  // way: '', 'fine', 'cloth' or 'poly' for a body that was not made for it. cap: the same for the second part.
+  function meshData(kind,fine=false,o,way='',cap='') {
+    const model = buildObject(kind,o)
     if (flexibleSheet(kind)) sheetGrid(model.children[0].geometry)
     model.updateMatrixWorld()
-    const clothMM=(fine||products[kind]?.material==='fabric')?[]:null
+    const charted=fine||way==='cloth', capChart=cap==='fine'||cap==='cloth', capPart=capSlots({kind})
+    if(charted||capChart)paperChart(model,modelScale(kind),[...(charted?[0,3,4]:[]),...(capChart?capPart:[])].filter(slot=>cap?capPart.includes(slot)?capChart:charted:true))
+    const clothMM=(charted||products[kind]?.material==='fabric')?[]:null, capUV=cap&&cap!=='glass'&&cap!=='stock'?[]:null
     const positions = [],
       normals = [],
       uvs = [],
       indices = [],
       groups = []
     for (const child of model.children) {
-      if(fine)child.geometry=paperChart(child,productScale(products[kind]))
       const geo = child.geometry.clone().applyMatrix4(child.matrixWorld)
       const offset = positions.length / 3,
         first = indices.length
       const { position, normal, uv } = geo.attributes
       if(clothMM){for(const q of (child.geometry.attributes.fineUV?.array||child.geometry.userData.clothMM||new Float32Array(position.count*2)))clothMM.push(q)}
+      if(capUV)for(const q of (child.geometry.attributes.fineUV?.array||new Float32Array(position.count*2)))capUV.push(q)
       for (const v of position.array) positions.push(v)
       for (const v of normal.array) normals.push(v)
       for (const v of uv.array) uvs.push(v)
@@ -410,24 +577,219 @@ async function initialize() {
       groups[i-1][1] += groups[i][1]
       groups.splice(i, 1)
     }
-    return { model, groups, ...meshBuffers(positions, normals, uvs, indices,clothMM) }
+    const seconds=capUV&&groups.filter(g=>capPart.includes(g[2])).flatMap(g=>indices.slice(g[0],g[0]+g[1]))
+    // One chart, 12 mm for paper fibres and 1 mm for a weave. The second part has its own beside the numbers of the body.
+    const charts=list=>{
+      if(way==='cloth')for(let i=0;i<list.length;i++)list[i]*=12
+      if(capUV)for(const i of new Set(seconds))for(const k of [2*i,2*i+1])list[k]=cap==='poly'?0:capUV[k]*(cap==='cloth'?12:1)
+      return list
+    }
+    if (way!=='poly' && !molded(kind) || clothMM) return { model, groups, ...meshBuffers(positions, normals, uvs, indices, clothMM?charts(clothMM):capUV&&charts(Array(positions.length/3*2).fill(0))) }
+    if (way==='poly' && flexibleSheet(kind)) return { model, groups, ...meshBuffers(positions, normals, uvs, indices, new Float32Array(positions.length/3*2)) }
+    // The first number is measured on the mesh of the file and carried to the new points, so a saved project keeps its look.
+    const thin = polymerThinning(kind, model, positions, normals)
+    refineMolded(kind, positions, normals, uvs, indices, groups, thin)
+    const soft = groups.filter(g => softPart(kind, g[2])).flatMap(g => indices.slice(g[0], g[0] + g[1]))
+    const rim = formGlow(positions, normals, soft, kind === 'wristband' ? 90 : 36), edge = rim(positions, normals, soft)
+    return { model, groups, rim, ...meshBuffers(positions, normals, uvs, indices, charts(Float32Array.from({ length: thin.length * 2 }, (_, i) => i % 2 ? edge[i >> 1] : thin[i >> 1]))) }
+  }
+  // How much wider the light sides are on a round body, for polyGlow: a cylinder has no thin edge of its own.
+  // Below 0 the middle of a flat body stays calmer.
+  const roundGlow = { balmStick: .6, pumpBottle: .65, creamJar: .4, wristband: .2, ampouleRibs: .35, lollipop: -.2 }
+  const softPart = (kind, slot) => (polymerThickness(kind, slot) > 0 || !molded(kind)) && [0, 3, 4].includes(slot)
+  // A part of a molded body for the final render: the same finer mesh, with the rim of the whole form at each point.
+  function moldedPart(kind, geometry, groups, rest, rim) {
+    const { position, normal, uv } = geometry.attributes, lists = [position, normal, uv].map(a => Array.from(a.array))
+    const indices = Array.from(geometry.index?.array ?? { length: position.count }, (v, i) => v ?? i), parts = groups.map(g => [...g])
+    refineMolded(kind, ...lists, indices, parts)
+    const out = geometry.clone(), put = (name, list, size) => out.setAttribute(name, new position.constructor(new Float32Array(list), size))
+    for (const name of Object.keys(out.attributes)) out.deleteAttribute(name)
+    lists.forEach((list, i) => put(['position', 'normal', 'uv'][i], list, i < 2 ? 3 : 2))
+    out.setIndex(indices)
+    const placed = out.clone().applyMatrix4(rest).attributes
+    put('rim', rim(placed.position.array, placed.normal.array, indices), 1)
+    return { geometry: out, groups: parts }
+  }
+  // A flat side of a molded body has corners only at its rim. The glow needs points between them, so long edges are halved.
+  // An edge is split by its own length, so two triangles that share it stay closed.
+  function refineMolded(kind, positions, normals, uvs, indices, groups, thin = []) {
+    const box = [0, 1, 2].map(i => { let a = Infinity, b = -Infinity; for (let v = i; v < positions.length; v += 3) { a = Math.min(a, positions[v]); b = Math.max(b, positions[v]) } return b - a }).sort((a, b) => a - b)
+    const longest = (kind === 'wristband' ? box[0] / 5 : box[1] / 14) ** 2, out = [], halves = new Map()
+    const far = (a, b) => (positions[3 * a] - positions[3 * b]) ** 2 + (positions[3 * a + 1] - positions[3 * b + 1]) ** 2 + (positions[3 * a + 2] - positions[3 * b + 2]) ** 2
+    const half = (a, b) => {
+      const key = a < b ? a + '/' + b : b + '/' + a
+      if (halves.has(key)) return halves.get(key)
+      const n = positions.length / 3
+      for (const [list, size] of [[positions, 3], [normals, 3], [uvs, 2]]) for (let i = 0; i < size; i++) list.push((list[size * a + i] + list[size * b + i]) / 2)
+      if (thin.length) thin.push((thin[a] + thin[b]) / 2)
+      const l = Math.hypot(...normals.slice(3 * n)) || 1
+      for (let i = 0; i < 3; i++) normals[3 * n + i] /= l
+      halves.set(key, n)
+      return n
+    }
+    for (const g of groups) {
+      const from = out.length, soft = softPart(kind, g[2])
+      for (let i = g[0]; i < g[0] + g[1]; i += 3) {
+        const stack = [[indices[i], indices[i + 1], indices[i + 2]]]
+        while (stack.length) {
+          const [a, b, c] = stack.pop(), sides = soft ? [far(a, b), far(b, c), far(c, a)] : [0], most = Math.max(...sides), side = sides.indexOf(most)
+          if (most <= longest) { out.push(a, b, c); continue }
+          const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][side], m = half(p, q)
+          stack.push([p, m, r], [m, q, r])
+        }
+      }
+      g[0] = from
+      g[1] = out.length - from
+    }
+    indices.length = 0
+    for (const i of out) indices.push(i)
+  }
+  // How much thinner than the number in its file a molded body is at each vertex, 0 to 1: the light shows through its edges.
+  // The thickness is the shortest way through the body just under the surface. The first keyrings stay even.
+  function polymerThinning(kind, model, positions, normals) {
+    const loss = Array(positions.length / 3).fill(0), slots = products[kind]?.polymer
+    if (!slots) return loss
+    // The wall of a tube is thinner than its welded seam: there is no thicker middle to compare with.
+    if (Math.max(...[slots].flat()) < 1) return loss
+    const scale = modelScale(kind), full = Math.max(...[slots].flat()) * scale, skin = Math.min(.35 * scale, full / 8)
+    const faces = model.children.reduce((n, c) => n + (c.geometry.index?.count ?? c.geometry.attributes.position.count) / 3, 0)
+    const tree = new Float32Array((faces * 5 + 2) * 4)
+    buildTree(tree, 0, model)
+    const d = Math.SQRT1_2
+    const ways = [[1,0,0],[0,1,0],[0,0,1],[d,d,0],[d,-d,0],[d,0,d],[d,0,-d],[0,d,d],[0,d,-d]]
+    for (let v = 0; v < positions.length; v += 3) {
+      const from = [0, 1, 2].map(i => positions[v + i] - normals[v + i] * skin)
+      let thin = full
+      for (const way of ways) {
+        const ahead = treeDistance(tree, from, way, thin)
+        if (ahead < thin) thin = Math.min(thin, ahead + treeDistance(tree, from, way.map(x => -x), thin - ahead))
+      }
+      loss[v / 3] = 1 - thin / full
+    }
+    return loss
+  }
+  // Second number, for polyGlow: how close a point is to the rim of the whole form, 0 in the middle of a side and 1 at a corner or an end.
+  // The body fills a grid, the grid is blurred, and a point with less body around it is lighter. Columns run along the thinnest side with exact ends.
+  // A hollow body counts as a solid one. Returns a function that gives the number for the points of any part of the body.
+  function formGlow(positions, normals, indices, cells = 36) {
+    const count = positions.length / 3, area = new Float32Array(count)
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]
+    for (const i of indices) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], positions[3 * i + k]); high[k] = Math.max(high[k], positions[3 * i + k]) }
+    const [z, y, x] = [0, 1, 2].sort((a, b) => high[a] - low[a] - high[b] + low[b]), cell = (high[y] - low[y]) / cells, pad = 14
+    const [nx, ny, nz] = [x, y, z].map(k => Math.ceil((high[k] - low[k]) / cell) + 2 * pad)
+    const at = (i, k) => (positions[3 * i + k] - low[k]) / cell + pad, turn = (x - y) * (y - z) * (z - x) < 0 ? 1 : -1
+    let grid = new Float32Array(nx * ny * nz)
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]], ax = at(a, x), ay = at(a, y), az = at(a, z), ux = at(b, x) - ax, uy = at(b, y) - ay, uz = at(b, z) - az, vx = at(c, x) - ax, vy = at(c, y) - ay, vz = at(c, z) - az
+      const flat = ux * vy - uy * vx, size = Math.hypot(flat, uy * vz - uz * vy, uz * vx - ux * vz)
+      for (let k = 0; k < 3; k++) area[indices[i + k]] += size
+      if (!flat) continue
+      const right = Math.floor(Math.max(ax, ax + ux, ax + vx) - .5), top = Math.floor(Math.max(ay, ay + uy, ay + vy) - .5)
+      for (let p = Math.ceil(Math.min(ax, ax + ux, ax + vx) - .5); p <= right; p++) for (let q = Math.ceil(Math.min(ay, ay + uy, ay + vy) - .5); q <= top; q++) {
+        const dx = p + .5 - ax, dy = q + .5 - ay, u = (dx * vy - dy * vx) / flat, v = (ux * dy - uy * dx) / flat
+        if (u < 0 || v < 0 || u + v > 1) continue
+        // A face that looks up adds the column under it, a face that looks down takes it away.
+        const end = az + u * uz + v * vz, full = Math.floor(end), row = (p * ny + q) * nz, sign = Math.sign(flat) * turn
+        for (let r = 0; r < full; r++) grid[row + r] += sign
+        grid[row + full] += sign * (end - full)
+      }
+    }
+    for (let i = 0; i < grid.length; i++) grid[i] = Math.min(1, Math.abs(grid[i]))
+    // A cell with the body on both sides along all three axes is inside it: a cavity fills up, the hole of a ring does not.
+    const inside = new Uint8Array(grid.length), axes = [[1, nz], [nz, ny], [nz * ny, nx]]
+    for (const [step, length] of axes) for (let i = 0; i < grid.length; i++) {
+      if (Math.floor(i / step) % length) continue
+      let from = 0, to = length - 1
+      while (from < length && grid[i + from * step] < .5) from++
+      while (to > from && grid[i + to * step] < .5) to--
+      for (let k = from; k <= to; k++) inside[i + k * step]++
+    }
+    for (let i = 0; i < grid.length; i++) if (inside[i] === 3) grid[i] = 1
+    const near = 4
+    for (const [step, length] of axes) for (let round = 0; round < 3; round++) {
+      const next = new Float32Array(grid.length)
+      for (let i = 0; i < grid.length; i++) {
+        if (Math.floor(i / step) % length) continue
+        let sum = 0
+        for (let k = -near; k < length; k++) {
+          if (k + near < length) sum += grid[i + (k + near) * step]
+          if (k > near) sum -= grid[i + (k - near - 1) * step]
+          if (k >= 0) next[i + k * step] = sum / (2 * near + 1)
+        }
+      }
+      grid = next
+    }
+    const deep = (points, facing, i) => {
+      const [p, q, r] = [x, y, z].map(k => (points[3 * i + k] - low[k]) / cell + pad - facing[3 * i + k] * .5 - .5), [a, b, c] = [p, q, r].map(Math.floor)
+      let sum = 0
+      for (let k = 0; k < 8; k++) sum += Math.abs((k & 1) - 1 + p - a) * Math.abs((k >> 1 & 1) - 1 + q - b) * Math.abs((k >> 2) - 1 + r - c) * grid[((a + (k & 1)) * ny + b + (k >> 1 & 1)) * nz + c + (k >> 2)]
+      return sum
+    }
+    const used = [], depth = new Float32Array(count)
+    for (let i = 0; i < count; i++) if (area[i]) { depth[i] = deep(positions, normals, i); used.push(i) }
+    used.sort((a, b) => depth[a] - depth[b])
+    const whole = used.reduce((s, i) => s + area[i], 0)
+    const share = q => { let s = 0; for (const i of used) if ((s += area[i]) >= q * whole) return depth[i]; return 1 }
+    const thick = share(.75), thin = Math.min(share(.03), thick * .62)
+    return (points, facing, faces) => {
+      const out = new Float32Array(points.length / 3), bend = new Float32Array(out.length), way = new Float32Array(points.length), sharp = new Float32Array(out.length)
+      // A small rounded edge, such as the line where a lid meets its body, is thin too. The grid is too coarse for it.
+      // A point counts when the surface bends on both sides of it: the first point of the flat side next to the edge does not.
+      for (const second of [false, true]) for (let i = 0; i < faces.length; i += 3) for (let k = 0; k < 3; k++) {
+        const a = 3 * faces[i + k], b = 3 * faces[i + (k + 1) % 3], d = [0, 1, 2].map(j => points[b + j] - points[a + j]), long = Math.hypot(...d)
+        if (!long) continue
+        const turned = d.reduce((sum, v, j) => sum + v * (facing[b + j] - facing[a + j]), 0) / long ** 2 * cell
+        for (const [v, sign] of [[a, 1 / long], [b, -1 / long]]) {
+          if (second) { if (d.reduce((sum, x, j) => sum + x * sign * way[v + j], 0) < -.5) bend[v / 3] = Math.max(bend[v / 3], Math.min(turned, sharp[v / 3])) }
+          else if (turned > sharp[v / 3]) { sharp[v / 3] = turned; for (let j = 0; j < 3; j++) way[v + j] = d[j] * sign }
+        }
+      }
+      for (const i of new Set(faces)) out[i] = Math.min(1, Math.max(0, (thick - deep(points, facing, i)) / (thick - thin), Math.min(.85, bend[i] * .9 - .2)))
+      return out
+    }
+  }
+  // The way from a point to the nearest face of a tree of buildTree, no longer than the limit.
+  function treeDistance(t, p, d, limit) {
+    for (let n = 0; n >= 0;) {
+      const a = 4 * n
+      let near = 0, far = limit
+      for (let i = 0; i < 3 && near <= far; i++) {
+        if (Math.abs(d[i]) < 1e-9) { if (p[i] < t[a + i] || p[i] > t[a + 4 + i]) far = -1; continue }
+        const q = (t[a + i] - p[i]) / d[i], r = (t[a + 4 + i] - p[i]) / d[i]
+        near = Math.max(near, Math.min(q, r))
+        far = Math.min(far, Math.max(q, r))
+      }
+      if (near > far) { n = t[a + 3]; continue }
+      for (let k = a + 8, end = k + 12 * t[a + 7]; k < end; k += 12) {
+        const [ux, uy, uz] = t.subarray(k + 4, k + 7), [vx, vy, vz] = t.subarray(k + 8, k + 11)
+        const hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx, det = ux * hx + uy * hy + uz * hz
+        if (Math.abs(det) < 1e-14) continue
+        const sx = p[0] - t[k], sy = p[1] - t[k + 1], sz = p[2] - t[k + 2], u = (sx * hx + sy * hy + sz * hz) / det
+        if (u < 0 || u > 1) continue
+        const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, w = (d[0] * qx + d[1] * qy + d[2] * qz) / det
+        const s = (vx * qx + vy * qy + vz * qz) / det
+        if (w >= 0 && u + w <= 1 && s > 1e-6 && s < limit) limit = s
+      }
+      n = t[a + 7] ? t[a + 3] : n + 2
+    }
+    return limit
   }
   // All sheets of a stack in one buffer, the printed faces first: two draw calls whatever the count.
-  function paperMesh(model, fine) {
+  function paperMesh(model, fine, polymer, unit = 1) {
     const positions = [], normals = [], uvs = [], fibres = [], ink = [], body = []
     for (const child of model.children) {
       const geo = child.geometry.clone().applyMatrix4(child.matrix), offset = positions.length / 3, {position, normal, uv, fineUV} = geo.attributes
       for (const v of position.array) positions.push(v)
       for (const v of normal.array) normals.push(v)
       for (const v of uv.array) uvs.push(v)
-      if (fine) for (const v of fineUV.array) fibres.push(v)
+      if (fine) for (const v of fineUV.array) fibres.push(v * unit)
       for (const g of geo.groups) {
         const list = g.materialIndex === 4 ? ink : body
         for (let i = g.start; i < g.start + g.count; i++) list.push(offset + geo.index.array[i])
       }
     }
     return {groups: [[0, ink.length, 0], [ink.length, body.length, 3]],
-      ...meshBuffers(positions, normals, uvs, ink.concat(body), fine ? fibres : null)}
+      ...meshBuffers(positions, normals, uvs, ink.concat(body), fine ? fibres : polymer ? new Float32Array(positions.length / 3 * 2) : null)}
   }
   function paperBounds(model) {
     const {parameters} = model.children[0].geometry
@@ -435,19 +797,25 @@ async function initialize() {
     const depth = model.children.length * parameters.depth, reach = Math.hypot(parameters.width, parameters.height) / 2
     return {center: [0, parameters.height / 2, (parameters.depth - depth) / 2], halfExtent: [reach, reach, depth / 2]}
   }
-  const paperShape = o => { const {mm, sheets, twist} = paperStack(o); return [mm, sheets, twist].join(',') }
+  const paperShape = o => { if (!paperStack(o)) return sheetPose(o); const {mm, sheets, twist} = paperStack(o); return [mm, sheets, twist].join(',') }
   function posePaper(model, o) {
     const g = model.gpu, sheet = g.paper, pose = sheetPose(o)
     if (sheet.pose === pose) return
     const shape = paperShape(o)
     if (sheet.shape !== shape) {
-      const next = buildPaper(o), {vb, ib, groups} = paperMesh(next, g.fine), bounds = paperBounds(next), old = g.floorGeometry
+      const {model: next, vb, ib, groups} = paperData(o, g.fine, g.way, g.cap), bounds = paperStack(o) ? paperBounds(next) : meshBounds(next), old = g.floorGeometry
       model.clear()
       model.add(...next.children.slice())
       const rm = engine.getRenderableManager()
-      for (const entity of [g.entity, ...(g.floorParts || []).map(part => part[0])]) {
+      for (const [entity, list] of [[g.entity, groups.filter(q => !g.apart(q))], ...(g.clearCap ? [[g.clearCap, groups.filter(g.apart)]] : []), ...(g.floorParts || []).map(part => [part[0], groups])]) {
         const inst = rm.getInstance(entity)
-        groups.forEach(([offset, count], i) => rm.setGeometryAt(inst, i, F.RenderableManager$PrimitiveType.TRIANGLES, vb, ib, offset, count))
+        list.forEach(([offset, count], i) => rm.setGeometryAt(inst, i, F.RenderableManager$PrimitiveType.TRIANGLES, vb, ib, offset, count))
+        rm.setAxisAlignedBoundingBox(inst, bounds)
+        inst.delete()
+      }
+      if (g.opticalParts) {
+        const inst = rm.getInstance(g.opticalParts)
+        groups.filter(q => !g.clear.includes(q[2]) && !q[3]).forEach(([offset, count], i) => rm.setGeometryAt(inst, i, F.RenderableManager$PrimitiveType.TRIANGLES, vb, ib, offset, count))
         rm.setAxisAlignedBoundingBox(inst, bounds)
         inst.delete()
       }
@@ -529,7 +897,7 @@ async function initialize() {
     return legendImages.get(key)
   }
   function makeSticker(image) {
-    stickerMaterial ??= engine.createMaterial(Uint8Array.from(atob(stickerData), x => x.charCodeAt(0)))
+    stickerMaterial ??= engine.createMaterial(unpack(stickerData))
     const mat = stickerMaterial.createInstance()
     mat.setTextureParameter('label', image, sampler)
     return mat
@@ -540,13 +908,17 @@ async function initialize() {
     const child = model.children[anchor.child]
     if (!child || !(anchor.unit > 0)) return
     if(anchor.wrap && !canSurfaceWrap(model.item))return;
+    // The glass and the varnish are over the printed face only, not over a lid or a back.
+    const {groups}=child.geometry, slotAt=i=>(Array.isArray(child.material) ? child.material[groups.find(g=>i>=g.start && i<g.start+g.count)?.materialIndex] : child.material)?.slot
+    let glossy=false
     const patch=anchor.wrap ? wrapGeometry(child,anchor) : Number.isInteger(anchor.stackEdge) ? stackPrintGeometry(model,anchor) : (()=>{
     const geo = child.geometry.clone().applyMatrix4(child.matrix)
     const { position, normal } = geo.attributes
     const n = new T.Vector3(...anchor.normal), origin = new T.Vector3(...anchor.origin)
-    const sheet = anchor.paper && model.gpu.paper
-    const points = Array.from({length: position.count}, (_, i) => sheet
-      ? new T.Vector3().fromBufferAttribute(sheet.position,i).add(child.position)
+    const fold = foldOf(model), sheet = !fold && anchor.paper && model.gpu.paper
+    const flat = fold ? fold.rest.children[anchor.child].geometry.attributes.position : sheet?.position
+    const points = Array.from({length: position.count}, (_, i) => flat
+      ? fold ? new T.Vector3().fromBufferAttribute(flat,i).applyMatrix4(child.matrix) : new T.Vector3().fromBufferAttribute(flat,i).add(child.position)
       : new T.Vector3().fromBufferAttribute(position, i))
     const depth = points.map(p => p.dot(n) - origin.dot(n))
     const limit = child.userData.decalDepth ?? .18
@@ -556,7 +928,9 @@ async function initialize() {
       const a = index(i), b = index(i+1), c = index(i+2)
       if (Math.min(depth[a], depth[b], depth[c]) > limit || Math.max(depth[a], depth[b], depth[c]) < -limit) continue
       const face = ab.subVectors(points[b], points[a]).cross(ac.subVectors(points[c], points[a])).normalize()
-      if (face.dot(n) >= .4) indices.push(a, b, c)
+      if (face.dot(n) < .4) continue
+      indices.push(a, b, c)
+      glossy ||= [0, 8].includes(slotAt(i))
     }
     if (!indices.length) return
     const uv = points.map(p => anchorUV(anchor, p))
@@ -570,17 +944,17 @@ async function initialize() {
     const w = right - left, h = bottom - top
     if (!(w > 0 && h > 0)) return
     const uvs = uv.flatMap(p => [(p.x-left)/w, 1-(p.y-top)/h])
-    if (sheet) {
+    if (flat) {
       for (let i=0;i<position.array.length;i++) position.array[i]+=.001*normal.array[i]
     } else geo.translate(n.x*.001, n.y*.001, n.z*.001)
     return {geo,indices,uvs,w,h,left,top}
     })();
-    return patch && decalMesh(model,patch,order)
+    return patch && {...decalMesh(model,patch,order),glossy}
   }
   // Every sheet of a stack carries the artwork of the top one. Between the sheets it lies lower than the next sheet is thick.
   function stackPatch(model,patch){
     const sheets=model.children
-    if(!model.gpu.paper?.shape || sheets.length<2) return patch
+    if(!model.gpu.paper?.shape || foldOf(model) || sheets.length<2) return patch
     const sink=Math.max(0,.001-sheets[0].geometry.parameters.depth*.4), back=sheets[0].matrix.clone().invert()
     const xyz=[],normals=[],uvs=[],indices=[]
     sheets.forEach((sheet,k)=>{
@@ -609,10 +983,11 @@ async function initialize() {
       .geometryOffset(0, F.RenderableManager$PrimitiveType.TRIANGLES, vb, ib, 0, indices.length)
       .material(0, mat).castShadows(false).receiveShadows(true).culling(false)
       .boundingBox({center: [0, 1.8, 0], halfExtent: [2.5, 2.2, 2.5]})
-      .priority(5).globalBlendOrderEnabled(0, true).blendOrder(0, order)
+      // Artwork on a glossy screen lies under the glass, so it is drawn before it.
+      .priority(glossyScreen(model.name) ? 4 : 5).globalBlendOrderEnabled(0, true).blendOrder(0, order)
       .build(engine, entity)
     scene.addEntity(entity)
-    return {entity, vb, ib, mat, image, width, height, left, top, w, h, geo, uvs, indices,chart:patch.chart}
+    return {entity, vb, ib, mat, image, width, height, left, top, w, h, geo, uvs, indices,order,chart:patch.chart}
   }
   function removeDecal(decals, key) {
     const d = decals.get(key)
@@ -652,7 +1027,10 @@ async function initialize() {
         if (d) removeDecal(decals, id)
         d = piece ? decalMesh(model, patch, order) : makeDecal(model, layer.anchor, order)
         if (!d) return
-        if (piece) d.mat.setTextureParameter('label', d.image, flowSampler)
+        if (piece) {
+          d.mat.setTextureParameter('label', d.image, flowSampler)
+          d.glossy = piece.side.tris.some(t => t.slot === 0)
+        }
         d.signature = signature
         decals.set(id, d)
       }
@@ -720,28 +1098,29 @@ async function initialize() {
   }
   const textileSources=[], clothSampler=new F.TextureSampler(F.MinFilter.LINEAR_MIPMAP_LINEAR,F.MagFilter.LINEAR,F.WrapMode.REPEAT)
   clothSampler.setAnisotropy(8)
-  function bindTextile(g,o){
-    if(!g.clothParts)return
-    const a=!o.glass&&activeTextileId(o)&&clothArgs(o), sig=a?JSON.stringify([a,ownScale(o),ownScale(o,o.height),o.color,o.backLabel?.text]):''
-    if((g.clothSig===sig&&g.clothMark===g.stamp&&g.clothPress===g.atlasKey)||(!a&&!g.clothSig))return
-    const rm=engine.getRenderableManager(),inst=rm.getInstance(g.entity)
+  // w keeps the cloth of one part: the body has it on the model itself, the second part apart.
+  function bindTextile(g,o,w=g){
+    if(!w.clothParts)return
+    const a=!o.glass&&clothOn(o)&&clothArgs(o), sig=a?JSON.stringify([a,ownScale(o),ownScale(o,o.height),o.color,o.backLabel?.text]):''
+    if((w.clothSig===sig&&w.clothMark===g.stamp&&w.clothPress===g.atlasKey)||(!a&&!w.clothSig))return
+    const rm=engine.getRenderableManager(),inst=rm.getInstance(g.entity),lid=g.lid&&rm.getInstance(g.lid)
     try{
-      if(!a){g.clothParts.forEach(([prim,slot])=>rm.setMaterialInstanceAt(inst,prim,g.mats[slot]));g.clothSig='';return}
+      if(!a){w.clothParts.forEach(([prim,slot,up])=>rm.setMaterialInstanceAt(up?lid:inst,prim,g.mats[slot]));w.clothSig='';return}
       const model=a.r.family==='net'?2:['wool','plush','velour'].includes(a.id)?3:Number(a.id==='satin')
-      textileSources[model]??=engine.createMaterial(Uint8Array.from(atob(model===2?textileMeshProgram:model===3?textilePilePrograms[1]:textileFilamat[model]),c=>c.charCodeAt(0)))
-      g.clothMats??={};const tile=clothTile(o)
-      if(g.tileKey!==tile.key){
-        g.clothTile??=F.Texture.Builder().width(tile.w).height(tile.h).levels(0xff).sampler(F.Texture$Sampler.SAMPLER_2D).format(F.Texture$InternalFormat.RGBA8).build(engine)
-        g.clothTile.setImage(engine,0,F.PixelBuffer(tile.data,F.PixelDataFormat.RGBA,F.PixelDataType.UBYTE));g.clothTile.generateMipmaps(engine);g.tileKey=tile.key
+      textileSources[model]??=engine.createMaterial(unpack(model===2?textileMeshProgram:model===3?textilePilePrograms[1]:textileFilamat[model]))
+      w.clothMats??={};const tile=clothTile(o)
+      if(w.tileKey!==tile.key){
+        w.clothTile??=F.Texture.Builder().width(tile.w).height(tile.h).levels(0xff).sampler(F.Texture$Sampler.SAMPLER_2D).format(F.Texture$InternalFormat.RGBA8).build(engine)
+        w.clothTile.setImage(engine,0,F.PixelBuffer(tile.data,F.PixelDataFormat.RGBA,F.PixelDataType.UBYTE));w.clothTile.generateMipmaps(engine);w.tileKey=tile.key
       }
       const bound=new Set()
-      for(const [prim,slot] of g.clothParts){
-        const k=model+':'+slot,m=g.clothMats[k]??=textileSources[model].createInstance()
+      for(const [prim,slot,up] of w.clothParts){
+        const k=model+':'+slot,m=w.clothMats[k]??=textileSources[model].createInstance()
         if(!bound.has(slot)){
           const printed=slot===0||slot===4&&!!o.backLabel?.text
           m.setTextureParameter('mark',(slot===4&&g.backImage)||g.image,sampler)
           m.setTextureParameter('relief',g.detail||grain,sampler)
-          m.setTextureParameter('weave',g.clothTile,clothSampler)
+          m.setTextureParameter('weave',w.clothTile,clothSampler)
           m.setFloat3Parameter('tint',new T.Color(o.color).toArray())
           m.setFloat4Parameter('cloth',[a.bump,a.sheen,a.r.rough,Number(printed)])
           m.setFloat4Parameter('optics',[Number(a.id==='velour'||a.id==='plush'),a.id==='wool'?1:a.id==='plush'?2:3,a.id==='velour'?.14*a.length*(.5+a.bend):0,slot===0&&(g.atlas?.press||g.atlas?.reliefUnit)?1:0])
@@ -749,10 +1128,10 @@ async function initialize() {
           m.setFloat2Parameter('span',[ownScale(o)/a.scale,ownScale(o,o.height)/a.scale])
           bound.add(slot)
         }
-        rm.setMaterialInstanceAt(inst,prim,m)
+        rm.setMaterialInstanceAt(up?lid:inst,prim,m)
       }
-      g.clothSig=sig;g.clothMark=g.stamp;g.clothPress=g.atlasKey
-    }finally{inst.delete()}
+      w.clothSig=sig;w.clothMark=g.stamp;w.clothPress=g.atlasKey
+    }finally{inst.delete();lid?.delete()}
   }
   // Sparse optical shells reuse the substrate VB/IB. They are NOT per-hair geometry.
   // Never allocate them for smooth or unselected materials or a non-fabric model.
@@ -785,7 +1164,7 @@ async function initialize() {
     }
     const a=clothArgs(o),layers=5,geom=g.clothAppend
     if(!g.fibreEntity){
-      shortFibreSource??=engine.createMaterial(Uint8Array.from(atob(textilePilePrograms[0]),c=>c.charCodeAt(0)))
+      shortFibreSource??=engine.createMaterial(unpack(textilePilePrograms[0]))
       const lod=fibreLayout(model,geom);if(!lod)return
       const ent=makeEntity(),rows=[]
       for(let k=1;k<=layers;k++)for(const [offset,count,slot] of lod.parts)rows.push([offset,count,slot,k])
@@ -808,7 +1187,7 @@ async function initialize() {
       m.setFloat4Parameter('shell',[h,(wool?.16+.53*t:.36+.51*t),(wool?.94-.41*t:.70-.38*t)*Math.min(1.35,a.density/70),t*a.bend*(wool?.009:.017)])
     }g.fibreSig=sig
   }
-  let livePrint, liveSurface, liveGlass, coverageMaterial
+  let livePrint, liveSurface, liveGlass, wetGlass, coverageMaterial
   const stockPrograms=[],polymerPrograms=[],finePrograms=[]
   let paperTile=null
   function fineTexture(){
@@ -817,15 +1196,20 @@ async function initialize() {
     paperTile.setImage(engine,0,F.PixelBuffer(finePixels(),F.PixelDataFormat.RGBA,F.PixelDataType.UBYTE))
     paperTile.generateMipmaps(engine);return paperTile
   }
-  function paperData(o,fine) {
+  function paperData(o,fine,way='',cap='') {
+    if (!paperStack(o)) return meshData(o.kind,fine,o,way,cap)
     const model = buildPaper(o)
-    return {model, ...paperMesh(model,fine)}
+    if(way==='cloth')paperChart(model,modelScale(o.kind))
+    return {model, ...paperMesh(model,fine||way==='cloth',canUsePolymer(o),way==='cloth'?12:1)}
   }
-  function makeModel(kind, glass, preview, tracing,stock=false,polymer=false,fine=false,stacked=null) {
+  function makeModel(kind, glass, preview, tracing,stock=false,polymer=false,fine=false,stacked=null,strap=false,wet=false,extra='') {
     const paper = !!stacked || flexibleSheet(kind)
-    const meshKey=fine?kind+'/fine20':kind
-    if (!paper && !meshes.has(meshKey)) meshes.set(meshKey, meshData(kind,fine))
-    const { model, groups, vb, ib } = stacked ? paperData(stacked,fine) : paper ? meshData(kind,fine) : meshes.get(meshKey)
+    const cap=extra.split('/cap-')[1]||'', capPart=cap?capSlots({kind}):[]
+    const way=extra.includes('/cloth')?'cloth':polymer&&!molded(kind)?'poly':''
+    const meshKey=kind+(fine?'/fine20':'')+(strap?'/strap':'')+way+(['','glass','stock'].includes(cap)?'':'/'+cap)
+    if (!paper && !meshes.has(meshKey)) meshes.set(meshKey, meshData(kind,fine,strap ? {kind,strap} : undefined,way,cap))
+    const { model, groups: drawn, vb, ib } = stacked ? paperData(stacked,fine,way,cap) : paper ? meshData(kind,fine,undefined,way,cap) : meshes.get(meshKey)
+    const groups = glass ? drawn.map(g => g[2] === baseSlot ? Object.assign([...g], {2: 3}) : g) : drawn // a clear pouch is clear below too
     const [width, height] = textureSize(kind, preview)
     const image = labelTexture(width, height)
     const spec = products[kind]
@@ -837,9 +1221,18 @@ async function initialize() {
       slots[7] = 7 // lens glass
       slots[10] = 10 // black camera glass and screen cutout
     }
-    const mats = slots.map((slot) => {
-      if (glass && (slot === 0 || slot === 3)) {
-        const m = (tracing ? liveGlass ??= engine.createMaterial(bytes(6)) : glassMaterial).createInstance()
+    if (groups.some(g => g[2] === 10)) slots[10] = 10 // black border of a screen, next to keys of another color
+    if (strap) slots[strapSlot] = strapSlot
+    for (const slot of [steelSlot, baseSlot, glassSlot]) if (groups.some(g => g[2] === slot)) slots[slot] = slot
+    // A part without a thickness, such as the case of a watch, stays solid beside its soft strap.
+    const moldedSlots = polymer ? [0, 3, 4].filter(slot => slots[slot] === slot && (stacked || polymerThickness(kind, slot) > 0)) : []
+    if (cap==='poly') moldedSlots.push(...capPart.filter(slot => slots[slot] === slot))
+    // A sheet that was never glass has a printed back of its own, clear like the rest of it.
+    const clear = [...(glass ? permitsStudioGlass({kind}) ? [0, 3] : [0, 3, 4] : []), ...(cap==='glass' ? capPart : [])].filter((slot, i, all) => slots[slot] === slot && all.indexOf(slot) === i)
+    const mats = slots.map((own) => {
+      const slot = own === glassSlot ? underGlass(kind) : own
+      if (clear.includes(slot)) {
+        const m = (tracing ? liveGlass ??= engine.createMaterial(bytes(6)) : wet ? wetGlass ??= engine.createMaterial(unpack(wetGlassData)) : glassMaterial).createInstance()
         m.setTextureParameter('label', image, sampler)
         m.setFloatParameter('printed', slot === 0 ? 1 : 0)
         m.setTextureParameter('behind', grain, sampler)
@@ -850,16 +1243,17 @@ async function initialize() {
         m.setFloat4Parameter('optics', [0,0,0,0])
         return m
       }
-      const body = slot === 0 || slot === 3 || slot === 4
-      const soft = translucent && !glass && body
-      const base = fine&&body ? (finePrograms[+tracing]??=engine.createMaterial(Uint8Array.from(atob(finePaperData[1+Number(tracing)]),c=>c.charCodeAt(0)))) : polymer && body ? (polymerPrograms[tracing?1:0]??=engine.createMaterial(Uint8Array.from(atob(polymerData[tracing?1:0]),c=>c.charCodeAt(0)))) : stock && body && !glass ? (stockPrograms[tracing?1:0]??=engine.createMaterial(catalogPack[tracing?1:0])) : tracing
+      const second = capPart.includes(slot), body = !second && (slot === 0 || slot === 3 || slot === 4)
+      const soft = translucent && !glass && body && !extra.includes('/any')
+      const base = (second ? cap==='fine' : fine&&body) ? (finePrograms[+tracing]??=engine.createMaterial(unpack(finePaperData[1+Number(tracing)]))) : moldedSlots.includes(slot) ? (polymerPrograms[tracing?1:0]??=engine.createMaterial(unpack(polymerData[tracing?1:0]))) : (second ? cap==='stock' : stock && body && !glass) ? (stockPrograms[tracing?1:0]??=engine.createMaterial(catalogPack[tracing?1:0])) : tracing
         ? soft ? liveSurface ??= engine.createMaterial(bytes(5)) : livePrint ??= engine.createMaterial(bytes(4))
         : soft ? subsurface : material
       const m = base.createInstance()
       m.setFloat2Parameter('occlusion', [0, 0])
       m.setTextureParameter('label', image, sampler)
-      m.setTextureParameter('grain', fine&&body?fineTexture():grain, grainSampler)
+      m.setTextureParameter('grain', (second?cap==='fine':fine&&body)?fineTexture():grain, grainSampler)
       m.setTextureParameter('neighbours', fallbackCube, sampler)
+      if (moldedSlots.includes(slot)) m.setTextureParameter('radiance', fallbackCube, sampler)
       m.setFloat4Parameter('probe',[0,0,0,0])
       m.setFloatParameter('printed', slot === 0 ? 1 : 0)
       const paper = kind === 'box' || kind === 'book' || spec?.material === 'paper'
@@ -868,7 +1262,7 @@ async function initialize() {
       if (!soft && globalThis.MOGUP_ANGLE_COAT_V1) m.setFloat4Parameter('angleCoat',[0,0,0,0])
       if (!soft && globalThis.MOGUP_OPAQUE_COAT_V1===true) m.setFloatParameter('finishCoatRough',0)
       // A neutral stock on slots the finish does not cover: scale 0 would divide by zero.
-      if (stock && body) m.setFloat4Parameter('stockProfile',[8,1,0,0])
+      if (second ? cap==='stock' : stock && body) m.setFloat4Parameter('stockProfile',[8,1,0,0])
       m.setFloatParameter('coat', surfaceCoat(kind,slot,glass && (slot===0 || slot===3)))
       const paperGrain = formats[kind] ? .008 : kind === 'box' ? .075 : .15
       m.setFloatParameter('tooth', cloth ? .24 : paper && !trim ? paperGrain : 0)
@@ -877,7 +1271,7 @@ async function initialize() {
     })
     if (model.userData.sheet) mats[5] = makeSticker(image)
     if (groups.some(g => g[2] === 8)) {
-      displayMaterial ??= engine.createMaterial(Uint8Array.from(atob(displayData), x => x.charCodeAt(0)))
+      displayMaterial ??= engine.createMaterial(unpack(displayData))
       mats[8] = displayMaterial.createInstance()
     }
     if (model.children.at(-1).userData.legends) {
@@ -886,11 +1280,11 @@ async function initialize() {
       mats[9].setFloatParameter('visible', 1)
     }
     // Tighten the directional shadow frustum. Hinged and flexible models need room to move.
-    const bounds = stacked ? paperBounds(model) : paper || model.userData.hinge ? { center: [0, 1.8, 0], halfExtent: [2.5, 2.2, 2.5] } : meshBounds(model)
-    function createPart(parts,captureOnly=false) {
+    const bounds = paperStack(stacked) ? paperBounds(model) : stacked ? meshBounds(model) : paper || model.userData.hinge ? { center: [0, 1.8, 0], halfExtent: [2.5, 2.2, 2.5] } : meshBounds(model)
+    function createPart(parts,captureOnly=false,seen=glass) {
       const entity = makeEntity()
       const builder = F.RenderableManager.Builder(parts.length)
-        .layerMask(0xff,captureOnly?16:glass?8:1)
+        .layerMask(0xff,captureOnly?16:seen?8:1)
         .castShadows(!captureOnly)
         .receiveShadows(true)
         .boundingBox(bounds)
@@ -905,12 +1299,17 @@ async function initialize() {
       return entity
     }
     const group = model.clone()
-    const entity = createPart(groups.filter(g => !g[3]))
-    group.gpu = { entity, mats, image, baseImage:image, inkScale:1, glass, preview, tracing, stock, polymer, fine, decals: new Map() }
+    // Only the ordinary program of a print mixes the glare in. Glass, foil, design paper, soft plastic and a borrowed cloth have their own.
+    const plain = !glass && !stock && !fine && way!=='cloth' && !moldedSlots.includes(0)
+    // A clear cap on a solid body is seen through, so it is drawn apart, with the glass.
+    const apart = g => cap==='glass' && !glass && capPart.includes(g[2])
+    const main = groups.filter(g => !g[3] && !apart(g))
+    const entity = createPart(main)
+    group.gpu = { entity, innerWalls:main.flatMap((g, i) => g[2] === 3 ? [i] : []), mats, image, baseImage:image, inkScale:1, glass, preview, tracing, stock, polymer, molded: moldedSlots, plain, selfLit: litScreen(kind) && plain, moldedPart: moldedSlots.length && !stacked && meshes.get(meshKey)?.rim ? (i, groups, geometry) => moldedPart(kind, geometry, groups, model.children[i].matrixWorld, meshes.get(meshKey).rim) : null, fine, way, wet, clear, extra, cap, capPart, apart, rest: model, decals: new Map() }
     // Opaque closures on a transparent product need a real lit source for
     // refraction, and so does a strainer inside a bottle. Layer 16 is only visible to the transmission capture.
     if ((tracing || spec?.strainer) && glass && spec?.shape==='bottle' && !group.userData.hinge) {
-      const opaque=groups.filter(g=>g[2]!==0 && g[2]!==3 && !g[3])
+      const opaque=groups.filter(g=>!clear.includes(g[2]) && !g[3])
       if(opaque.length) group.gpu.opticalParts=createPart(opaque,true)
     }
     // The floor caster reuses actual posed vertex/index buffers, not a PCF shadow map
@@ -918,13 +1317,19 @@ async function initialize() {
     group.gpu.floorGeometry={vb,ib,bounds,groups}
     if(spec?.material==='fabric')group.gpu.clothAppend={vb,bounds}
     if(spec?.material==='fabric')group.gpu.clothParts=groups.filter(g=>!g[3]).map((v,prim)=>[prim,v[2]]).filter(([i,slot])=>[0,3,4].includes(slot))
+    const parts=slots=>[main,groups.filter(g=>g[3])].flatMap((list,up)=>list.map((v,prim)=>[prim,v[2],up])).filter(([,slot])=>slots.includes(slot))
+    if(way==='cloth')group.gpu.clothParts=parts([0,3,4].filter(slot=>!capPart.includes(slot)))
+    if(cap==='cloth')group.gpu.capCloth={clothParts:parts(capPart)}
     if (paper) {
       const {position,normal} = group.children[0].geometry.attributes
       group.gpu.paper = {position:position.clone(),normal:normal.clone(),world:position.clone(),vb,pose:''}
       if (stacked) group.gpu.paper.shape = paperShape(stacked)
     }
+    if (groups.some(g => !g[3] && apart(g))) group.gpu.clearCap = createPart(groups.filter(g => !g[3] && apart(g)),false,true)
     if (group.userData.hinge) {
-      group.gpu.lid = createPart(groups.filter(g => g[3]))
+      const lid=groups.filter(g => g[3]), solid=lid.filter(g => !apart(g))
+      group.gpu.lid = solid.length ? createPart(solid) : createPart(lid,false,true)
+      if(solid.length && solid.length<lid.length) group.gpu.clearLid = createPart(lid.filter(apart),false,true)
       group.lid = new T.Group()
       group.lid.parent = group
     }
@@ -932,14 +1337,16 @@ async function initialize() {
   }
   function poseLid(model, angle) {
     const {lid} = model
-    const rotation = (90 - Math.max(0, Math.min(135, angle))) * rad
+    // On a wedge the closed lid lies on its slope.
+    const lean = (model.userData.lean || 0) * Math.max(0, 1 - angle / 90)
+    const rotation = (90 - Math.max(0, Math.min(135, angle)) + lean) * rad
     if (lid.rotation.x !== rotation) {
       lid.rotation.x = rotation
       const pivot = new T.Vector3(...model.userData.hinge)
       lid.position.copy(pivot).sub(pivot.applyQuaternion(lid.quaternion))
       lid.updateMatrix()
       // Filament bakes the rest pose into its shared buffers. Keep each pick mesh in sync.
-      const rest = meshes.get(model.name).model
+      const rest = model.gpu?.rest ?? meshes.get(model.name).model
       model.children.forEach((part, i) => {
         if (!part.userData.lid) return
         part.matrixAutoUpdate = false
@@ -949,7 +1356,7 @@ async function initialize() {
     }
   }
   const glossCurve = { cup: 5.75, box: 0.82, book: 0.99, can: 1.97, bottle: 1.79, tag: 1.47 }
-  const pool = new Map()
+  let pool = new Map()
   // Inactive pooled models retain only their old 1x texture. High-density
   // allocations are owned by the active shot, not every object ever opened.
   function setInkScale(model,scale) {
@@ -959,25 +1366,137 @@ async function initialize() {
     const size=inkSize(textureSize(model.name,g.preview),scale)
     const next=scale===1?g.baseImage:labelTexture(...size)
     g.mats.forEach((m,j)=>{if(!isOverlay(j)||j===5) m.setTextureParameter('label',next,sampler)})
-    for(const m of Object.values(g.clothMats||{}))m.setTextureParameter('mark',next,sampler)
+    for(const m of [...Object.values(g.clothMats||{}),...Object.values(g.capCloth?.clothMats||{})])m.setTextureParameter('mark',next,sampler)
     for(const [m] of g.fibreMats||[])m.setTextureParameter('mark',next,sampler)
     g.image=next;g.backImage=null;g.stickerImage=null;g.stickerCanvas=null
-    g.inkScale=scale;g.stamp=null;g.stickers=null;g.clothMark=null;g.fibreSig=null
+    g.inkScale=scale;g.stamp=null;g.stickers=null;g.clothMark=null;g.fibreSig=null;if(g.capCloth)g.capCloth.clothMark=null
     for(const t of [old!==g.baseImage&&old,back,sticker])if(t)engine.destroyTexture(t)
   }
-  let sceneInkScale=1
-  function sync(o, i, highlight, preview, editing, tracing) {
+  function clearModels(gone=models.splice(0)) {
+    for (const m of gone) {
+      scene.remove(m.gpu.entity)
+      setInkScale(m,1)
+      if(m.gpu.fibreEntity){
+        const g=m.gpu;if(g.fibreLive)scene.remove(g.fibreEntity)
+        engine.destroyEntity(g.fibreEntity);entities.destroy(g.fibreEntity);g.fibreEntity.delete()
+        for(const [material] of g.fibreMats)engine.destroyMaterialInstance(material)
+        g.fibreLive=false;g.fibreEntity=null;g.fibreMats=null
+      }
+      for(const e of [m.gpu.opticalParts,m.gpu.clearCap,m.gpu.clearLid]) if(e) scene.remove(e)
+      if (m.lid) scene.remove(m.gpu.lid)
+      for (const key of m.gpu.decals.keys()) removeDecal(m.gpu.decals, key)
+    }
+  }
+  // An object added, hidden or brought back leaves the models of the others, with their prints, where they are.
+  // Undo makes new objects, so those are told by what they are.
+  function keepModels(visible,fits) {
+    const held=models.splice(0).filter(Boolean), looks=new Map(held.map(m=>[m,JSON.stringify(m.item)]))
+    for(const same of [(m,o)=>m.item===o,(m,o)=>looks.get(m)===JSON.stringify(o),()=>true])
+      visible.forEach((o,i)=>{
+        const at=models[i] ? -1 : held.findIndex(m=>fits(m,o)&&same(m,o))
+        if(at>=0)[models[i]]=held.splice(at,1)
+      })
+    clearModels(held)
+    // The share of the print budget changes for all of them. The frame answers first with the prints it has.
+    for(const m of models)if(m)m.gpu.late=true
+  }
+  // One print is made anew at a time. True when there was one.
+  function finishPrint() {
+    const m=models.find(m=>m.gpu.late)
+    if(m)m.gpu.late=false
+    return !!m
+  }
+  // Small pictures have models of their own. The frame gets its models back with every print still on the card.
+  const smallPool=new Map()
+  const inScene=({gpu:g})=>[g.entity,g.opticalParts,g.clearCap,g.clearLid,g.lid,g.fibreLive&&g.fibreEntity,...Array.from(g.decals.values(),d=>d.entity)].filter(Boolean)
+  function small(work) {
+    const held=models.splice(0), entitiesHeld=held.flatMap(inScene), aim=camera.clone(), framePool=pool
+    for(const e of entitiesHeld)scene.remove(e)
+    pool=smallPool
+    try{return work()}
+    finally{
+      clearModels()
+      pool=framePool
+      models.push(...held)
+      for(const e of entitiesHeld)scene.addEntity(e)
+      camera.copy(aim)
+    }
+  }
+  function releaseSmall() {
+    for(const {gpu:g} of [...smallPool.values()].flat()){
+      for(const e of [g.entity,g.opticalParts,g.clearCap,g.clearLid,g.lid,...(g.floorParts||[]).map(p=>p[0])])if(e){
+        engine.destroyEntity(e);entities.destroy(e);e.delete()
+      }
+      for(const m of [...g.mats,g.floorCoat,g.floorMetal,...Object.values(g.clothMats||{}),...Object.values(g.capCloth?.clothMats||{})])if(m){radianceOf.delete(m);engine.destroyMaterialInstance(m)}
+      for(const t of [g.image,g.backImage,g.stickerImage,g.detail,g.clothTile,g.capCloth?.clothTile,g.foilCube])if(t)engine.destroyTexture(t)
+      // A sheet of paper bends, so its shape is its own. All other models share theirs.
+      if(g.paper){engine.destroyVertexBuffer(g.floorGeometry.vb);engine.destroyIndexBuffer(g.floorGeometry.ib)}
+    }
+    smallPool.clear()
+  }
+  // The largest length one dot of the full-size print covers on each triangle of this mesh: [corner, corner, corner, length].
+  const dotLengths=new WeakMap()
+  function dotLength(child,size) {
+    if(dotLengths.has(child.geometry))return dotLengths.get(child.geometry)
+    const {position,uv}=child.geometry.attributes, index=child.geometry.index
+    const slots=[child.material].flat().map(m=>[0,4,5].includes(m.renderSlot??m.slot))
+    const count=index?.count??position.count, at=i=>index?index.getX(i):i
+    const lengths=[]
+    for(const {start,count:n,materialIndex} of Array.isArray(child.material)?child.geometry.groups:[{start:0,count,materialIndex:0}]){
+      if(!slots[materialIndex])continue
+      if(!uv){lengths.push(0,0,0,Infinity);break}
+      for(let i=start;i<Math.min(count,start+n);i+=3){
+        const [a,b,c]=[at(i),at(i+1),at(i+2)]
+        const edge=k=>['getX','getY','getZ'].map(g=>position[g](k)-position[g](a))
+        const du=k=>(uv.getX(k)-uv.getX(a))*size[0], dv=k=>(uv.getY(k)-uv.getY(a))*size[1]
+        const p=edge(b),q=edge(c),det=du(b)*dv(c)-du(c)*dv(b)
+        if(Math.abs(det)<1e-3)continue
+        const x=p.map((v,j)=>(v*dv(c)-q[j]*dv(b))/det), y=p.map((v,j)=>(q[j]*du(b)-v*du(c))/det)
+        const dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2], xx=dot(x,x),yy=dot(y,y),xy=dot(x,y)
+        lengths.push(a,b,c,Math.sqrt((xx+yy)/2+Math.hypot((xx-yy)/2,xy)))
+      }
+    }
+    dotLengths.set(child.geometry,lengths)
+    return lengths
+  }
+  // A print with at least one dot for each pixel of the canvas, on every triangle at its own distance, is read from
+  // the same mip as a print of twice the size. The smaller one gives the same picture in a quarter of the time.
+  function printCovers(model,o,scale,height) {
+    const {min,max}=new T.Box3().setFromObject(model)
+    const ahead=new T.Vector3(0,0,-1).applyQuaternion(camera.quaternion)
+    const near=Math.min(...[0,1,2,3,4,5,6,7].map(i=>
+      new T.Vector3(i&1?max.x:min.x,i&2?max.y:min.y,i&4?max.z:min.z).sub(camera.position).dot(ahead)))
+    if(near<=camera.near)return false
+    const pixels=1.1*height*camera.projectionMatrix.elements[5]/2
+    const size=textureSize(o.kind,false)
+    if(Object.values(o.layers).some(l=>l.anchor)&&Math.PI*max.distanceTo(min)*pixels/camera.span(near)>1536*scale)return false
+    return model.children.every(c=>{
+      const lengths=dotLength(c,size), at=c.geometry.attributes.position.array, m=c.matrixWorld.elements
+      // Depth of a point of the mesh: how far it is along the view.
+      const [x,y,z]=[0,4,8].map(i=>m[i]*ahead.x+m[i+1]*ahead.y+m[i+2]*ahead.z)
+      const shift=new T.Vector3().setFromMatrixPosition(c.matrixWorld).sub(camera.position).dot(ahead)
+      const depth=v=>at[v*3]*x+at[v*3+1]*y+at[v*3+2]*z+shift
+      const most=scale/pixels/c.matrixWorld.getMaxScaleOnAxis()
+      for(let i=0;i<lengths.length;i+=4)
+        if(lengths[i+3]>most*camera.span(Math.min(depth(lengths[i]),depth(lengths[i+1]),depth(lengths[i+2]))))return false
+      return true
+    })
+  }
+  let sceneInkScale=1, screenHeight=0
+  function sync(o, i, highlight, preview, editing, tracing, moving) {
     const label = o.backLabel
     const stock=!!catalogRecipe(o)&&!!catalogPack
     const polymer=activePolymer(o)
     const fine=finePaperActive(o)
-    const stacked=paperStack(o)
-    const key = o.kind + (stacked?'/paper':'') + (fine?'/fine20':'') + (polymer?'/polymer':'') + (stock?'/stock':'') + (o.glass ? '/glass' : '') + (preview ? '/preview' : '') + (tracing ? '/rt' : '')
+    const stacked=ownMesh(o)
+    const strap=hasStrap(o)
+    const wet=wetVessel(o), extra=borrowed(o), worn=capWears(o)?capItem(o):null
+    const key = o.kind + extra + (strap?'/strap':'') + (stacked?'/paper':'') + (fine?'/fine20':'') + (polymer?'/polymer':'') + (stock?'/stock':'') + (o.glass ? '/glass' : '') + (wet ? '/wet' : '') + (preview ? '/preview' : '') + (tracing ? '/rt' : '')
     if (!pool.has(key)) pool.set(key, [])
     const instances = pool.get(key)
-    const index = models.slice(0, i).filter(m => m.name === o.kind && m.gpu.glass === !!o.glass && m.gpu.stock===stock&&m.gpu.polymer===polymer && m.gpu.fine===fine && !!m.gpu.paper?.shape===!!stacked).length
+    const free = instances.findIndex(m => !models.includes(m)), index = free < 0 ? instances.length : free
     const stamp = JSON.stringify([
-      fontLoads, o.glass, stock, !!liveFilm(o), label?.text, label?.rect, label?.design, label?.font, label?.market, label?.suggested, label?.language, label?.side, label?.amount, label?.facts, label?.product, darkGlassInk.has(o),
+      fontLoads, o.glass, stock, !!liveFilm(o) || inkOnMetal(o), label?.text, label?.rect, label?.design, label?.font, label?.market, label?.suggested, label?.language, label?.side, label?.amount, label?.facts, label?.product, darkGlassInk.get(o),
       o.pages?.[o.page],
       o.scroll,
       o.color,
@@ -993,13 +1512,13 @@ async function initialize() {
     ])
     // Paging a stack usually only permutes the same uploaded textures.
     if (o.deck && models[i] && models[i].gpu.stamp !== stamp) {
-      const match = models.findIndex((m, j) => j > i && m.name === o.kind && m.gpu.stamp === stamp)
+      const match = models.findIndex((m, j) => j > i && m?.name === o.kind && m.gpu.stamp === stamp)
       if (match >= 0) [models[i], models[match]] = [models[match], models[i]]
     }
-    const model = models[i] ?? (instances[index] ??= makeModel(o.kind, !!o.glass, preview, tracing,stock,polymer,fine,stacked&&o))
+    const model = models[i] ?? (instances[index] ??= makeModel(o.kind, !!o.glass, preview, tracing,stock,polymer,fine,stacked&&o,strap,wet,extra))
     if (!models[i]) {
       scene.addEntity(model.gpu.entity)
-      if(model.gpu.opticalParts) scene.addEntity(model.gpu.opticalParts)
+      for(const e of [model.gpu.opticalParts,model.gpu.clearCap,model.gpu.clearLid]) if(e) scene.addEntity(e)
       if (model.lid) scene.addEntity(model.gpu.lid)
       models[i] = model
     }
@@ -1012,21 +1531,32 @@ async function initialize() {
     const g = model.gpu
     setPose(g.entity, model)
     if(g.opticalParts) setPose(g.opticalParts,model)
+    if(g.clearCap) setPose(g.clearCap,model)
     if (model.lid) {
       model.lid.updateWorldMatrix(false, false)
       setPose(g.lid, model.lid)
+      if(g.clearLid) setPose(g.clearLid, model.lid)
     }
-    setInkScale(model,hasFineArtwork(o)?sceneInkScale:1)
+    // Printing at full size takes longer than a frame. An object whose artwork moves gets a small print,
+    // and keeps it until the next frame that is not a part of the gesture.
+    const art=JSON.stringify(o.layers)
+    if(!moving)g.art=art
+    g.sketch=moving && !g.preview && (g.sketch || g.art!==art)
+    const full=hasFineArtwork(o)?sceneInkScale:1
+    const size=g.sketch?.5:moving&&full>1&&g.inkScale>1?g.inkScale:
+      full>2&&screenHeight&&printCovers(model,o,full/2,screenHeight)?full/2:full
+    if(!moving)g.late=g.late&&screenHeight>0&&size!==g.inkScale&&g.stamp===stamp&&printCovers(model,o,g.inkScale,screenHeight)
+    if(!g.late)setInkScale(model,size)
     syncDecals(model, o)
     if (g.stamp !== stamp) {
-      uploadLabel(g.image, print(o, preview, label,0,null,stock||polymer||!!liveFilm(o),g.inkScale))
+      uploadLabel(g.image, print(o, preview, label,0,null,stock||g.molded.includes(0)||!!liveFilm(o)||inkOnMetal(o),g.inkScale))
       if (g.mats[4]) {
         const back = g.mats[4]
         back.setFloatParameter('printed', label?.text ? 1 : 0)
         if (label?.text) {
           const [w,h]=inkSize(textureSize(o.kind,preview),g.inkScale)
           const ctx = surface(w, h)
-          if (!o.proofInk && !stock && !polymer && !liveFilm(o)) {
+          if (!o.proofInk && !g.clear.includes(4) && !stock && !polymer && !liveFilm(o) && !(metalSleeps(o)&&inkOnMetal(o))) {
             ctx.fillStyle = o.color
             ctx.fillRect(0, 0, w, h)
           }
@@ -1062,6 +1592,8 @@ async function initialize() {
       g.atlas=bubbleReliefAtlas(o,pressMap(o,finishAtlas(o)))
       if(g.atlas) {
         const {w,h,data}=g.atlas
+        if(g.detail && g.detailSize!==w+'x'+h) { engine.destroyTexture(g.detail); g.detail=null }
+        g.detailSize=w+'x'+h
         g.detail ??= F.Texture.Builder().width(w).height(h).levels(0xff)
           .sampler(F.Texture$Sampler.SAMPLER_2D).format(F.Texture$InternalFormat.RGBA8).build(engine)
         g.detail.setImage(engine,0,F.PixelBuffer(data,F.PixelDataFormat.RGBA,F.PixelDataType.UBYTE))
@@ -1069,25 +1601,32 @@ async function initialize() {
       }
     }
     bindTextile(g,o)
+    if(g.capCloth)bindTextile(g,worn||o,g.capCloth)
     if(g.clothAppend)fibres(model,o)
-    if(g.stock&&holoRecipe(o)) {
+    const holoSlots=[...(g.stock&&holoRecipe(o)?[0,3,4].filter(j=>!g.capPart.includes(j)):[]),...(g.cap==='stock'&&worn&&holoRecipe(worn)?g.capPart:[])]
+    if(holoSlots.length) {
       const rows=holoFrame(model,g), key=rows.join()
       if(g.holoKey!==key){
         g.holoKey=key
-        for(const j of [0,3,4])if(g.mats[j]&&!(o.glass))['X','Y','Z'].forEach((a,i)=>g.mats[j].setFloat4Parameter('stockFrame'+a,rows.slice(i*4,i*4+4)))
+        for(const j of holoSlots)if(g.mats[j])['X','Y','Z'].forEach((a,i)=>g.mats[j].setFloat4Parameter('stockFrame'+a,rows.slice(i*4,i*4+4)))
       }
     }
     g.surfaces ??= []
-    const finish = [g.fine?ownScale(o):0,o.physicalParts,o.paperFinishId,o.polyScatter,o.polyTransmit,o.polyRough,o.catalogFinishId,o.catalogRough,o.catalogMetal,o.catalogSize,o.catalogAmount,o.catalogDirection,o.surfaceFinishId,o.finishEffectPct,o.finishBasePct,o.finishCoatPct,o.finishCoatRoughPct,!!g.atlas?.press,!!g.atlas?.reliefUnit,o.bump,o.normalMap,o.spot,masked,o.ior,o.reflect,o.density,o.through,o.refraction,o.glassTint,o.plasticCap,!!g.atlas,o.color, o.cap, o.ring, o.gloss, o.shine, o.metal, highlight?.o === o ? highlight.index : -1].join('/')
+    const finish = [g.detailSize,inkOnMetal(o),g.fine?[o.fit,...finePaperSpan(o)].join():0,o.physicalParts,o.paperFinishId,o.polyScatter,o.polyTransmit,o.polyRough,o.polyGlow,o.metalCap,o.catalogFinishId,o.catalogRough,o.catalogMetal,o.catalogSize,o.catalogAmount,o.catalogDirection,o.surfaceFinishId,o.finishEffectPct,o.finishBasePct,o.finishCoatPct,o.finishCoatRoughPct,!!g.atlas?.press,!!g.atlas?.reliefUnit,o.bump,o.normalMap,o.spot,masked,o.ior,o.reflect,o.density,o.through,o.refraction,o.glassTint,o.plasticCap,!!g.atlas,o.color, o.cap, o.ring, o.strapColor, o.gloss, o.shine, o.metal, o.foil, JSON.stringify(o.capLook), highlight?.o === o ? highlight.index : -1].join('/')
     if (g.finish === finish) return
     g.finish = finish
-    if (g.mats[9]) g.mats[9].setTextureParameter('label', legendImage(model.children.at(-1).userData.legends, keyInk(o.ring)), sampler)
+    const legends = model.children.at(-1).userData.legends
+    if (g.mats[9]) g.mats[9].setTextureParameter('label', legendImage(legends, keyInk(o.ring)), sampler)
+    const whole = o, bodyStock = stock
     const rough = o.glass ? 0.055 + (100 - o.gloss) * .005 : 0.1 + 0.85 * (1 - o.gloss / 100) ** (glossCurve[o.kind] ?? 1)
-    g.mats.forEach((m, j) => {
+    g.mats.forEach((m, i) => {
+      const j = i === glassSlot ? underGlass(whole.kind) : i
       if (isOverlay(j)) return
-      const body = j === 0 || j === 4 || (j === 3 && !isDevice(o))
+      // A second part in a material of its own is set up like a body, from the settings it keeps for itself.
+      const second = !!worn && capSlots(whole).includes(j), o = second ? worn : whole, stock = second ? g.cap==='stock' : bodyStock
+      const body = second || j === 0 || j === 4 || (j === 3 && !isDevice(o))
       const mapped = j===0 && g.atlas
-      const glass = o.glass && (j===0 || j===3)
+      const glass = g.clear.includes(j)
       m.setTextureParameter('detail',mapped?g.detail:grain,sampler)
       m.setFloat4Parameter('finish', mapped ? [(o.bump||0)*.022,(g.atlas?.press||g.atlas?.reliefUnit)?1:(o.normalMap||0)*.01,
         glass?Number(masked):(o.spot||0)*.01,1] : [0,0,0,0])
@@ -1095,15 +1634,34 @@ async function initialize() {
         const opt=glassOptics(o)
         m.setFloat4Parameter('dielectric',[opt.ior,opt.reflect,opt.density*opt.thickness,opt.through])
       }
-      const gloss = body ? o.gloss : j === 2 && o.kind === 'book' ? 0 : j === 7 || j === 10 ? 90 : o.shine
+      const gloss = body ? o.gloss : j === 2 && o.kind === 'book' ? 0 : j === 7 || j === 10 ? 90 : j === steelSlot ? 72 : o.shine
       m.setFloatParameter('polish', gloss / 100)
-      const fixed = { 6: ['#f6eedc', .38, .08], 7: ['#293745', .12, .52], 10: ['#0b0b0d', .16, 0] }[j]
+      const fixed = { 6: ['#f6eedc', .38, .08], 7: ['#293745', .12, .52], 10: ['#0b0b0d', .16, 0], [steelSlot]: ['#c5c7c8', .3, .94] }[j]
       if (fixed) {
         const [color, rough, metal] = fixed, tint = new T.Color(color).toArray()
         g.surfaces[j] = { tint, rough, metal }
         m.setFloat3Parameter('tint', tint)
         m.setFloatParameter('rough', rough)
         m.setFloatParameter('metal', metal)
+        return
+      }
+      if (j === baseSlot) {
+        const tint = new T.Color(o.color)
+        if (highlight?.o === o && highlight.index === 0) tint.lerp(new T.Color(tint.r + tint.g + tint.b > 1.5 ? '#737373' : '#e8e8e8'), .76)
+        g.surfaces[j] = { tint: tint.toArray(), rough: .7, metal: 0, own: .3 }
+        m.setFloat3Parameter('tint', g.surfaces[j].tint)
+        m.setFloatParameter('rough', .7)
+        m.setFloatParameter('metal', 0)
+        return
+      }
+      if (j === strapSlot) {
+        // The cloth of the Lanyard model.
+        const tint = new T.Color(strapTone(o))
+        if (highlight?.o === o && highlight.index === 3) tint.lerp(new T.Color(tint.r + tint.g + tint.b > 1.5 ? '#737373' : '#e8e8e8'), .76)
+        g.surfaces[j] = { tint: tint.toArray(), rough: .67, metal: 0, coat: .23, coatRough: .67 * .66 }
+        m.setFloat3Parameter('tint', g.surfaces[j].tint)
+        m.setFloatParameter('rough', .67)
+        m.setFloatParameter('metal', 0)
         return
       }
       if (o.kind === 'book' && j === 2) {
@@ -1113,29 +1671,29 @@ async function initialize() {
         m.setFloatParameter('metal', 0)
         return
       }
-      const part = j === 4 ? 0 : j === 3 ? (isDevice(o) ? 1 : 0) : j
+      const part = second || j === 4 ? 0 : j === 3 ? (isDevice(o) ? 1 : 0) : j
       const tint = new T.Color([o.color, o.cap, o.ring][part])
-      if (highlight?.o === o && highlight.index === part) tint.lerp(new T.Color(tint.r + tint.g + tint.b > 1.5 ? '#737373' : '#e8e8e8'), 0.76)
+      if (highlight?.o === whole && highlight.index === (second ? 1 : part)) tint.lerp(new T.Color(tint.r + tint.g + tint.b > 1.5 ? '#737373' : '#e8e8e8'), 0.76)
       if(glass) {
-        g.glassColor=tint.toArray()
+        g[second?'capColor':'glassColor']=tint.toArray()
         tint.lerp(new T.Color('#ffffff'),1-glassTintAmount(o).light)
-      }
+      } else if(o.foil && part===0) tint.fromArray(foilTint(tint.toArray(),metalOf(o)/100))
       m.setFloat3Parameter('tint', tint.toArray())
       const spec=products[o.kind]
-      if (spec?.cameraPlate && (j===2 || j===3)) {
+      if (spec?.cameraPlate && (j===2 || j===3 && !o.capLook)) {
         g.surfaces[j]={tint:tint.toArray(),rough:j===2 ? .18 : .53,metal:j===2 ? .45 : .37}
         m.setFloatParameter('metal', j===2 ? .45 : .37)
         m.setFloatParameter('rough', j===2 ? .18 : .53)
         return
       }
-      const surface = {tint:tint.toArray(),rough:spec?.material==='fabric' && part ? .84 : [rough, 1 - o.shine / 115, 0.29][part],glass}
+      const surface = {tint:tint.toArray(),rough:spec?.material==='fabric' && part ? .84 : [rough, 1 - o.shine / 115, 0.29][second ? 1 : part],glass}
       if(!glass) {
         surface.coat=surfaceCoat(o.kind,j,false)
         surface.coatRough=surface.rough*.66 // same modifier as assets/print.mat
       }
       // Opt-in lab, not a catalog migration. Never reuse the lit coat controls
       // on the subsurface shader; geometry, artwork tint and other slots stay intact.
-      const recipe=body && !glass && (!printedCarrier(o)||j===0) && selectedShellFinish(o) ? shellLabRecipes[o.surfaceFinishId] : null
+      const recipe=body && !glass && (second||!printedCarrier(o)||j===0) && selectedShellFinish(o) ? shellLabRecipes[o.surfaceFinishId] : null
       const paperTooth=o.kind==='box'||o.kind==='book'||spec?.material==='paper'?(formats[o.kind] ? .008 : o.kind==='box' ? .075 : .15):0
       const independentCoat=globalThis.MOGUP_OPAQUE_COAT_V1===true
       if (recipe) {
@@ -1157,7 +1715,7 @@ async function initialize() {
       // Coated paper modifies the lit surface only, never the label bitmap or
       // book's page-block/peripheral trim. Restore exactly the original tooth
       // on deselection; the cached material is intentionally not rebuilt.
-      const paperCoating=body&&!glass&&(!printedCarrier(o)||j===0)?paperFinishRecipe(o):null
+      const paperCoating=body&&!glass&&(second||!printedCarrier(o)||j===0)?paperFinishRecipe(o):null
       if(paperCoating) {
         surface.rough=paperCoating.rough
         surface.coat=paperCoating.coat
@@ -1165,9 +1723,10 @@ async function initialize() {
         m.setFloatParameter('coat',surface.coat)
         if(independentCoat)m.setFloatParameter('finishCoatRough',surface.coatRough)
         m.setFloatParameter('tooth',paperCoating.tooth)
-        if(g.fine){
-          const unit=productScale(spec)*ownScale(o)
+        if(second?g.cap==='fine':g.fine){
+          const unit=finePaperUnit(o)
           m.setFloat2Parameter('repeatUV',[12*unit,1])
+          m.setFloat2Parameter('fineSpan',finePaperSpan(o))
           surface.finePaperUnit=unit
         }
         m.setFloatParameter('polish',Math.max(0,1-paperCoating.rough))
@@ -1177,11 +1736,15 @@ async function initialize() {
         if(independentCoat)m.setFloatParameter('finishCoatRough',0)
         m.setFloatParameter('tooth',paperTooth)
       }
-      if(polymer&&body){
+      if(g.molded.includes(j)){
+        const glow=o.polyGlow?1+(roundGlow[o.kind]||0):0, wall=(paperStack(o)?.mm??(polymerThickness(o.kind,j)||foreignWall))*Math.max(.01,ownScale(o))
+        m.setFloatParameter('glow',glow)
         const safe=(x,defaults)=>Number.isFinite(x)?Math.max(0,Math.min(1,x/100)):defaults
-        m.setFloat4Parameter('polymer',[safe(o.polyScatter,.74),safe(o.polyTransmit,.44),(paperStack(o)?.mm??products[o.kind].size[2])*Math.max(.01,ownScale(o)),Math.max(.08,safe(o.polyRough,.3))])
+        m.setFloat4Parameter('polymer',[safe(o.polyScatter,.74),safe(o.polyTransmit,.44),wall,Math.max(.08,safe(o.polyRough,.3))])
+        // The render walks light through the real solid: the same path in scene units, the thickness comes from the model.
+        surface.polymer={scatter:safe(o.polyScatter,.74),path:(.3+25.95*safe(o.polyTransmit,.44))*modelScale(o.kind)*o.scale,rough:Math.max(.08,safe(o.polyRough,.3)),...(o.polyGlow&&{glow,thin:Math.exp(-wall/(.3+25.95*safe(o.polyTransmit,.44)))})}
       }
-      const manufactured=body&&stock&&(!printedCarrier(o)||j===0)?catalogRecipe(o):null
+      const manufactured=body&&stock&&(second||!printedCarrier(o)||j===0)?catalogRecipe(o):null
       if(manufactured){
         const a=catalogValues(o,manufactured)
         surface.rough=a.rough;surface.coat=manufactured.coat;surface.coatRough=manufactured.coatRough
@@ -1193,22 +1756,35 @@ async function initialize() {
       let roleMetal=null
       if(o.physicalParts===1&&spec && (j===1||j===2)){
         if(spec.shape==='book'&&j===2) {roleMetal=0;surface.rough=.86}
-        else if(spec.binding==='wire'&&j===1) roleMetal=.90
-        else if(['folder','box'].includes(spec.shape)){roleMetal=0;surface.rough=j===2?.8:Math.max(.5,1-o.shine/130)}
+        else if((spec.binding==='wire'||spec.staple)&&j===1) roleMetal=.90
+        else if(['folder','box'].includes(spec.shape) && !(j===1&&o.capLook)){roleMetal=0;surface.rough=j===2?.8:Math.max(.5,1-o.shine/130)
+          // A cover turned to the light glares, so the pockets of a folded folder are matte. Gloss still changes them.
+          if(isFolder(o)&&folded(o)!==null) surface.rough=Math.max(.8,1-o.shine/500)}
         else if(spec.shape==='badge'&&j===2){roleMetal=0;surface.rough=.54}
       }
+      // An object built from pieces is of one material, the pieces differ only in color.
+      if(spec?.pieces && (j===1&&!o.capLook||j===2)){roleMetal=o.metal/100;surface.rough=rough}
+      // A powder-coated frame is paint over metal, so it shows the color it was given. A little metal keeps the editor as dark as Cycles.
+      if(spec?.paintedFrame && j===2){roleMetal=.1;surface.rough=.5}
+      // Gray keys of a laptop are matte: a bright glare hides their labels.
+      if(j===2 && spec?.device==='laptop' && spec.detailColor){roleMetal=0;surface.rough=.6}
+      // The sheet of an envelope is paper, like its body.
+      if(j===2 && openingOf(o)?.sheet){roleMetal=0;surface.rough=rough}
+      const painted=(j===0||j===4&&metalSleeps(o))&&!surface.film&&!stock&&!polymer&&globalThis.MOGUP_ANGLE_COAT_V1&&inkOnMetal(o)
+      if(painted)surface.film=[0,420,0,2]
+      if(painted||g.painted?.[j]){if(!surface.film||painted)m.setFloat4Parameter('angleCoat',surface.film||[0,0,0,0]);(g.painted??={})[j]=painted}
       g.surfaces[j]=surface
       m.setFloatParameter('rough', surface.rough)
-      if (o.glass && (j === 0 || j === 3)) return
-      const printedSheet = spec && j===0 && (spec.opening || spec.material==='paper')
-      const trimMetal = spec?.cap?.metal ? .94 : spec && (spec.material==='paper'||spec.cap && spec.material!=='metal') ? .08 : .84
-      surface.metal = (spec?.material==='fabric' && part) || printedSheet || (j===1 && o.plasticCap) ? 0 : [o.metal / 100, trimMetal, 0.88][part]
-      if(roleMetal!==null)surface.metal=roleMetal
+      if (glass) return
+      if(clothOn(o) || spec?.material==='fabric' && !o.anyFinish) surface.cloth=true
+      surface.metal = part===1 ? capMetal(o,j) : part ? (spec?.material==='fabric' ? 0 : .88) : (j===0 ? metalOf(o) : o.metal) / 100
+      if(roleMetal!==null && part!==1 && !second)surface.metal=roleMetal
       if(paperCoating)surface.metal=0
       if(recipe)surface.metal=recipe.metal
       if(manufactured)surface.metal=catalogValues(o,manufactured).metal
       m.setFloatParameter('metal',surface.metal)
     })
+    if (g.mats[glassSlot]) g.surfaces[glassSlot] = {...g.surfaces[underGlass(o.kind)]}
   }
   // Use the nearest facing screen as a rectangular occluder in the receiver's UV space.
   function screenShadow(model, f) {
@@ -1220,7 +1796,8 @@ async function initialize() {
     let nearest = 1.5,
       shade = [0, 0]
     for (const other of models) {
-      if (other === model || !formats[other.name]) continue
+      // The film of a bag lets the light through to what is inside or behind it.
+      if (other === model || !formats[other.name] || ['sliderBag','zipBag'].includes(products[other.name]?.style)) continue
       const [, ow, oh] = formats[other.name]
       const target = other.lid || other
       const otherMid = other.lid ? other.children[0].position.y : oh / 2
@@ -1241,7 +1818,9 @@ async function initialize() {
       mat.setFloat3Parameter('cardU', [(right.x * 2) / ow, (down.x * 2) / ow, (origin.x * 2) / ow])
       mat.setFloat3Parameter('cardV', [(right.y * 2) / oh, (down.y * 2) / oh, ((origin.y - otherMid) * 2) / oh])
       nearest = gap
-      shade = [0.86 * (1 - gap / 1.5), 0.03 + ((0.35 + gap * 0.8) * shadowSoftness(f)) / 65]
+      // Sheets that touch leave a thin line, not a band across half of the lower one: the blur grows with the gap.
+      const reach = plusDarker(f) ? Math.min(.35, gap * 3) : .35
+      shade = [0.86 * (1 - gap / 1.5), (plusDarker(f) ? .012 : .03) + ((reach + gap * 0.8) * shadowSoftness(f)) / 65]
     }
     mat.setFloat2Parameter('occlusion', shade)
   }
@@ -1259,7 +1838,7 @@ async function initialize() {
   function buildTree(data,start,model,patch) {
     const tris=[]
     for(const child of patch ? [patch] : model.children) {
-      if(child.material?.slot===9)continue
+      if(child.material?.slot===9 || (model.userData.strap && child.material?.slot===5))continue
       const g=patch?.geo || child.geometry, indices=patch?.indices || g.index?.array
       const coords=patch ? g.attributes.position.array : g.attributes.position.clone().applyMatrix4(child.matrix).array
       const groups=Array.isArray(child.material)?g.groups:[{start:0,count:indices?.length??coords.length/3}]
@@ -1331,7 +1910,7 @@ async function initialize() {
         instances.push(model)
       }
     }
-    const keys=instances.map((m,i)=>[m.name,m.item.lidAngle,m.gpu.paper?.pose,patches[i]?.signature].join(':'))
+    const keys=instances.map((m,i)=>[m.name,m.item.lidAngle,m.userData.strap,m.gpu.paper?.pose,patches[i]?.signature].join(':'))
     const stamp=keys.join('/')
     if(stamp!==treeKey) {
       rayTree ??= rayTexture(atlasWidth,atlasHeight)
@@ -1399,7 +1978,7 @@ async function initialize() {
   let softStamp, softPairs
   function softReflections(f, enabled) {
     const stamp = enabled && [activeLight, ...models.map(m => [
-      m.name, m.matrixWorld.elements, m.item.color, m.item.glass, m.item.lidAngle, m.gpu.paper?.pose,
+      m.name, m.matrixWorld.elements, m.item.color, m.item.glass, m.item.lidAngle, m.gpu.paper?.pose, ...(m.userData.strap ? ['strap'] : []),
     ])].join('/')
     if (stamp && stamp !== softStamp) {
       const light = lightPreset(f)
@@ -1479,6 +2058,7 @@ async function initialize() {
       const center = new T.Box3().setFromObject(m).getCenter(new T.Vector3()).toArray()
       const hidden = [m.gpu.entity,...Array.from(m.gpu.decals.values(), d=>d.entity)]
       if (m.lid) hidden.push(m.gpu.lid)
+      for (const e of [m.gpu.clearCap,m.gpu.clearLid]) if (e) hidden.push(e)
       for (const e of hidden) scene.remove(e)
       try {
         sides.forEach(([,dir,up],j) => {
@@ -1494,6 +2074,19 @@ async function initialize() {
     }
   }
   let captureProbe, probeStamp, probes = []
+  // The softbox of a metal box or pouch hangs around the thing itself, so it slides across a face as the light of a room does.
+  function foilPlace(m) {
+    const slots=m.item.foil ? [0,3,4].filter(j=>m.gpu.mats[j] && m.gpu.surfaces?.[j]?.metal>0) : []
+    if(!slots.length) return null
+    const g=m.gpu, {tint,metal,rough}=g.surfaces[slots[0]], key=slots.join()+m.matrixWorld.elements.join(), look=[...tint,metal,rough].join()
+    if(g.foilLook!==look){
+      g.foilCube??=F.Texture.Builder().width(32).height(32).levels(6).sampler(F.Texture$Sampler.SAMPLER_CUBEMAP).format(F.Texture$InternalFormat.RGBA16F).build(engine)
+      foilCubeLevels(tint,metal,rough,foilFlat(m.item)).forEach((data,n)=>g.foilCube.setImageCube(engine,n,F.PixelBuffer(data,F.PixelDataFormat.RGBA,F.PixelDataType.FLOAT)))
+      g.foilLook=look
+    }
+    if(g.foil?.key!==key) g.foil={key,slots,center:new T.Box3().setFromObject(m).getCenter(new T.Vector3()).toArray()}
+    return m.gpu.foil
+  }
   function localLight(f, preview, reflectionPass) {
     const enabled = f.localMirrors !== false && f.optics !== false && !reflectionPass && models.length > 1 && !models.some(m => m.item.proofInk)
     softReflections(f, enabled && !f.optics)
@@ -1509,12 +2102,15 @@ async function initialize() {
       // Probe level zero exactly preserves historical roughness. Increasing this
       // angular footprint touches only the captured neighbour, not ink or studio IBL.
       const blur=probe ? Math.min(1,Math.max(0,(f.probeBlur??0)/100))*4 : 0
-      if (m.gpu.probe === probe && m.gpu.probeBlur===blur) return
+      const foil=foilPlace(m)
+      if (m.gpu.probe === probe && m.gpu.probeBlur===blur && m.gpu.foilBound===foil) return
       m.gpu.probeBlur=blur
+      m.gpu.foilBound=foil
       for (const [slot,mat] of m.gpu.mats.entries()) {
         if (!mat || isOverlay(slot)) continue
-        mat.setTextureParameter('neighbours',probe?.image || fallbackCube, sampler)
-        mat.setFloat4Parameter('probe',probe ? [...probe.center,1+blur] : [0,0,0,0])
+        const own=foil?.slots.includes(slot)
+        mat.setTextureParameter('neighbours',own ? m.gpu.foilCube : probe?.image || fallbackCube, sampler)
+        mat.setFloat4Parameter('probe',own ? [...foil.center,1] : probe ? [...probe.center,1+blur] : [0,0,0,0])
       }
       m.gpu.probe = probe
     }
@@ -1564,16 +2160,21 @@ async function initialize() {
     }
   }
   const behindGlass = new Map()
+  // How much of the frame height the radius of a vessel takes: its liquid blurs in proportion.
+  function frameRadius(obj,radius) {
+    const v=camera.view, z=-obj.position.clone().applyMatrix4(camera.matrixWorldInverse).z
+    return radius*camera.projectionMatrix.elements[5]*(v?.enabled ? v.height/v.fullHeight : 1)/Math.max(.1,2*camera.span(z))
+  }
   let plate, plateStamp
-  function transmit(f, enabled, preview) {
-    const glass = models.filter(m => m.gpu.glass)
+  function transmit(f, enabled, preview, cutout) {
+    const glass = models.filter(m => m.gpu.clear.length)
     const transmitLight = enabled && camera.view?.enabled && !models.some(m => m.item.proofInk)
-      && glass.some(({item}) => item.refraction !== 0 || item.glassBlur > 0 || glassStudioHaze(item)>0)
+      && glass.some(({item,gpu}) => gpu.cap==='glass' || item.refraction !== 0 || item.glassBlur > 0 || glassStudioHaze(item)>0)
     const v = camera.view
     const photo = transmitLight && f.mode !== 'studio' && f.bg != null
     const size = preview ? 512 : 1024
     let sceneBuffer
-    if (transmitLight && (models.length>glass.length || glass.some(m=>m.gpu.opticalParts))) {
+    if (transmitLight && (models.length>glass.length || glass.some(m=>m.gpu.opticalParts||!m.gpu.glass))) {
       if (!behindGlass.has(size)) behindGlass.set(size, transmissionView(size,17))
       sceneBuffer = behindGlass.get(size)(f)
     }
@@ -1592,7 +2193,7 @@ async function initialize() {
     }
     const crop = transmitLight ? [v.offsetX / v.fullWidth + f.px, v.offsetY / v.fullHeight + f.py,
       v.width / v.fullWidth, v.height / v.fullHeight] : [0,0,1,1]
-    const bg = new T.Color(f.ground || '#eeeeee').toArray()
+    const bg = flatBackdrop(f, cutout)
     // Back-to-front captures include opaque objects and the more distant
     // shells. Limit extra full-frame buffers to three per resolution.
     const layered=transmitLight && glass.length>1
@@ -1602,12 +2203,12 @@ async function initialize() {
       glass.sort((a,b)=>z.get(a)-z.get(b))
     }
     for (const [i,obj] of glass.entries()) {
-      const {gpu,item}=obj
+      const {gpu}=obj
       if(layered && i>0 && i>=glass.length-3) {
         const key=size+':'+(glass.length-i)
         if(!behindGlass.has(key)) behindGlass.set(key,transmissionView(size,9))
         const hidden=glass.slice(i).flatMap(({gpu:g})=>[
-          g.entity,...(g.lid ? [g.lid] : []),...Array.from(g.decals.values(),d=>d.entity)])
+          ...(g.glass ? [g.entity,...(g.lid ? [g.lid] : [])] : []),...[g.clearCap,g.clearLid].filter(Boolean),...Array.from(g.decals.values(),d=>d.entity)])
         for(const e of hidden)scene.remove(e)
         try {
           sceneBuffer=behindGlass.get(key)(f)
@@ -1615,40 +2216,64 @@ async function initialize() {
           for(const e of hidden)scene.addEntity(e)
         }
       }
+      const parts=[]
+      if(gpu.glass) parts.push([obj.item,gpu.clear.filter(j=>gpu.cap!=='glass'||!gpu.capPart.includes(j)),gpu.glassColor])
+      if(gpu.cap==='glass') parts.push([capItem(obj.item),gpu.capPart.filter(j=>gpu.clear.includes(j)),gpu.capColor])
+      for (const [item,slots,color] of parts) {
       const distance = sceneBuffer || photo ? (item.refraction ?? 60) * .011 * item.scale * (item.kind==='bottle' ? 1.65 : 1) : 0
       const spec=vialFinishes[item.kind] ? vessel(item) : products[item.kind]
-      const turned=spec?.profile && spec.wall && spec.shape==='bottle'
+      const turned=!item.capPart && spec?.profile && spec.wall && ['bottle','cup'].includes(spec.shape), fresh=sceneTone(f)==='PBR_NEUTRAL', open=turned && openGlass(spec,fresh)
       const unit=turned ? productScale(spec) : 1
       const radius=turned ? Math.max(...spec.profile.map(p=>p[0]))*unit : .83
-      const height=turned ? spec.profile.at(-1)[1]*unit : 3.14
+      // Without its lid the glass goes on up to the rim of the neck. With the lid back on it is the closed bottle again.
+      const lidless=folded(item)>0 ? foldOf(obj) : null
+      const height=lidless?.rest.top ?? (turned ? spec.profile.at(-1)[1]*unit : 3.14)
       const wall=turned ? spec.wall*unit : .062
       const base=turned ? spec.base*unit : .14
-      const shell=turned || item.kind==='bottle'
+      const shell=turned || item.kind==='bottle' && !item.capPart
       const axis=new T.Vector3(0,1,0).applyQuaternion(obj.quaternion)
-      const {stain,film}=glassStain(item,gpu.glassColor,wall*item.scale)
+      const {stain,film}=glassStain(item,color,wall*item.scale)
       const optics=glassOptics(item), refract=Math.min(1.6,optics.thickness)
+      const pool=turned && liquidPool(item,spec,obj)
       // The scene changes resolution during orbit, the photo stays at 1024.
       const blur = sceneBuffer || photo ? optics.blur ** 2 / 16 : 0
-      for (const m of [gpu.mats[0],gpu.mats[3]]) {
+      for (const m of slots.map(j=>gpu.mats[j])) {
         m.setTextureParameter('behind', sceneBuffer?.image || grain, sampler)
         m.setTextureParameter('sceneDepth', sceneBuffer?.depth || grain, depthSampler)
         m.setTextureParameter('plate', photo ? plate : grain, sampler)
-        m.setTextureParameter('radiance', activeRadiance, sampler)
-        const clearLining=m===gpu.mats[3] && frostMask(item)
+        setRadiance(m)
+        const clearLining=m===gpu.mats[3] && !item.capPart && frostMask(item)
         m.setFloatParameter('haze', glassStudioHaze(item,clearLining))
+        // 1 is an open glass, 2 a jar with a shoulder, -1 a bottle with a strainer inside, -2 one with a dropper.
+        // An older project keeps the picture it always had.
+        m.setFloatParameter('mouth', open ? wideJar(spec) ? 2 : 1 : turned && fresh ? spec.strainer ? -1 : spec.dropper ? -2 : 0 : 0)
+        m.setFloat4Parameter('liquid',pool ? [pool.level,1,.032*frameRadius(obj,radius*item.scale),(item.liquidDispersion??0)*.0006] : [0,0,0,0])
+        m.setFloat4Parameter('liquidStain',pool ? [...pool.stain,pool.radius] : [0,0,0,0])
+        m.setFloat3Parameter('straw',pool && spec.dropper && folded(item)===null ? [spec.dropper.tube[0]*unit*item.scale,spec.dropper.tube[1]*unit*item.height,spec.dropper.tube[2]*unit*item.height] : [0,0,0])
+        // Seen from above, the far wall and the floor of an open glass must not cover its near wall.
+        m.setDepthWrite(!!open && transmitLight)
         m.setFloatParameter('light', (f.iblPower ?? 100) / 100)
-        m.setFloat4Parameter('stain',stain)
+        // The neck that shows without its lid is narrower than the body: count its own wall, or pale glass looks solid there.
+        const bareNeck=m===gpu.mats[3] && lidless && lids[item.kind]?.neck
+        m.setFloat4Parameter('stain',bareNeck ? [...stain.slice(0,3),Math.max(stain[3],.05)] : stain)
         m.setFloat3Parameter('film',film)
         m.setFloat4Parameter('shell',[...obj.position.toArray(),shell?radius*item.scale:0])
         m.setFloat4Parameter('shellAxis',[...axis.toArray(),height*item.height])
         m.setFloat4Parameter('section',[wall*item.scale,base*item.height,refract,transmitLight ? 1 : !enabled && !item.proofInk ? -1:0])
         m.setFloat4Parameter('optics', [...bg, distance])
         m.setFloat2Parameter('glassBlur', clearLining ? [0,0] : [blur * size, blur * 1024])
-        m.setFloat2Parameter('sources', [sceneBuffer ? 1 : 0, photo ? 1 : 0])
+        m.setFloat3Parameter('sources', [sceneBuffer ? 1 : 0, photo ? 1 : 0, sceneTone(f)==='PBR_NEUTRAL' ? 1 : 0])
         m.setFloat4Parameter('crop', layered ? [0,0,1,1] : crop)
       }
+      if (open && gpu.wet) {
+        // The outer wall hides the inner one and writes depth. Drawn first, it saves tracing the liquid twice.
+        const rm=engine.getRenderableManager(), inst=rm.getInstance(gpu.entity)
+        for(const i of gpu.innerWalls) rm.setBlendOrderAt(inst,i,transmitLight && item.liquid ? 2 : 0)
+        inst.delete()
+      }
+      }
     }
-    if(layered)for(const {gpu} of glass)for(const j of [0,3])gpu.mats[j].setFloat4Parameter('crop',crop)
+    if(layered)for(const {gpu} of glass)for(const j of gpu.clear)gpu.mats[j].setFloat4Parameter('crop',crop)
   }
   // Render exact geometric coverage into the floor projection. Illumination,
   // penumbra and glass transmittance are applied separately in the floor pass.
@@ -1659,25 +2284,30 @@ async function initialize() {
       return F.Texture.Builder().width(n).height(n).levels(levels)
         .sampler(F.Texture$Sampler.SAMPLER_2D).format(type).usage(flags).build(engine)
     }
-    coverageMaterial??=engine.createMaterial(Uint8Array.from(atob(floorCasterData),x=>x.charCodeAt(0))).createInstance()
+    coverageMaterial??=engine.createMaterial(unpack(floorCasterData))
     function casters(m) {
       const g=m.gpu
       if(g.floorParts)return g.floorParts
+      // A metal part of a thing of another material, such as a carabiner, does not cast the color of that thing.
+      const coat=g.floorCoat=coverageMaterial.createInstance(), metal=g.floorMetal=coverageMaterial.createInstance()
+      const bare=slot=>!isDevice(m.item) && g.surfaces?.[slot]?.metal>.5 && !(g.surfaces[0]?.metal>.5)
       const {vb,ib,bounds,groups}=g.floorGeometry
       function part(lid){
         const ranges=groups.filter(q=>!!q[3]===lid && q[2]!==5 && q[2]<8)
         if(!ranges.length)return
         const ent=makeEntity(),b=F.RenderableManager.Builder(ranges.length)
           .layerMask(0xff,g.glass?64:32).castShadows(false).receiveShadows(false).boundingBox(bounds).culling(false)
-        ranges.forEach(([offset,count],i)=>b.geometryOffset(i,F.RenderableManager$PrimitiveType.TRIANGLES,vb,ib,offset,count).material(i,coverageMaterial))
+        ranges.forEach(([offset,count,slot],i)=>b.geometryOffset(i,F.RenderableManager$PrimitiveType.TRIANGLES,vb,ib,offset,count).material(i,bare(slot)?metal:coat))
         b.build(engine,ent)
         return [ent,lid?m.lid:m]
       }
       return g.floorParts=[part(false),part(true)].filter(Boolean)
     }
+    // The depth keeps the lowest surface on each ray of light. Both maps share it.
+    const nearest = texture(size, format.DEPTH16, usage.DEPTH_ATTACHMENT.value, 1)
     function shadowMap() {
       const map = texture(size, format.RGBA8, usage.COLOR_ATTACHMENT.value | usage.SAMPLEABLE.value, 0xff)
-      const target = F.RenderTarget.Builder().texture(point.COLOR0, map).build(engine)
+      const target = F.RenderTarget.Builder().texture(point.COLOR0, map).texture(point.DEPTH, nearest).build(engine)
       return {map, target}
     }
     const all = shadowMap()
@@ -1700,7 +2330,7 @@ async function initialize() {
       Array(4).fill([0,1,0]).flat(), [0,0, 1,0, 1,1, 0,1], [0,2,1, 0,3,2])
     function plane(data, layer) {
       const entity = makeEntity()
-      const mat = engine.createMaterial(Uint8Array.from(atob(data), x => x.charCodeAt(0))).createInstance()
+      const mat = engine.createMaterial(unpack(data)).createInstance()
       F.RenderableManager.Builder(1)
         .geometryOffset(0, F.RenderableManager$PrimitiveType.TRIANGLES, vb, ib, 0, 6)
         .material(0, mat).castShadows(false).receiveShadows(layer === 2).culling(false)
@@ -1715,19 +2345,19 @@ async function initialize() {
     floor.mat.setTextureParameter('solid', all.map, filter)
     floor.mat.setTextureParameter('support', base, filter)
     const ortho = new T.Group()
-    let stamp,pixels,geometryStamp,casterBox,contactBounds
-    return (f, w, h, strength) => {
+    let stamp,pixels,tall,geometryStamp,casterBox,contactBounds
+    return (f, w, h, strength, colored) => {
       const [vx,vy,vz]=lightDirection(f), dx=vx/Math.max(.001,-vy), dz=vz/Math.max(.001,-vy)
-      const geometry=models.flatMap(m=>[m.name,...m.matrixWorld.elements,m.item.lidAngle,m.gpu.paper?.pose,m.item.glass]).join('/')
-      const key=geometry+'/'+dx+'/'+dz
+      const lying=plusDarker(f), geometry=lying+'/'+f.floorY+models.flatMap(m=>[m.name,...m.matrixWorld.elements,m.item.lidAngle,m.gpu.paper?.pose,m.item.glass,m.userData.strap]).join('/')
+      const hues=models.map(m=>shadowHue(m.item,lowShape(m))), key=geometry+'/'+dx+'/'+dz+'/'+hues
       if(stamp!==key){
         if(geometry!==geometryStamp){
           casterBox=worldModelBounds()
-          contactBounds=floorBounds(support,0,0,casterBox)
+          contactBounds=floorBounds(support,0,0,casterBox,lying,f)
           uploadLabel(base,support)
           geometryStamp=geometry
         }
-        const {x,y,z,radius,height}=floorBounds(null,dx,dz,casterBox), cb=contactBounds
+        const {x,y,z,radius,height}=floorBounds(null,dx,dz,casterBox,false,f), cb=contactBounds
         const scale=radius/cb.radius
         floor.mat.setFloat4Parameter('contactUV',[scale,.5*(1-scale+(x-cb.x)/cb.radius),.5*(1-scale+(z-cb.z)/cb.radius),contactSize/cb.radius])
         pixels = size / (2 * radius)
@@ -1754,6 +2384,14 @@ async function initialize() {
         }
         const mixed = models.some(m => m.gpu.glass) && models.some(m => !m.gpu.glass)
         const parts=models.flatMap(casters)
+        tall=height
+        const plain=shadowHue({color:'#ffffff'})
+        models.forEach(({gpu:g},i)=>{
+          for(const [coat,hue] of [[g.floorCoat,hues[i]],[g.floorMetal,plain]]){
+            coat.setFloat2Parameter('floor',[y,1/height])
+            coat.setFloat2Parameter('hue',hue)
+          }
+        })
         try {
           for(const [ent,pose] of parts){setPose(ent,pose);scene.addEntity(ent)}
           if (mixed) {
@@ -1767,7 +2405,8 @@ async function initialize() {
         stamp = key
       }
       floor.mat.setFloat2Parameter('shadowMix', [f.groundCast!==false?1:0,f.groundContact!==false?1:0])
-      floor.mat.setFloat4Parameter('settings', [pixels, floorRigSpread(f,casterBox.max.y-receiverFloorY(casterBox)), shadowFade(f)/100, strength])
+      floor.mat.setFloat4Parameter('settings', [pixels, floorRigSpread(f,casterBox.max.y-receiverFloorY(casterBox,f)), shadowFade(f)/100, strength])
+      floor.mat.setFloat4Parameter('caster', [tall, shadowBlur(f), shadowTint, plusDarker(f) ? colored ? 2 : 1 : 0])
       eye.setCustomProjection(camera.projectionMatrix.elements, camera.near, camera.far)
       display.setViewport([0, 0, w, h])
       scene.addEntity(floor.entity)
@@ -1806,13 +2445,16 @@ async function initialize() {
       return contextLost
     },
     get displayTone(){return toneEnum?.[appliedTone]?appliedTone:'FILAMENT_DEFAULT'}, standardView:!!toneEnum?.LINEAR,
-    toneFor:s=>toneEnum?.[sceneTone(s)] ? sceneTone(s) : 'FILAMENT_DEFAULT',
-    floor(f,w,h,opacity,draft=false) {
+    toneFor:s=>toneEnum?.[sceneTone(s)] || sceneTone(s)==='PBR_NEUTRAL' ? sceneTone(s) : 'FILAMENT_DEFAULT',
+    // Colored is an opaque picture of what the shadow takes from each channel, otherwise a dark color with alpha.
+    floor(f,w,h,opacity,draft=false,colored=false) {
       const size=floorAtlasEdge(draft,deviceEdge,navigator.deviceMemory)
       if(!floorLevels.has(size))floorLevels.set(size,createFloor(size))
-      floorLevels.get(size)(f,w,h,opacity)
+      floorLevels.get(size)(f,w,h,opacity,colored)
     },
-    draw(f, w, h, highlight, preview, editing, reflectionPass = false, cutout = false, tracing = false, fullModels = false) {
+    attempt,
+    small, releaseSmall, finishPrint, latePrint:()=>models.some(m=>m.gpu.late),
+    draw(f, w, h, highlight, preview, editing, reflectionPass = false, cutout = false, tracing = false, fullModels = false, screen = '') {
       setPresentation(f)
       const light = lightPreset(f)
       const id=environmentId(f),rim=studioAssemblySettings(f,id)
@@ -1840,11 +2482,14 @@ async function initialize() {
         previewSampling = preview
       }
       // A lone thin sheet self-occludes in bands at grazing angles in screen space.
-      const ao = preview || (visible.length === 1 && (sheetBends(visible[0]) || paperStack(visible[0])?.sheets===1)) ? 'off' : f.look==='atelier' ? 'studio-contact' : 'standard'
+      const ao = preview || (visible.length === 1 && (sheetBends(visible[0]) || paperStack(visible[0])?.sheets===1)) ? 'off'
+        // Things that lie on each other are thinner than the usual radius, which paints wide gray bands on the lower one.
+        : f.look==='atelier' || (plusDarker(f) && visible.length>1 && visible.every(o=>Math.abs(Math.abs(o.pitch||0)-90)<15)) ? 'studio-contact' : 'standard'
       if (ambientOcclusion !== ao || drawnScale !== occlusionScale) {
         // Wider screen-space darkening dirties bevels; retain a short contact lobe.
         const contact=ao==='studio-contact'
-        view.setAmbientOcclusionOptions({ enabled: ao!=='off', radius: (occlusionRadius[ao] ?? .23) * occlusionScale, intensity: contact ? .52 : 1.2, power: contact ? 1 : 1.3 })
+        // At half size, the default, dots and ripples show on shoulders and lids. A moving frame has no darkening at all.
+        view.setAmbientOcclusionOptions({ enabled: ao!=='off', resolution: 1, radius: (occlusionRadius[ao] ?? .23) * occlusionScale, intensity: contact ? .52 : 1.2, power: contact ? 1 : 1.3 })
         ambientOcclusion = ao
         drawnScale = occlusionScale
       }
@@ -1852,47 +2497,72 @@ async function initialize() {
       // Once the full scene exists, an ordinary orbit must not throw away
       // and re-upload high-density prints on pointer-down and pointer-up.
       const keepInk=preview && page==='editor' && cur?.s===f && models.length===visible.length &&
-        models.some(m=>m.gpu.inkScale>1) && models.every((m,i)=>m.name===visible[i].kind && !m.gpu.preview && (!hasFineArtwork(visible[i])||m.gpu.inkScale>1))
+        models.some(m=>m.gpu.inkScale>1||m.gpu.sketch) && models.every((m,i)=>m.name===visible[i].kind && !!m.userData.strap===hasStrap(visible[i]) && !m.gpu.preview && (!hasFineArtwork(visible[i])||m.gpu.inkScale>1||m.gpu.sketch))
       // The live Cycles view captures these models, so a moving camera never swaps them for drafts.
       const draft = preview && !tracing && !keepInk && !fullModels
       const budget=(navigator.deviceMemory && navigator.deviceMemory<=4)?24*1024**2:96*1024**2
+      // The reflections and the thumbnail share the print of the canvas, so they do not upload another one.
+      screenHeight=screen && page==='editor' && cur?.s===f ? Math.max(h,photo.height) : 0
       sceneInkScale=draft?1:inkSceneScale(visible,deviceEdge,fineInkRoom(budget,!!paperTile,visible))
-      if (models.length !== visible.length || models.some((m, i) => m.name !== visible[i].kind || !!m.gpu.paper?.shape !== !!paperStack(visible[i]) || m.gpu.glass !== !!visible[i].glass || m.gpu.preview !== draft || m.gpu.tracing !== tracing || m.gpu.fine!==finePaperActive(visible[i]) || m.gpu.polymer!==activePolymer(visible[i]) || m.gpu.stock !== (!!catalogRecipe(visible[i])&&!!catalogPack))) {
-        for (const m of models) {
-          scene.remove(m.gpu.entity)
-          setInkScale(m,1)
-          if(m.gpu.fibreEntity){
-            const g=m.gpu;if(g.fibreLive)scene.remove(g.fibreEntity)
-            engine.destroyEntity(g.fibreEntity);entities.destroy(g.fibreEntity);g.fibreEntity.delete()
-            for(const [material] of g.fibreMats)engine.destroyMaterialInstance(material)
-            g.fibreLive=false;g.fibreEntity=null;g.fibreMats=null
-          }
-          if(m.gpu.opticalParts) scene.remove(m.gpu.opticalParts)
-          if (m.lid) scene.remove(m.gpu.lid)
-          for (const key of m.gpu.decals.keys()) removeDecal(m.gpu.decals, key)
-        }
-        models.length = 0
-      }
+      const fits=(m,o)=>!(m.name !== o.kind || !!m.gpu.paper?.shape !== ownMesh(o) || !!m.userData.strap !== hasStrap(o) || m.gpu.glass !== !!o.glass || m.gpu.preview !== draft || m.gpu.tracing !== tracing || m.gpu.fine!==finePaperActive(o) || m.gpu.wet!==wetVessel(o) || m.gpu.polymer!==activePolymer(o) || m.gpu.stock !== (!!catalogRecipe(o)&&!!catalogPack) || m.gpu.extra !== borrowed(o))
+      if (models.length !== visible.length || models.some((m, i) => !fits(m,visible[i]))) keepModels(visible,fits)
       for (const o of visible) chooseGlassInk(o,f)
-      visible.forEach((o, i) => sync(o, i, highlight, draft, editing, tracing))
+      visible.forEach((o, i) => sync(o, i, highlight, draft, editing, tracing, screen === 'moving'))
       const rig=studioSettings(f)
-      for(const {gpu:g,item:o} of models) {
+      for(const model of models) {
+        const {gpu:g,item:o}=model
         const strip=new T.Vector3(...rig.axis)
         strip.y*=.3
         const bank=[...strip.normalize().toArray(),rig.width]
         const card=rig.color.map(c=>c*rig.gain*1.36)
         const floor=[...rig.floor.map(c=>c*rig.bounce*rig.fill*.76),1.65/Math.max(.01,o.height)]
-        const surround=[...rig.floor,rig.bounce]
-        const stamp=bank.concat(card,floor,rig.stripe,surround).join('/')
+        for(const j of g.molded) setRadiance(g.mats[j])
+        if(g.mats[8]) {
+          const gloss=screenGloss(o,rig), m=g.mats[8]
+          m.setFloat4Parameter('panel',gloss?.streak?[gloss.streak,...gloss.place]:gloss?.panel || [0,1,1,1])
+          m.setFloat4Parameter('light',gloss?.streak?[1,1,1,2]:gloss?[...gloss.light,1]:[0,0,0,glossyBadge(o.kind) || o.glare===false || rig.fresh && glossyScreen(o.kind)?-1:0])
+          // The picture of a screen gives its own light: no lamp makes it dark or grey.
+          if(g.selfLit) g.mats[0].setFloatParameter('glow',+rig.fresh)
+        }
+        // The print and the artwork on it mix the white of the glare with their own color.
+        const boxes=softboxGlare(o,rig)
+        if(boxes || g.glared) {
+          for(const m of [...(g.plain ? [g.mats[0]] : []),...g.mats[glassSlot] ? [g.mats[glassSlot]] : [],...[...g.decals.values()].filter(d=>d.glossy).map(d=>d.mat)]) m.setFloat4Parameter('glare',boxes || [0,0,0,0])
+          const picture=boxes && g.mats[8] && model.children.find(c=>c.userData.picture)?.userData.picture
+          if(picture) {
+            g.mats[8].setFloat4Parameter('panel',picture)
+            g.mats[8].setFloat4Parameter('light',[0,0,0,3])
+            g.mats[8].setFloat4Parameter('glare',boxes)
+          }
+          g.glared=!!boxes
+        }
+        // On a photo there is no coloured floor to see in the glass, and the final render shows none.
+        const hidden=o.glass && f.colorView==='neutral' && f.mode!=='studio' && f.bg!=null
+        const gray=rig.floor[0]*.2126+rig.floor[1]*.7152+rig.floor[2]*.0722
+        const clear=o.glass && !f.reflector && (cutout || f.bg===null)
+        const surround=[...clear ? flatBackdrop(f,cutout) : hidden ? [gray,gray,gray] : rig.floor,rig.bounce]
+        // Matte keycaps: the lamp leaves no hot spot on the keyboard of a new scene.
+        const keyRough=rig.fresh ? .52 : .29
+        if(products[o.kind]?.device==='laptop' && !products[o.kind].detailColor) for(const j of [2,glassSlot]) {
+          const keys=g.surfaces[j]
+          if(keys && keys.rough!==keyRough) { keys.rough=keyRough; g.mats[j].setFloatParameter('rough',keyRough) }
+        }
+        // A glaze mirrors the softbox as one clear strip, as bright as the final render draws it.
+        const shell=g.surfaces[0], glaze=rig.fresh && !o.glass && shell?.coat>.5 && shell.rough<.12 ? 1 : 0
+        const stamp=bank.concat(glaze,card,floor,rig.stripe,surround).join('/')
         if(g.rig===stamp) continue
         g.rig=stamp
+        g.surround=surround.slice(0,3)
         g.mats.forEach((m,j)=>{
           if(isOverlay(j))return
           m.setFloat4Parameter('surround',surround)
           m.setFloat4Parameter('bank',bank)
           m.setFloat3Parameter('cardColor',card)
-          if(!(o.glass && (j===0||j===3))) {
-            m.setFloat4Parameter('groundLight',floor)
+          if(g.surfaces[j]?.coat>.5 && !g.molded.includes(j) && !g.stock && !g.fine && !(g.cap && g.capPart.includes(j))) m.setFloatParameter('glaze',glaze) // only assets/print.mat has it
+          if(!g.clear.includes(j)) {
+            // No light of the scene gets under a pouch, so its bottom has a little of its own.
+            const own=j===baseSlot && g.surfaces[j].own/2
+            m.setFloat4Parameter('groundLight',own ? [own,own,own,0] : floor)
             m.setFloat4Parameter('stripe',rig.stripe)
           }
         })
@@ -1903,7 +2573,7 @@ async function initialize() {
       eye.setCustomProjection(camera.projectionMatrix.elements, camera.near, camera.far)
       if(tracing) tracePreview(!f.floating && f.bg!==null)
       localLight(f, preview, reflectionPass || tracing)
-      if (models.some(m => m.gpu.glass)) transmit(f, !reflectionPass && !cutout && f.bg !== null, preview)
+      if (models.some(m => m.gpu.clear.length)) transmit(f, !reflectionPass && !cutout && f.bg !== null, preview, cutout)
       if (!reflectionPass) return frame()
       // SSR reads the preceding frame. Never sample another scene, thumbnail or tile.
       view.clearFrameHistory(engine)
@@ -1969,6 +2639,7 @@ function sheetGrid(geo) {
 }
 // Everything that shapes the paper, in one string. Empty for a flat sheet without its own thickness.
 function sheetPose(o) {
+  if (folded(o) !== null) return 'fold/'+folded(o)+(openingOf(o).pose?.(o) ?? '')
   const stack = paperStack(o)
   const bend = sheetBends(o) && sheetBent(o) ? [o.bendX||0,o.bendY||0,!!o.bendReverse,o.waveX||0,o.waveY||0,o.bendStart||0].join(',') : ''
   return stack ? ['paper',stack.mm,stack.sheets,stack.twist,bend].join('/') : bend

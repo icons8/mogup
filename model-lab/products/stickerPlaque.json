@@ -1,0 +1,30 @@
+{
+  "id": "stickerPlaque",
+  "name": "Plaque sticker",
+  "category": "print",
+  "aliases": ["plaque sticker", "plaque label", "wavy label", "curved label"],
+  "source": "https://www.printmagic.com/print-layout-templates/Labels/-pdf/Label_Layout-Template_2.5X3_1-8-Rounded-Corner_Vertical.pdf/",
+  "ref": "PrintMagic · 2.5 × 3 inch label",
+  "measured": "Label size: 2.5 × 3 in (63.5 × 76.2 mm).",
+  "estimated": "The top and the bottom rise by 2.6 mm in the middle and the corners are sharp, traced from a picture of a sticker of this shape. The paper is 0.16 mm thick in the model. The peeled corner and its bend are in proportion to the round sticker.",
+  "shape": "card",
+  "style": "sticker",
+  "size": [63.7, 76.4, 10.6],
+  "opening": [63.5, 76.2],
+  "board": 0.16,
+  "cut": {
+    "wave": 2.6
+  },
+  "peel": {
+    "from": 32.1,
+    "radius": 5.3,
+    "angle": 45
+  },
+  "material": "paper",
+  "color": "#ffffff",
+  "trimColor": "#dcd8cc",
+  "parts": ["Sticker", "Back"],
+  "logo": {
+    "scale": 0.8
+  }
+}

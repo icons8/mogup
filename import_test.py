@@ -64,7 +64,7 @@ def run(page):
     page.wait_for_function('!dirty && !writing && !failure')
     page.reload()
     page.click('[data-do="project:1"]')
-    if ev("page==='board'"): page.click('[data-do="frame:0"]')
+    if ev("page==='board'"): page.click('[data-do=grid]'); page.click('[data-do="frame:0"]')
     assert ev("project.brandAssets.length===1 && pageImage(current()).height===2048 && current().layers.print1.sticker")
     ev("beginProject(startScene('cup'))")
     transfer(png, 'art.png')
@@ -84,6 +84,24 @@ def run(page):
     transfer(png, 'art.png', '#question', True, 'image/png')
     page.wait_for_function('chatOwner.media?.length===1')
     assert ev("!dlg.open && uploads.size===5")
+    # The logo of a new case: an SVG by choice and by drop, and it stays shapes in the kit.
+    logo = "()=>{const e=brandKits.flatMap(k=>k.entries).find(e=>e.uploadId===brief.logo);return [e?.name,!!e?.svg?.includes('<circle'),e?.img.width]}"
+    page.wait_for_function('!dirty && !writing')
+    page.click('[data-do=home]')
+    page.click('header [data-do=startCase]')
+    page.fill('#caseName', 'Vector')
+    page.set_input_files('#brandFile', {'name': 'notes.txt', 'mimeType': 'text/plain', 'buffer': b'not a picture'})
+    page.wait_for_selector('#toast:has-text("Choose an SVG, PNG, JPG or WebP up to 12 MB")')
+    assert ev("!brief.logo")
+    ev("document.querySelector('#brandFile').dataset.role='logo'")
+    page.set_input_files('#brandFile', {'name': 'chosen.svg', 'mimeType': 'image/svg+xml', 'buffer': svg})
+    page.wait_for_function('brief.logo')
+    assert ev(logo) == ['chosen.svg', True, 2048]
+    ev("brief.logo=null;refreshCase()")
+    transfer(svg.replace(b'red', b'blue'), 'dropped.svg', '#caseName')
+    page.click('[data-import=brand]')
+    page.wait_for_function('brief.logo')
+    assert ev("[brief.logo.svg?.includes('blue'),brief.newAssets.at(-1).name,brief.newAssets.at(-1).svg?.includes('blue')]") == [True, 'dropped.svg', True]
     assert not errors, errors
 
 

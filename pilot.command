@@ -14,10 +14,14 @@ if [[ ! -x "$d/Electron.app/Contents/MacOS/Electron" ]]; then
     ditto -x -k "$zips[1]" "$d"
   fi
 fi
-cp native/desktop/{main,releases}.mjs "$d/"
-cp pilot/cycles.{mjs,py} pilot/windows-cycles.mjs "$d/"
+cp native/desktop/main.mjs "$d/"
+# main.mjs finds its modules beside itself, as in the package. The list comes from its own imports.
+for f in $(grep -oE "'\./[^/']+\.[cm]js'" native/desktop/main.mjs | tr -d "'" | sort -u); do
+  for from in . native/desktop pilot; do
+    if [[ -f "$from/$f" ]]; then ln -sfn "../../$from/${f#./}" "$d/${f#./}"; fi
+  done
+done
 if [[ -z "${MOGUP_BLENDER:-}" && -x "$d/Blender.app/Contents/MacOS/Blender" ]]; then
   export MOGUP_BLENDER="$PWD/$d/Blender.app/Contents/MacOS/Blender"
 fi
-for f in server codex scene-cli image-prompts image-providers mmx; do ln -sfn "../../$f.mjs" "$d/$f.mjs"; done
 exec "$d/Electron.app/Contents/MacOS/Electron" "$@" pilot

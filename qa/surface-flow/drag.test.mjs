@@ -19,7 +19,7 @@ const code = [
   const dimensions = (o, k) => o.dims[k]
   function rotate(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return {x: x*c-y*s, y: x*s+y*c} }`,
   read('surface-flow.js'),
-  'return {products, buildObject,flowNet, flowHome, flowPieces, beginFlowDrag, moveFlowDrag, settleFlow, mapPoint, mapBack, models}',
+  'return {products, buildObject,flowNet, flowHome, flowPieces, flowPatch, beginFlowDrag, moveFlowDrag, settleFlow, mapPoint, mapBack, models}',
 ].join('\n')
 const L = Function('window', code)(globalThis)
 
@@ -53,7 +53,7 @@ function walker({m, o, t, home, start}, e) {
 const reach = e => .6*Math.min(e.side.R-e.side.L, e.side.D-e.side.U)
 // The built-in Box and Notebook are not in the catalogue.
 const kinds = ['box', 'book', ...Object.keys(L.products).filter(k => ['box', 'book', 'folder'].includes(L.products[k].shape) &&
-  !L.products[k].open && !['pillow', 'pouch'].includes(L.products[k].style))]
+  !L.products[k].open && !['pillow', 'pouch', 'carrier', 'spread', 'magazine'].includes(L.products[k].style))]
 
 test('Box and Notebook run over all four edges, the lid and its wall are one side', () => {
   for (const kind of ['box', 'book']) {
@@ -68,6 +68,24 @@ test('Box and Notebook run over all four edges, the lid and its wall are one sid
   assert.ok(home.side.D-home.side.U > 3.5, 'from the bottom to the top of the lid')
 })
 
+test('the sheet over an edge steps off the paper right at the main artwork', () => {
+  for (const kind of ['boxTuck', 'boxMailer', 'packHex']) {
+    const {m} = setup(kind), net = L.flowNet(m), seam = [...net.printed].map(s => s.split(',').map(x => x/1e4))
+    let steps = 0
+    for (const side of net.sides) {
+      const patch = L.flowPatch(m, side, false)
+      if (!patch) continue
+      const at = patch.geo.attributes.position, near = i => Math.min(...seam.map(s => Math.hypot(s[0]-at.getX(i), s[1]-at.getY(i), s[2]-at.getZ(i))))
+      for (let n = 0; n < patch.indices.length; n += 3) {
+        const gap = [0, 1, 2].map(k => near(patch.indices[n+k]))
+        if (Math.min(...gap) > 1.5e-4) continue
+        steps++
+        assert.ok(Math.max(...gap) < 1.2e-3, `${kind}: a slope from the paper, ${gap}`)
+      }
+    }
+    assert.ok(steps, kind)
+  }
+})
 test('a lid folded from overlapping flaps takes no scraps of the artwork', () => {
   for (const kind of kinds) {
     // Whole sheets may lie close together, as in a folder. Slivers of one lid may not.

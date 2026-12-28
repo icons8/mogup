@@ -91,7 +91,9 @@ with sync_playwright() as pw:
     before = ev('JSON.stringify(cur.s)')
     ask('Add a pen',dict(execute=True,insert='penMetal'))
     assert ev("cur.s.items.at(-1).kind==='penMetal' && cur.s.items.length===4")
-    assert ev("JSON.stringify({...cur.s,items:cur.s.items.slice(0,-1)})")==before
+    # The pen lies beside the others, so the camera may step back to show it whole. Nothing else changes.
+    changed = ev("before=>{const was=JSON.parse(before),now={...cur.s,items:cur.s.items.slice(0,-1)};return Object.keys({...was,...now}).filter(k=>JSON.stringify(was[k])!==JSON.stringify(now[k]))}", before)
+    assert set(changed) <= {'px','py','zoom'} and ev('cur.s.zoom') <= json.loads(before)['zoom'], changed
     ask('Undo adding', dict(execute=True,action='undo'))
     assert ev('JSON.stringify(cur.s)')==before
     # A connected model with neither vision nor an image generator still owns the
@@ -106,7 +108,7 @@ with sync_playwright() as pw:
              patch=dict(direction=41,power=122,ground='#D3E1EE')),
         dict(create='mugClassic',patch=dict(glass=True,frost=True,glassBlur=42,ior=147))]))
     answer = ask('Build two frames: a folder with a sheet and a pen, and separately a matte mug. Set up the light.',mixed)
-    assert 'The visual check is not available' in answer, answer
+    assert 'can’t see the frame' in answer, answer
     assert ev("""project.name==='Mixed case' && project.frames.length===2 &&
         project.frames[0].s.items.map(o=>o.kind).join(',')==='folderPFI,sheetA4,penEntity' &&
         project.frames[0].s.direction===41 && project.frames[0].s.power===122 &&

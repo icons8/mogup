@@ -1,0 +1,33 @@
+{
+  "id": "creamTube",
+  "name": "Cream tube 50 ml",
+  "category": "package",
+  "aliases": ["cream tube", "cosmetic tube", "lotion tube", "hand cream", "plastic tube"],
+  "source": "https://meliorapackaging.com/catalogue/35mm-round-pe-coex-tube-50ml-with-flip-top-cap-perfect-for-lotions-creams-cleansers/",
+  "ref": "Meliora Packaging, 35 mm round PE coex tube 50 ml with a flip-top cap, drawing on the product page",
+  "measured": "From the drawing: sleeve Ø35 mm and 115 mm long, artwork 109.24 mm around and 98 mm high, 5 mm free at the shoulder and 12 mm at the end, cap Ø35.8 × 17.3 mm, wall 0.48 mm.",
+  "estimated": "The 8 mm crimp with fine ribs and how the round sleeve becomes flat are estimated from photos, with the perimeter of the sleeve kept. The notch for the finger on the cap is left out. The cap does not open.",
+  "material": "plastic",
+  "color": "#faa8b6",
+  "trimColor": "#d54637",
+  "shape": "tube",
+  "size": [54.6, 132.3, 35.8],
+  "opening": [54.6, 98],
+  "printY": 71.3,
+  "tube": {
+    "diameter": 35,
+    "foot": 17.3,
+    "crimp": 8,
+    "print": [22.3, 120.3],
+    "cap": [
+    [0, 0], [12.6, 0.0], [13.63, 0.1], [14.63, 0.4], [15.54, 0.89], [16.35, 1.55], [17.01, 2.36], [17.5, 3.27],
+    [17.8, 4.27], [17.9, 5.3], [17.9, 5.6], [17.5, 5.75], [17.5, 6], [17.9, 6.15], [17.9, 16.9], [17.79, 17.18],
+    [17.5, 17.3], [0, 17.3]
+  ]
+  },
+  "cap": {
+    "plastic": true
+  },
+  "parts": ["Tube", "Cap"],
+  "polymer": 0.48
+}

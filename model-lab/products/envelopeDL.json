@@ -1,0 +1,29 @@
+{
+  "id": "envelopeDL",
+  "name": "DL envelope 110 × 220",
+  "category": "print",
+  "aliases": ["envelope", "dl envelope", "business envelope", "letter envelope", "wallet envelope"],
+  "source": "https://qualitypress.com.au/wp-content/uploads/2015/11/ENVELOPES.pdf",
+  "ref": "Quality Press · Dieline guide, Envelopes, DL wallet, p. 1",
+  "measured": "Dieline: address side 220 × 110 mm, top flap 25 mm deep, side flaps 15 mm wide, back panel 109.5 mm high.",
+  "estimated": "Paper 0.14 mm thick. The taper of the flap, the 7 mm corner radius and the slight lift of the closed flap are read from the drawing and photos.",
+  "shape": "card",
+  "style": "envelope",
+  "size": [220, 110, 0.9],
+  "opening": [220, 110],
+  "board": 0.14,
+  "folds": {
+    "flap": 25,
+    "sides": 15,
+    "back": 109.5,
+    "round": 7
+  },
+  "material": "paper",
+  "color": "#faf9f6",
+  "trimColor": "#faf9f6",
+  "detailColor": "#ffffff",
+  "parts": ["Paper", "Flap", "Sheet"],
+  "logo": {
+    "scale": 0.8
+  }
+}

@@ -3,6 +3,7 @@ import atexit,sys,threading,os,tempfile,subprocess,shutil,socket,uuid,ast,argpar
 from contextlib import contextmanager,nullcontext
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+ThreadingHTTPServer.request_queue_size=128   # the page asks for all its scripts at once; the usual 5 are refused on a busy computer
 from functools import partial
 from playwright.sync_api import sync_playwright
 root=Path(os.getenv('MOGUP_TEST_ROOT',Path(__file__).resolve().parents[2]));out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
@@ -20,6 +21,8 @@ with isolated_browser() as ctx:
  p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
  def intercept(route):
   d=route.request.post_data_json
+  # The question whether Blender is there comes before the export and has no scene in it.
+  if d.get('check'):return route.fulfill(status=204)
   assert d.get('singlePass') and not d.get('materialFallbacks')
   assert d['items'][0]['surfaces'][0]['film'][2]==1
   assert d['items'][0]['surfaces'][0]['coat']==.61

@@ -43,7 +43,7 @@ The OpenAI, Anthropic and Google marks belong to their owners. They only name th
 `assets/hdri.js` holds prepared versions of nine maps from [Poly Haven](https://polyhaven.com/hdris), released under
 [CC0](https://polyhaven.com/license): `studio_small_03`, `studio_small_08`, `studio_small_09`, `brown_photostudio_02`,
 `photo_studio_loft_hall`, `royal_esplanade`, `forest_slope`, `venice_sunset`, `neon_photostudio`. The other maps
-(`bank`, `strip`, `daylight`, `rim`, `stripe`, `silk`) are Mogup's own.
+(`bank`, `strip`, `daylight`, `rim`, `stripe`, `silk`, `strips`, `key`, `side`, `line`) are Mogup's own.
 
 ## Models
 
@@ -74,6 +74,10 @@ in the public domain.
   retouched afterwards.
   These four pictures (brand-set, can-pines, window-demo and window-still) only illustrate the README and are not
   covered by the Apache License 2.0.
+- `examples/Stackbolt-example-brand.pdf` and `examples/Readme-example-brand.webp`: Stackbolt is a made-up brand. The objects
+  were rendered in Mogup; some pages combine several renders, with shadows and light added afterwards. No image model was
+  used. The PDF embeds subsets of Geist and Geist Mono ([vercel/geist-font](https://github.com/vercel/geist-font)),
+  SIL OFL 1.1, the license text is in `assets/OFL.txt`.
 - `examples/Readme-get-*.svg`: the Apple, Windows and Linux marks come from [Simple Icons](https://simpleicons.org), CC0 1.0.
   The marks belong to their owners.
 - `mogup icon*`, `examples/Readme-mark-*.svg`, `native/tauri-metal/icons/`, `native/tauri-metal/ui/logo.svg`: the logo

@@ -1,11 +1,12 @@
 // matc -p mobile -a opengl -V skinning,vsm,fog,stereo for filamentData[1].
+// polymer.js holds two builds: with -DMOGUP_SSS -PshadingModel=subsurface, and the same with -DMOGUP_TRACE.
 // Add -DMOGUP_SSS -PshadingModel=subsurface for filamentData[3].
 material {
   name : StudioPrint,
   shadingModel : lit,
   reflections : screenspace,
   specularAntiAliasing : true,
-  requires : [uv0],
+  requires : [uv0, uv1],
   parameters : [
     {type: sampler2d, name: rayTree, precision: high},
     {type: sampler2d, name: rayPoses, precision: high},
@@ -27,6 +28,8 @@ material {
     {type: float4, name: paintB},
     {type: float3, name: tint},
     {type: float4, name: polymer},
+    {type: float, name: glow},
+    {type: samplerCubemap, name: radiance},
     {type: float, name: printed},
     {type: float, name: rough},
     {type: float, name: metal},
@@ -115,6 +118,9 @@ fragment {
     m.baseColor = vec4(base * (1.0 + tooth * grain.z), 1.0);
     m.roughness = clamp(materialParams.rough + tooth * grain.z * 0.45, 0.08, 1.0);
     m.roughness = mix(m.roughness,0.095,detail.a*materialParams.finish.z);
+#ifdef MOGUP_SSS
+    if(materialParams.glow>0.) printedInk=opticalInk;
+#endif
     m.metallic = mix(mix(materialParams.metal,.91,micaCoverage),0.0,printedInk);
     m.roughness=mix(m.roughness,.15,micaCoverage);
     m.roughness=mix(m.roughness,.40,printedInk);
@@ -204,11 +210,45 @@ fragment {
     // Known wall thickness is a constant for a manufactured flat tag; no guessed spherical rim.
     // For mapped parts, ink occludes the outgoing coloured scattering independently of its color.
     float meanPath=.3+25.95*materialParams.polymer.y;
-    m.subsurfaceColor = pow(max(materialParams.tint,vec3(0.)),vec3(.72))*materialParams.polymer.x*(1.-opticalInk);
-    m.thickness=1.-exp(-materialParams.polymer.z/meanPath);
+    vec3 tone=max(materialParams.tint,vec3(0.));
+    // A pale round body is milk glass: its light stays white. Deepened like a rich color it went yellow in patches.
+    float rich=1.;
+    if(materialParams.glow>1.){
+        float top=max(tone.r,max(tone.g,max(tone.b,.004)));
+        rich=smoothstep(.15,.5,1.-min(tone.r,min(tone.g,tone.b))/top);
+        tone=mix(mix(tone,vec3(dot(tone,vec3(.3333))),.35),tone,rich);
+    }
+    m.subsurfaceColor = pow(tone,vec3(.72))*materialParams.polymer.x*(1.-opticalInk);
+    m.thickness=1.-exp(-materialParams.polymer.z*(1.-getUV1().x)/meanPath); // uv1: how much thinner the body is here
     m.subsurfacePower=5.5;
-    m.emissive=reflectedScene; // preserve sampled scene reflection; no constant self-emission
+    // The body keeps only the sampled scene reflection. The ink adds what its raised edge changes in the light of the card:
+    // the even sheen of the flat part would wash the ink out.
+    m.emissive=reflectedScene;
+    if(materialParams.glow>0.) m.emissive.rgb+=opticalInk*specular*(card-studioCard(reflect(-getWorldViewVector(),getWorldGeometricNormalVector()),.40));
     m.roughness=mix(materialParams.polymer.w,.40,opticalInk);
+    if(materialParams.glow>0.){
+        // Light that entered elsewhere leaves through thin places and rounded edges, so they are lighter and the middle is deeper.
+        // It scales the diffuse color: a map without a lamp shows it too, and a shaded side keeps its color.
+        // Above 1 the number widens the light sides of a round body: a bottle has no other edges.
+        float even=min(materialParams.glow,1.), wide=materialParams.glow-even;
+        float rounded=pow(1.-clamp(getNdotV(),0.,1.),1.9-1.7*wide);
+        // uv1.y: the rim of the form. The engine flips every second coordinate.
+        float lit=(1.-(1.-.95*(1.-getUV1().y))*(1.-(.45+wide)*rounded))*materialParams.polymer.x/.74;
+        float peak=max(tone.r,max(tone.g,max(tone.b,.004)));
+        vec3 body=mix(tone*pow(tone/peak,vec3((1.1+.9*wide)*rich))*min(1.,1./peak),tone*pow(max(tone/peak,vec3(.03)),vec3(-.26))*min(1.26,1.08/peak),clamp(lit,0.,1.));
+        body*=1.-.3*wide*(1.-clamp(lit,0.,1.));
+        m.baseColor.rgb*=mix(vec3(1.),body/max(materialParams.tint,vec3(.004)),even*(1.-opticalInk));
+        // A thin smooth skin over the soft body: a sharp highlight beside the wide one.
+        // Seen straight on, the room adds little white: the deep color of the middle stays clean.
+        float skin=.5*pow(1.-clamp(getNdotV(),0.,1.),5.);
+        vec3 room=frameUniforms.iblLuminance*textureLod(materialParams_radiance,getWorldReflectedVector(),1.).rgb;
+        m.emissive.rgb+=even*1.3*((.03+skin)*room+(.08+skin)*studioCard(getWorldReflectedVector(),.1));
+        if(wide>0.){
+            // The number of the emission says how much the exposure dims it: this light is already in the units of the picture.
+            m.emissive=vec4(m.emissive.rgb*mix(1.,frameUniforms.exposure,m.emissive.a),0.);
+            m.emissive.rgb+=wide*rounded*3.2*frameUniforms.iblLuminance*max(frameUniforms.iblSH[0].rgb,vec3(0.))*m.subsurfaceColor*tone/peak;
+        }
+    }
 #else
     m.clearCoat = materialParams.coat;
     // Keep untouched legacy appearances until an opt-in authoring value is set.

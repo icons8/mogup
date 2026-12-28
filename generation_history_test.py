@@ -248,7 +248,7 @@ with sync_playwright() as pw:
     camera = ev('JSON.stringify(cameraKeys.map(k => cur.s[k]))')
     click('galleryTake:' + str(first))
     assert ev('JSON.stringify(cameraKeys.map(k => cur.s[k]))') == camera and ev('showsGeneration(cur.s)')
-    assert 'picture' in p.locator('#toast').inner_text()
+    assert 'picture' in p.locator('#toast:not(.leaving)').inner_text()
     ev("""i => { const v = cur.history[i]; v.shoot.settings.writer = 'gone'; v.shoot.settings.photoStyle = 'deleted'
         v.shoot.refs = ['a.png']; v.shoot.refIds = ['deleted'] }""", second)
     click('galleryTake:' + str(second))
@@ -262,7 +262,7 @@ with sync_playwright() as pw:
     ev("i => { cur.history[i].s.items.pop() }", third)
     click('galleryTake:' + str(second))
 
-    # A click while another picture is being made: the job goes on and does not replace the choice.
+    # A click while another picture is being made: the job goes on, its picture goes into the frame and Undo brings the choice back.
     step('During a generation')
     answer.update(tint='#ff9090', hold=True)
     ev("change(s => { s.power = 61 }); cur.shootMode = 'frame'; void shootFrame()")
@@ -276,7 +276,10 @@ with sync_playwright() as pw:
     route, body = held.pop()
     route.fulfill(content_type='image/png', body=body)
     p.wait_for_function('n => cur.history.length === n + 1 && !cur.rendering', arg=count)
-    assert scene() == chosen and p.locator('#takeStrip').is_visible()
+    p.wait_for_function('!shooting')
+    assert scene() != chosen and ev('showsGeneration(cur.s) && !!cur.history[cur.picked].shoot') and p.locator('#takeStrip').is_visible()
+    click('undo')
+    assert scene() == chosen
     answer.pop('hold')
 
     # Every picture and every setting survives a restart.

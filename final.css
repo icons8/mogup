@@ -24,8 +24,8 @@
   background:linear-gradient(90deg,transparent,var(--accent),transparent) }
 @keyframes rtWorking { from { transform:translateX(-100%) } to { transform:translateX(334%) } }
 @media (prefers-reduced-motion:no-preference) {
-  #rtSetup .rtBar i { transition:width .25s ease-out }
-  #rtSetup .rtBar::after { opacity:.7; animation:rtWorking 1.4s linear infinite }
+  #rtSetup .rtBar i { transition:width var(--motion-slow) var(--ease-out) }
+  #rtSetup .rtBar::after { opacity:.7; animation:rtWorking var(--motion-working) linear infinite }
 }
 /* As wide as the camera ball above it, edge to edge. */
 #rtModes { display:flex; gap:2px; width:var(--ball) }
@@ -35,7 +35,9 @@
   content:attr(aria-label); position:absolute; z-index:1; right:0; top:calc(100% + 8px);
   padding:4px 8px; border-radius:6px; background:#2b1420dd; color:white; font-size:12px; line-height:16px; white-space:nowrap; pointer-events:none;
 }
-#rtModes > #rtSetup:not(:empty) ~ button::after { top:auto; bottom:calc(100% + 8px) }
+/* The card of a render is under the buttons and the camera ball above them, so the name stands to their left. */
+#rtModes > #rtSetup:not(:empty) ~ button { position:static }
+#rtModes > #rtSetup:not(:empty) ~ button::after { top:50%; right:calc(100% + 8px); translate:0 -50% }
 #rtModes [aria-pressed=true] { background:var(--selected); color:var(--accent-ink) }
 dialog:has(#pt) { width:min(830px,94vw); max-width:94vw }
 #pt img { width:100%; height:min(54vh,610px); object-fit:contain; border-radius:9px;

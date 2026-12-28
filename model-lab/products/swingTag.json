@@ -1,0 +1,22 @@
+{
+  "id": "swingTag",
+  "name": "Clothing tag 50 × 100",
+  "category": "print",
+  "aliases": ["hang tag", "swing tag", "clothing tag", "price tag", "label tag", "garment tag"],
+  "source": "https://live.ink/swing-tags",
+  "ref": "live.ink · swing tags, 350 g/m²; die-lines.com · hang tag sizes",
+  "measured": "The printer lists a tag of 50 × 100 mm on 350 g/m² board with a 1.5 mm cord. The guide at https://die-lines.com/guides/hang-tag-sizes gives a 6 mm hole.",
+  "estimated": "The board is 0.45 mm thick. The centre of the hole is 9 mm from the top edge, within the 6 to 10 mm that printers advise. The length and the curve of the cord and its knot are chosen for the mockup.",
+  "material": "paper",
+  "color": "#b34529",
+  "shape": "card",
+  "style": "swingTag",
+  "size": [50, 171, 4],
+  "opening": [50, 100],
+  "board": 0.225,
+  "hole": [6, 9],
+  "cord": [1.5, 64],
+  "trimColor": "#2b1420",
+  "parts": ["Tag", "Cord"],
+  "logo": {"scale": 0.8}
+}

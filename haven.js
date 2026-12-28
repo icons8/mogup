@@ -83,7 +83,7 @@ async function havenBrowser() {
       sent=link
       status.textContent=tr('export.sentToDownloads')+' · '+link.download
       sentFiles.set(link.href,kept=>{
-        if (sent===link) status.textContent=kept?tr('haven.inDownloadsMb',{download:link.download,value:(blob.size/1048576).toFixed(1)}):tr('export.notSaved')+' · '+link.download
+        if (sent===link) status.textContent=kept?tr('haven.savedMb',{download:link.download,value:(blob.size/1048576).toFixed(1)}):tr('export.notSaved')+' · '+link.download
       })
       link.click()
       setTimeout(()=>URL.revokeObjectURL(link.href),30000)

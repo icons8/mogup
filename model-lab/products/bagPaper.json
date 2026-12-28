@@ -1,0 +1,35 @@
+{
+  "id": "bagPaper",
+  "name": "Paper bag",
+  "category": "package",
+  "aliases": ["paper bag", "paper carrier bag", "gift bag", "kraft bag"],
+  "source": "https://www.paperbagco.co.uk/products/twisted-handle-240x100x320mm-bag",
+  "ref": "The Paper Bag Co · twisted handle bag 240 × 100 × 320 mm",
+  "measured": "Bag 240 × 100 × 320 mm, handles glued on the inside. Twisted paper handle: 95 mm between the cords, cord 3.5 mm in diameter and 360 mm long, paper patch 190 × 35 mm (https://www.epackprinting.com/support/types-of-eco-paper-handles/).",
+  "estimated": "The turned-in top is 40 mm deep. The handles rise 119 mm above the bag, which follows from the cord length. The 15 mm crease of the side gussets, the overlap of the bottom flaps, the slight bulge of the walls and the lean of the handles are estimated. The size does not include the handles.",
+  "shape": "box",
+  "style": "carrier",
+  "size": [240, 320, 100],
+  "opening": [240, 320],
+  "board": 0.3,
+  "fold": 40,
+  "lap": 12,
+  "gusset": {
+    "depth": 15,
+    "foot": 2.5
+  },
+  "cord": {
+    "span": 95,
+    "rise": 119,
+    "radius": 1.75,
+    "twist": 24,
+    "patch": [190, 35]
+  },
+  "material": "paper",
+  "color": "#f4f3ef",
+  "trimColor": "#e9e6de",
+  "parts": ["Paper", "Handles"],
+  "logo": {
+    "y": 600
+  }
+}

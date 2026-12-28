@@ -19,6 +19,8 @@
 }
 .bounds.printBounds { border: 0; box-shadow: none }
 .printBounds > svg { display: block; overflow: visible }
+/* The light edge that .bounds has around an object: without it the line is lost on dark artwork. */
+.halo { stroke: #ffffff66; stroke-width: 3.5px; fill: none }
 .interior {
   stroke: var(--accent);
   stroke-width: 1.5px;

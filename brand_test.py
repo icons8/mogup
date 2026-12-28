@@ -26,6 +26,8 @@ def start(page):
         if path=='updates/status': return route.fulfill(json=update)
         if path=='updates/install': return route.fulfill(json={'status':'busy'})
         if path=='updates': return route.fulfill(json={'status':'new','latest':'1.1.0'})
+        # As the real server answers without a folder of languages.
+        if path=='languages': return route.fulfill(json={'own':None,'skipped':[],'shipped':[]})
         if route.request.method!='GET': return route.abort()
         return route.fulfill(path=root/(path or 'index.html'))
     page.route('**/*',serve); page.on('pageerror',lambda e:errors.append(str(e)))
@@ -133,18 +135,57 @@ def run(page):
     assert page.evaluate("project.brandAssets.length===1 && project.colors.includes('#123456')")
     assert not errors,errors
 
+def closing(page,want):
+    """The cross of the desktop app; this page has no desktop side, so its answers are kept here."""
+    page.wait_for_function('!dirty && !writing && !failure')
+    page.evaluate('window.answers=[]; window.mogupExit={answer:v=>answers.push(v)}; void askBeforeExit(false)')
+    page.wait_for_function('want=>answers.at(-1)===want',arg=want)
+
+def asked(page):
+    """Closing would lose the import: Mogup asks first, and after Cancel the import goes on."""
+    closing(page,'shown')
+    assert page.locator('#exitQuestion p').inner_text()=='A PDF for a brand kit is still being read. Closing Mogup will stop it.'
+    page.click('#exitQuestion [data-exit=stay]'); page.wait_for_function("answers.at(-1)==='stay'")
+    # The button that starts Mogup anew after the graphics card has stopped waits for it too.
+    assert page.evaluate('saveBeforeRestart()')=='A PDF for a brand kit is still being read.'
+
+def close_during_import(page):
+    calls,errors,update,click,drop=start(page)
+    page.wait_for_function('window.studioStarted')
+    page.evaluate('''()=>{const original=analyzeBrand; window.waiting=[]; analyzeBrand=async (...args)=>{await new Promise(resolve=>waiting.push(resolve)); return original(...args)}}''')
+    # The kit that is being made is not in the list of kits yet. It takes two PDFs, and the second is ready first.
+    page.evaluate("createKit(); kitDraft.title='Draft'")
+    for n in (1,2):
+        page.evaluate("bytes=>void openPdf(new File([new Uint8Array(bytes)],'p.pdf',{type:'application/pdf'}),kitDraft)",list(pdf()))
+        page.wait_for_selector('#kitFromPdf'); page.click('#kitFromPdf')
+        page.wait_for_function('n=>waiting.length===n',arg=n)
+        page.evaluate('dlg.close()')
+    assert page.evaluate('!brandKits.includes(kitDraft)')
+    asked(page)
+    page.evaluate('waiting[1]()'); page.wait_for_function('kitDraft.entries.length===1')
+    asked(page)
+    page.evaluate('waiting[0]()'); page.wait_for_function('kitDraft.entries.length===2')
+    closing(page,'close')
+    # Nobody waits for the PDF of a deleted kit.
+    page.evaluate("bytes=>void openPdf(new File([new Uint8Array(bytes)],'p.pdf',{type:'application/pdf'}),kitDraft)",list(pdf()))
+    page.wait_for_selector('#kitFromPdf'); page.click('#kitFromPdf'); page.wait_for_function('waiting.length===3')
+    page.evaluate('dlg.close(); kitDraft=null; markDirty()'); closing(page,'close')
+    assert not errors,errors
+
 def background_import(page):
     calls,errors,update,click,drop=start(page)
     page.wait_for_function('window.studioStarted')
     drop(); page.evaluate('''()=>{window.originalBrandAnalysis=analyzeBrand; window.releaseBrand=null; analyzeBrand=async (...args)=>{await new Promise(resolve=>window.releaseBrand=resolve); return originalBrandAnalysis(...args)}}''')
     page.click('#kitFromPdf'); page.wait_for_function('!!window.releaseBrand')
     page.click('#sourceKit [data-do=close]')
-    page.evaluate("run('project:0')"); click('frame:0') # The home page does not list the sample case.
+    page.evaluate("run('project:0')"); click('grid'); click('frame:0') # The home page does not list the sample case.
     page.wait_for_selector('.kitWorking:visible')
     assert page.evaluate('brandKits.some(k=>brandJobs.has(k))')
+    asked(page)
     page.evaluate('window.releaseBrand()')
     page.wait_for_function('brandKits.at(-1).entries && !dirty && !writing && !failure')
     assert page.evaluate("page!=='projects' && !dlg.open && !document.querySelector('.kitWorking')")
+    closing(page,'close')
     page.reload(); page.wait_for_function('window.studioStarted'); click('openKit:'+str(page.evaluate('brandKits.length-1')))
     page.wait_for_selector('.kitBoard .kitLogo img')
     # Dropped on the open board, a second PDF joins that kit.
@@ -270,5 +311,5 @@ if __name__=='__main__':
     with sync_playwright() as p:
         b=p.chromium.launch(channel='chrome')
         separate_drafts(b.new_page(offline=True,viewport={'width':1280,'height':735}))
-        run(b.new_page(viewport={'width':1280,'height':735})); background_import(b.new_page(viewport={'width':1280,'height':735})); direct_logo(b.new_page(offline=True,viewport={'width':1440,'height':900})); b.close()
+        run(b.new_page(viewport={'width':1280,'height':735})); background_import(b.new_page(viewport={'width':1280,'height':735})); close_during_import(b.new_page(viewport={'width':1280,'height':735})); direct_logo(b.new_page(offline=True,viewport={'width':1440,'height':900})); b.close()
     print('PASS settings, updates, PDF scene and brand kit, reload')

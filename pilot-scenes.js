@@ -1,7 +1,7 @@
 // Three finishes use the same library mesh. Each is available in an existing case.
 const vialFinishes={ampoule:'clear',ampouleSatin:'satin',ampouleRibs:'ribs'}
 products.ampouleSatin={...products.ampoule,id:'ampouleSatin',name:'50 ml vial · Frosted glass',aliases:['frosted vial']}
-products.ampouleRibs={...products.ampoule,id:'ampouleRibs',name:'50 ml vial · Ribbed plastic',aliases:['ribbed vial','plastic vial'],material:'plastic',color:'#d9a184'}
+products.ampouleRibs={...products.ampoule,id:'ampouleRibs',name:'50 ml vial · Ribbed plastic',aliases:['ribbed vial','plastic vial'],material:'plastic',polymer:2,color:'#d9a184'}
 // Wall and base multipliers are shared by the analytic shell and Cycles mesh.
 function vessel(o) {
   const spec=products[o.kind]
@@ -18,8 +18,11 @@ function materialSample(finish='clear') {
   o.layers.caption={...transform(0,890),color:mogupBrown,sx:.6,sy:.6,font:'Geist'}
   if(finish==='clear') o.color='#fff3ce'
   if(finish==='satin') Object.assign(o,{glassBlur:64,gloss:71})
-  if(finish==='ribs') Object.assign(o,{glass:false,gloss:54,finishMap:'ribs',bump:18,normalMap:56})
-  return shot(p.name,kind,0,6,{category:productCategories.package,look:'gallery',ground:grounds.sage,
+  if(finish==='ribs') {
+    Object.assign(o,{glass:false,gloss:54,finishMap:'ribs',bump:18,normalMap:56})
+    choosePolymer(o)
+  }
+  return shot(p.name,kind,0,6,{category:productCategories.package,look:'gallery',ground:libraryGround,
     angle:0,elev:9,fov:22,floating:true,zoom:.95,focusY:1.78,items:[o]})
 }
 

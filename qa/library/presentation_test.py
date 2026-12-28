@@ -74,7 +74,7 @@ def workflow(p):
     p1.click(modifiers=['ControlOrMeta']);p2.focus();p.keyboard.press('Shift+Space')
     check('keyboard range across cards',E('.groupChosen').count()==2)
     snap('02-group',E('.shelf'))
-    p2.click(button='right');E('[data-group=move]').click();E('#caseMoveConfirm').click()
+    p2.click(button='right');E('.groupBar:not(.leaving) [data-group=move]').click();E('#caseMoveConfirm').click()
     check('original IDs, history and safe branding',ev("""() => {
       const a=project.frames.find(f=>f.id==='frame-a'),b=project.frames.find(f=>f.id==='frame-b')
       return a&&b&&a.s.items[0].logo===project.mark&&['main','light','dark','accent'].some(k=>kitRoles(project.colors)[k]===a.s.items[0].color)&&a.history[0].receipt===97&&
@@ -121,15 +121,15 @@ def workflow(p):
     # Check actual board selection and transfer to a case without a brand:
     ev("projects.push({name:'Plain',frames:[frame(copy(samples[0]))]});markDirty();overview()")
     btn('frame:0').click(modifiers=['ControlOrMeta']);btn('frame:1').click(modifiers=['ControlOrMeta'])
-    E('[data-group=move]').click();E('#caseMoveConfirm').click()
+    E('.groupBar:not(.leaving) [data-group=move]').click();E('#caseMoveConfirm').click()
     check('frame-level transfer into unbranded case leaves scenes untouched',ev("page==='board' && project===projects[0] && project.frames.includes(cur) && projects.at(-1).frames.length===3 && projects[0].frames.length===2 && projects.at(-1).frames[1].history.length===1"))
     E('#toast button').click()
-    btn('frame:0').focus();p.keyboard.press('ControlOrMeta+a');E('[data-group=move]').click();E('#caseMoveConfirm').click()
+    btn('frame:0').focus();p.keyboard.press('ControlOrMeta+a');E('.groupBar:not(.leaving) [data-group=move]').click();E('#caseMoveConfirm').click()
     check('moving all frames keeps explicit empty case and board route',ev("page==='board' && project===projects[0] && project.frames.length===0 && projects.at(-1).frames.length===5"))
     E('#toast button').click();ev("projects.pop();markDirty()")
     btn('home').click();btn('myDrafts').click()
     btn('project:1').click(modifiers=['ControlOrMeta']);btn('project:2').click(modifiers=['ControlOrMeta'])
-    E('[data-group=move]').click();E('#caseMoveConfirm').click();p.wait_for_function('!dirty&&!writing&&!failure');p.reload()
+    E('.groupBar:not(.leaving) [data-group=move]').click();E('#caseMoveConfirm').click();p.wait_for_function('!dirty&&!writing&&!failure');p.reload()
     p.wait_for_function("db&&render&&projects.length===2&&!dirty&&!writing")
     check('bulk move survives real IndexedDB reopen without duplicates',ev("projects[0].frames.filter(f=>f.id==='frame-a').length===1 && projects[0].frames.find(f=>f.id==='frame-a').history[0].receipt===97"))
     ev("const one=projects[0];one.frames=one.frames.slice(0,1);one.last=one.frames[0];redraw()")

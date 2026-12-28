@@ -1,0 +1,96 @@
+/* The sheet ends above the chat, which floats over the bottom of the page. */
+#overview:has(.boardMode, .boardEmpty) { display:flex; flex-direction:column; padding:32px var(--gutter) 84px; overflow:hidden }
+.boardMode { flex:1; min-height:0; margin-top:24px; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) 300px; gap:40px }
+.boardStage { container-type:size; display:grid; place-items:start; min-width:0; min-height:0 }
+
+/* The picture that is exported. --w and --h are its proportions: 1 and 1, or 4 and 3. */
+.boardSheet { position:relative; width:min(100cqw, 100cqh * var(--w) / var(--h)); aspect-ratio:var(--w) / var(--h); container-type:size;
+  --gap:calc(100cqh * .016); --corner:calc(100cqh * .02); background:var(--sheet); outline:1px solid var(--edge) }
+.boardSheet.light { --sheet:#fff }
+.boardSheet.dark { --sheet:#181a1c }
+.boardTiles { position:absolute; inset:calc(var(--gap) / 2) }
+.boardTile { position:absolute; left:calc(var(--x) * 100%); top:calc(var(--y) * 100%); width:calc(var(--tw) * 100%); height:calc(var(--th) * 100%); padding:calc(var(--gap) / 2) }
+.boardFace { position:relative; display:block; width:100%; height:100%; padding:0; border:0; border-radius:var(--corner); overflow:hidden; background:var(--ground, #e6daca); cursor:grab; touch-action:none }
+.boardFace:enabled:hover { background:var(--ground, #e6daca) }
+.boardFace:enabled:active { translate:none }
+.boardFace::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--hair); pointer-events:none }
+.boardFace canvas, .boardPick canvas, .imageThumb canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
+.boardFace:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+.boardTile.lifted { z-index:5; opacity:.92; filter:drop-shadow(0 14px 30px #151f2b40) }
+.boardTile.lifted .boardFace { cursor:grabbing }
+.boardTile.dropHere .boardFace::after { box-shadow:inset 0 0 0 2px var(--panel); border:3px solid var(--accent); background:color-mix(in srgb, var(--accent) 18%, transparent) }
+
+.boardPanel { display:flex; flex-direction:column; gap:12px; min-height:0; overflow:auto; margin:-4px; padding:4px }
+.boardPanel > * { flex:none }
+.boardPanel strong { font-weight:600 }
+.boardPanel .seg { width:176px }
+.stripPicks { display:flex; gap:8px; width:176px }
+.stripPicks button { position:relative; flex:none; width:38px; height:32px; min-height:0; padding:0; border:0; border-radius:var(--radius); overflow:hidden; background:none; outline:2px solid transparent }
+.stripPicks svg { display:block; width:100%; height:100% }
+.stripPicks button::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--stripHair, #0000000f); pointer-events:none }
+.stripPicks .whitish { --stripHair:#00000029 }
+:root[data-theme=dark] .stripPicks button { --stripHair:#ffffff29 }
+.stripPicks [aria-pressed=true] { outline:2px solid var(--accent); outline-offset:0 }
+.stripPicks [aria-pressed=true]::after { box-shadow:inset 0 0 0 1.5px var(--panel) }
+.stripPicks button:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.boardPanel .pickHead { margin-top:20px }
+.boardPanel .pickHead span { color:var(--muted); font-variant-numeric:tabular-nums }
+.boardPanel .noKit { margin-top:8px; padding-top:20px; border-top:1px solid var(--line) }
+.boardPanel .noKit button { flex:none; padding-inline:12px }
+.boardPanel .noKit p { margin:0; color:var(--muted); line-height:1.4 }
+.boardPicks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; gap:8px; overflow:auto; padding:2px; margin:-2px }
+.boardPanel > .boardPicks { flex:0 99999 auto; min-height:calc(var(--rows) * 79px - 4px) }
+.boardPick { position:relative; display:block; aspect-ratio:4 / 3; border-radius:var(--radius); overflow:hidden; cursor:pointer; background:#e6daca }
+.boardPick input { position:absolute; z-index:1; right:6px; bottom:6px; width:16px; height:16px; margin:0; cursor:pointer; border-radius:3px; box-shadow:0 0 0 1.5px var(--panel) }
+.boardPick:has(:checked:not(.leaving)) { outline:2px solid var(--accent); outline-offset:0 }
+.boardPick:has(input:not(:checked, .leaving)) canvas { opacity:.55 }
+.boardPick:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px }
+.boardPick:has(:disabled:not(:checked, .leaving)) { opacity:.34; cursor:default }
+.boardPick input:disabled { cursor:default }
+.boardPanel .note { margin:4px 0 0; font-size:12px }
+
+/* The person's own images: two ways to add one, then a row per image. Only the lists scroll, the mockups first, down to two rows. */
+.boardPanel .imagesHead { margin-top:20px }
+.imageAdd { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#overview .imageAdd button { padding-inline:8px; white-space:nowrap }
+.imageTrouble { margin:0; line-height:1.4 }
+.imageTrouble:empty { display:none }
+.boardPanel > .imageRows { flex:0 1 auto; min-height:38px; overflow:auto; display:grid; gap:8px; margin:-2px -4px -2px -2px; padding:2px 4px 2px 2px; list-style:none }
+.imageRows li { margin-right:-4px; display:grid; grid-template-columns:44px minmax(0,1fr) auto auto; align-items:center; gap:8px }
+.imageThumb { position:relative; width:44px; height:33px; border-radius:var(--radius); overflow:hidden; background:var(--ground, #e6daca) }
+.boardPanel .imageRows .seg { width:auto }
+/* The empty tile for a file that is over the board. The mockups around it show whole until they are drawn for their new tiles. */
+.boardFace.hole { display:grid; place-items:center; padding:8px; border:2px dashed var(--accent); background:none; font-size:14px; line-height:1.3; text-align:center; text-wrap:balance }
+.boardFace.hole::after { content:none }
+.boardSheet:has(.dropHere) .hole span { visibility:hidden }
+.boardSheet.light .hole { color:#1d1f21 }
+.boardSheet.dark .hole { color:#fff }
+.boardFace.whole canvas { object-fit:contain }
+
+.boardEmpty { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; padding-bottom:10vh; color:var(--muted); font-size:14px }
+.boardEmpty p { margin:0 }
+.boardEmpty .imageTrouble { max-width:320px; text-align:center }
+
+/* The Export window with one picture. */
+#export .boardFile { display:grid; justify-items:center; padding:16px; background:var(--soft); border-radius:12px }
+#export .boardFile canvas { display:block; width:min(100%, 330px * var(--w) / var(--h)); aspect-ratio:var(--w) / var(--h); outline:1px solid var(--edge) }
+
+@media (max-width:750px) {
+  #overview:has(.boardMode) { display:block; overflow:visible; height:auto; padding:16px 13px 96px }
+  .boardMode { display:block; margin-top:14px }
+  .boardStage { container-type:inline-size; display:block }
+  .boardSheet { width:100% }
+  .boardPanel { overflow:visible; margin:20px 0 0; padding:0; gap:10px }
+  .boardPanel .seg, .stripPicks { width:200px }
+  .stripPicks button { width:44px; height:36px }
+  .boardPanel .pickHead { margin-top:14px }
+  .boardPicks { grid-template-columns:repeat(4,minmax(0,1fr)); overflow:visible }
+  .boardPanel > .boardPicks { min-height:0 }
+  .boardPanel .imagesHead { margin-top:14px }
+  .boardPanel > .imageRows { overflow:visible }
+  .boardPick input { right:4px; bottom:4px; width:18px; height:18px }
+  #overview:has(.boardMode) > .spread { display:grid; grid-template-columns:1fr auto; gap:12px 8px }
+  #overview:has(.boardMode) > .spread > .row:first-child { display:contents }
+  #overview:has(.boardMode) > .spread .seg { grid-area:2 / 1 / 3 / 3 }
+  #overview:has(.boardMode) > .spread > .row:last-child button { font-size:0; gap:0; min-width:40px; height:36px; padding:0 }
+}

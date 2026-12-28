@@ -19,6 +19,9 @@ test('deep glass takes the wall path in the neck and pale glass keeps its own',(
   assert.equal(at(.5,14),4)
   assert.equal(at(0,14),30)
   assert.equal(at(0,38),30)
+  // The neck under a lid asks for .05: the wall path there, the body almost as before.
+  assert.equal(at(.05,14),4)
+  assert.ok(at(.05,38)>28)
 })
 test('a bottle neck is as thin as its body, not solid glass',()=>{
   for(const kind of ['bordeaux','steinie','officina']) {

@@ -6,6 +6,9 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 from file_gone_test import start
 
+# Pillow 12.2 loads a format by the name of the file, and a PDF needs JPEG too.
+Image.init()
+
 origin = 'http://127.0.0.1:49172'
 # The same document stands in a kit and in a case setup; the others are the unfinished kit, a chat PDF and a chat photo.
 first = """async () => {
@@ -125,7 +128,7 @@ def unreadable(p, state):
     assert not errors, errors
 
 
-# The unread document waits in the import window while another one stands in the kit, and comes back after the reconnection.
+# Another document is open in the import window while the unread one of the kit is read again after the reconnection.
 def window(p):
     errors = []
     with TemporaryDirectory() as folder:
@@ -138,12 +141,15 @@ def window(p):
             ev('unreadFiles.add(brandKits[0].pdf)')
             ev("""async bytes => { window.old = brandKits[0].pdf
               void openPdf(new File([Uint8Array.from(bytes)],'other.pdf',{type:'application/pdf'}),brandKits[0]) }""", list(other.read_bytes()))
-            page.wait_for_function("brandKits[0].pdf.name==='other.pdf'")
+            page.wait_for_selector('#kitFromPdf')
+            # The kit has materials, so its document stays in it until an import from the other one is done.
+            assert ev('brandKits[0].pdf===old')
             drop(page, 'closed')
             ev(edit, '#123456')
             assert not ev('restoreSaving()'), ev('saveError')
             ev('dlg.close()')
-            page.wait_for_function('brandKits[0].pdf===old', polling=100)
+            page.wait_for_timeout(300) # the browser tells about a closed window with a delay
+            assert ev("brandKits[0].pdf!==old && brandKits[0].pdf.name==='kit.pdf'"), 'the closed window brings the dead link back'
             drop(page, 'closed')
             ev(edit, '#654321')
             assert not ev('restoreSaving()'), ev('saveError')

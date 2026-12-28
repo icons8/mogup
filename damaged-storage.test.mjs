@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {chmodSync,mkdtempSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {basename,join} from 'node:path'
 import {attachDamagedStorage,setAsideFolder,storageState} from './damaged-storage.mjs'
 
 const origin='http://127.0.0.1:1234'
@@ -19,9 +19,20 @@ function profile(t) {
 // A small database written by Chromium: MANIFEST-000004 names 000005.ldb.
 const manifest=Buffer.from('9tAXxwoAAQEIaWRiX2NtcDFbBwDiKgABAgYJAAMHBAMHAAXZAQ0AAAAAAAECAAAAAAAADgAAAAAyAAEBAAAAAAAA','base64')
 const table=Buffer.from('AA0BAAAAAAABAgAAAAAAAAUECQUCAQMAAAAAAAAVAAAAEAQKAjIAAQEAAAAAAAAIAQAAAAABAAAAALBH8PKAgzAgTogAMwYAAAAACQAAAAsAWNAjFwAiAmZpbHRlci5sZXZlbGRiLkJ1aWx0aW5CbG9vbUZpbHRlcjI+EgAAAAABAAAAAAdqmEcADgIAAAAAMgABAQAAAAAAAAA5AAAAAAEAAAAAVb1FnlUviQEbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABX+4CLJHVH2w==','base64')
+// One record with its checksum, as LevelDB writes it.
+function manifestOf(content) {
+  let crc=-1
+  for(const byte of [1,...content]) { crc^=byte; for(let bit=8;bit--;) crc=crc&1 ? crc>>>1^0x82f63b78 : crc>>>1 }
+  crc=~crc
+  const head=Buffer.alloc(7)
+  head.writeUInt32LE(((crc>>>15|crc<<17)+0xa282ead8)>>>0); head.writeUInt16LE(content.length,4); head[6]=1
+  return Buffer.concat([head,Buffer.from(content)])
+}
+// A log is written the same way as MANIFEST, only the content of the records differs.
+const log=Buffer.concat([manifest,manifest])
 function healthy(t) {
   const made=profile(t)
-  for(const [name,data] of [['CURRENT','MANIFEST-000004\n'],['MANIFEST-000004',manifest],['000005.ldb',table],['000006.log','']]) writeFileSync(join(made.database,name),data)
+  for(const [name,data] of [['CURRENT','MANIFEST-000004\n'],['MANIFEST-000004',manifest],['000005.ldb',table],['000006.log',log]]) writeFileSync(join(made.database,name),data)
   return made
 }
 function bridge(dir) {
@@ -60,6 +71,8 @@ const broken={
   'missing data file':['000005.ldb'],
   'data file of zeros':['000005.ldb',Buffer.alloc(table.length)],
   'cut data file':['000005.ldb',cut(table,100)],
+  'log with a changed record':['000006.log',changed(log,60)],
+  'log with zeros at its end':['000006.log',Buffer.concat([cut(log,40),Buffer.alloc(log.length-40)])],
 }
 for(const [what,[name,data]] of Object.entries(broken)) test('set aside before the page opens: '+what,async t=>{
   const {dir,folder,database}=healthy(t), file=join(database,name), b=bridge(dir)
@@ -69,8 +82,8 @@ for(const [what,[name,data]] of Object.entries(broken)) test('set aside before t
   assert.equal(storageState(database),'broken')
   await b.storage.saveBroken()
   const [name2,...rest]=readdirSync(dir)
-  assert.ok(name2.startsWith('IndexedDB-damaged-')); assert.deepEqual(rest,[])
-  assert.deepEqual(files(),before)
+  assert.ok(name2.startsWith('IndexedDB-damaged-')); assert.deepEqual(rest,['IndexedDB-damaged.txt'])
+  assert.deepEqual(files().filter(([name])=>name!==rest[0]),before)
   assert.deepEqual(await b.call('check'),{ok:true,state:'unknown',path:join(dir,name2)})
   await b.call('reveal'); assert.deepEqual(b.shown,[join(dir,name2)])
 })
@@ -87,14 +100,24 @@ test('everything else stays where it is',async t=>{
   await same(database=>writeFileSync(join(database,'MANIFEST-000004'),Buffer.concat([manifest,Buffer.alloc(40000)])),'ok')
   await same(database=>writeFileSync(join(database,'MANIFEST-000004'),Buffer.concat([manifest,cut(manifest,12)])),'ok')
   await same(database=>rmSync(join(database,'MANIFEST-000004')),'damaged')
+  // A log that was cut, is empty or belongs to the data files already.
+  for(const size of [0,5,40,log.length-1]) await same(database=>writeFileSync(join(database,'000006.log'),cut(log,size)),'ok')
+  await same(database=>writeFileSync(join(database,'000003.log'),changed(log,60)),'ok')
   // Files that cannot be read may be readable a minute later.
   for(const name of ['CURRENT','MANIFEST-000004','000005.ldb'])
     await same(database=>{rmSync(join(database,name));mkdirSync(join(database,name))},'unknown')
+  // No tables: MANIFEST without its last field, the file. One of the logs holds the work, the other one was only begun.
+  const small=manifestOf([1,8,...Buffer.from('idb_cmp1'),2,3,3,5,4,1])
+  for(const [size,state] of [[0,'ok'],[5,'ok'],[log.length,'ok']]) await same(database=>{
+    rmSync(join(database,'000005.ldb')); writeFileSync(join(database,'MANIFEST-000004'),small); writeFileSync(join(database,'000007.log'),cut(log,size))
+  },state)
   // A small database has only a log. Without CURRENT Chromium opens it whole.
   await same(database=>{for(const name of ['CURRENT','000005.ldb'])rmSync(join(database,name));writeFileSync(join(database,'000006.log'),'data')},'unknown')
+  // The same with a data file that was left over: the last MANIFEST does not name it.
+  await same(database=>{rmSync(join(database,'CURRENT'));writeFileSync(join(database,'MANIFEST-000010'),small)},'unknown')
   // The first launch, and one that ended before there was anything to lose.
   await same(database=>rmSync(database,{recursive:true}),'unknown')
-  await same(database=>{for(const name of ['CURRENT','000005.ldb'])rmSync(join(database,name))},'unknown')
+  await same(database=>{for(const name of ['CURRENT','000005.ldb','000006.log'])rmSync(join(database,name))},'unknown')
   const dir=mkdtempSync(join(tmpdir(),'mogup-storage-')); t.after(()=>rmSync(dir,{recursive:true,force:true}))
   await bridge(dir).storage.saveBroken(); assert.deepEqual(readdirSync(dir),[])
 })
@@ -143,7 +166,7 @@ test('a file that is busy for a moment is looked at again',async t=>{
   rmSync(current); mkdirSync(current)
   setTimeout(()=>{rmSync(current,{recursive:true});writeFileSync(current,'')},300)
   await b.storage.saveBroken()
-  assert.match(readdirSync(dir).join(),/^IndexedDB-damaged-[\d-]+$/)
+  assert.match(readdirSync(dir)[0],/^IndexedDB-damaged-[\d-]+$/)
 })
 
 test('a broken database that cannot be renamed keeps Mogup from opening',{skip:process.platform==='win32' || process.getuid?.()===0},async t=>{
@@ -153,4 +176,39 @@ test('a broken database that cannot be renamed keeps Mogup from opening',{skip:p
   try { await assert.rejects(b.storage.saveBroken(),e=>e.code==='STORAGE_BUSY' && e.message.includes(join(dir,'IndexedDB'))) }
   finally { chmodSync(dir,0o700) }
   assert.deepEqual(readdirSync(dir),['IndexedDB']); assert.equal(readdirSync(database).length,7)
+})
+
+test('projects that cannot be read: whole files are set aside only by their own request',async t=>{
+  const {dir,database}=healthy(t), b=bridge(dir)
+  assert.equal((await b.call('setAside')).error,'NOT_DAMAGED')
+  rmSync(join(database,'000005.ldb')); mkdirSync(join(database,'000005.ldb')) // cannot be looked at
+  assert.equal((await b.call('setAsideUnreadable')).error,'NOT_DAMAGED')
+  rmSync(join(database,'000005.ldb'),{recursive:true}); writeFileSync(join(database,'000005.ldb'),table)
+  const moved=await b.call('setAsideUnreadable')
+  assert.deepEqual(readdirSync(dir).map(name=>join(dir,name)),[moved.path])
+})
+
+test('a database without tables is broken when its logs hold only zeros',t=>{
+  const {database}=healthy(t)
+  rmSync(join(database,'000005.ldb')); writeFileSync(join(database,'MANIFEST-000004'),manifestOf([2,3,3,5,4,1]))
+  writeFileSync(join(database,'000006.log'),Buffer.alloc(500)); assert.equal(storageState(database),'broken')
+  writeFileSync(join(database,'000007.log'),log); assert.equal(storageState(database),'ok')
+})
+
+test('the page tells about the folder at every launch until the person closes that window',async t=>{
+  const {dir,database}=healthy(t), first=bridge(dir), note=join(dir,'IndexedDB-damaged.txt')
+  writeFileSync(join(database,'CURRENT'),'')
+  await first.storage.saveBroken()
+  const {path}=await first.call('check')
+  const second=bridge(dir)
+  await second.storage.saveBroken()
+  assert.equal((await second.call('check')).path,path)
+  await second.call('reveal'); assert.deepEqual(second.shown,[path])
+  await second.call('told'); assert.equal('path' in await second.call('check'),false)
+  assert.equal('path' in await bridge(dir).call('check'),false)
+  // Only a folder of that kind that is still there.
+  for(const text of ['../elsewhere','IndexedDB-damaged-2020-01-01','']) {
+    writeFileSync(note,text); assert.equal('path' in await bridge(dir).call('check'),false)
+  }
+  assert.deepEqual(readdirSync(dir).filter(name=>name!==basename(note)),[basename(path)])
 })

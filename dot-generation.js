@@ -36,11 +36,14 @@
   function valid(g,seen=true){
     return g&&g===grant&&Date.now()<g.deadline&&page==='editor'&&(!seen||document.visibilityState!=='hidden')&&
       frameVisit===g.visit&&cur===g.owner&&project===g.project&&mcpSceneMutationStamp===g.stamp&&
-      !drag&&!gesture&&!angleDrag&&!cur.rendering&&JSON.stringify(cur.s)===g.snapshot&&
+      !drag&&!gesture&&!angleDrag&&!cur.rendering&&unnamedState(cur.s)===g.snapshot&&
       (g.kind!=='decal'||obj===g.item&&current()&&!current().hidden)
   }
+  // A request from the person's own chat (g.keep) always gets its image: into its frame, or into the variants of that frame.
+  const awaited=g=>g.keep?g===grant:valid(g,!g.other)
+  const owned=g=>[...projects,temporary?.owner].some(p=>p?.frames.includes(g.owner))
   function dismiss(id){if(!grant||id!==grant.id)return;const g=grant;grant=null;activity();g.abort.abort();g.image?.close?.();g.image=null}
-  function authorize(query,visit,via='app'){
+  function authorize(query,visit,via='app',keep=false){
     const kind=target(query);if(!kind)return null
     if(grant||shooting)throw Error(tr('dotGeneration.waitForTheCurrentGeneration'))
     if(page!=='editor'||document.visibilityState==='hidden'||visit!==frameVisit||cur.rendering)throw Error(tr('dotGeneration.anOpenFrameIsNeeded'))
@@ -50,10 +53,10 @@
     if(via!=='dot'&&!source)throw Error(tr('dotGeneration.generationNeedsChatgptConnectedIn'))
     const other=source&&source.provider!=='codex'?source:null
     if(other&&kind==='decal'&&!other.transparentImages)throw Error(tr('dotGeneration.noTransparentArtwork',{name:other.name}))
-    const snapshot=JSON.stringify(cur.s),owner=cur,pr=project,stamp=mcpSceneMutationStamp,item=obj
+    const snapshot=unnamedState(cur.s),owner=cur,pr=project,stamp=mcpSceneMutationStamp,item=obj
     if(!window.confirm(tr('dotGeneration.createOneRequestToIt',{value:modes()[kind],value2:via==='dot'?tr('dotGeneration.theGptImageGeneratorOf'):other?other.paid?tr('dotGeneration.paidByYourKey',{name:other.name}):tr('dotGeneration.usesYourPlan',{name:other.name}):tr('dotGeneration.theChatgptGeneratorInMogup')})))throw Error(tr('dotGeneration.generationCancelledTheFrameWas'))
     const id=crypto.randomUUID()
-    grant={id,kind,query,via,other,visit,owner,project:pr,stamp,item,snapshot,deadline:Date.now()+300000,abort:new AbortController(),phase:'new'}
+    grant={id,kind,query,via,keep:keep&&via==='app',other,visit,owner,source:copy(cur.s),project:pr,stamp,item,snapshot,deadline:Date.now()+300000,abort:new AbortController(),phase:'new'}
     if(!valid(grant)){dismiss(id);throw Error(tr('dotGeneration.theFrameHasChanged'))}
     return id
   }
@@ -93,19 +96,30 @@
   }
   async function receiveImage(g,guide,img){
     try{
-      if(!valid(g,!g.other))throw Error('FRAME_CHANGED')
+      if(!awaited(g))throw Error('FRAME_CHANGED')
       if(g.kind==='frame'){
-        const {check,picture}=await finishTake(img,guide,()=>matchesFraming(img,guide)?'':'view')
+        // The same rule as in the panel: glints on a glossy product get a hint, and an image with a hand or a thing
+        // asked for in front stays as it came, without the print over it.
+        const {check,picture}=await finishTake(img,guide,()=>
+          takeProblem(img,guide,{printed:false,coversFront:russianRequests.coversFront(g.query)}))
         img=picture
-        if(check==='view')throw Error('FRAMING_NOT_PRESERVED')
-        g.review=check
+        g.hint=check==='surface'?takeAdvice(check,!!guide.artwork):''
+        g.review=g.hint?'':check
       }
-      if(!valid(g,!g.other))throw Error('FRAME_CHANGED')
+      if(!awaited(g))throw Error('FRAME_CHANGED')
       g.image=img;img=null;phase(g,'ready')
     }finally{img?.close?.()}
   }
   function step(id,binding){
     const g=grant
+    if(g?.keep&&id===g.id&&g.phase!=='new'){
+      // The server ends every request itself, so there is no deadline here.
+      if(g.phase==='pending')return {ok:true,pending:true}
+      if(!g.image)return {ok:false,error:g.error||'GENERATION_NOT_READY'}
+      if(!owned(g))return {ok:false,error:tr('dotGeneration.theFrameWasDeleted')}
+      if(g.owner===cur&&page==='editor'&&handsBusy()||g.owner.rendering)return {ok:true,pending:true}
+      return commit(g)
+    }
     if(g?.other&&id===g.id&&g.phase!=='new'){
       if(!valid(g,false))return {ok:false,error:tr('dotGeneration.notAppliedMayBeCharged')}
       if(!valid(g))return {ok:true,pending:true}
@@ -123,37 +137,70 @@
     }
     if(g.phase==='pending')return {ok:true,pending:true}
     if(g.phase!=='ready'||!g.image)return {ok:false,error:g.error||'GENERATION_NOT_READY'}
-    // Synchronous, revision-checked commit only. A provider completion never
-    // mutates the document; the same still-authorized caller must poll to apply.
-    const s=copy(cur.s);delete s.takeOff
-    const label=modes()[g.kind],img=g.image,token='gen-'+crypto.randomUUID()
+    return commit(g)
+  }
+  // Synchronous, revision-checked commit only. A provider completion never
+  // mutates the document; the same still-authorized caller must poll to apply.
+  function commit(g){
+    const owner=g.owner,before=copy(g.keep?g.source:owner.s)
+    if(g.keep)takeName(before,owner.s)
+    const s=copy(before);delete s.takeOff
+    const label=inEnglish(()=>modes()[g.kind]),img=g.image,token='gen-'+crypto.randomUUID()
     if(g.kind==='frame'){s.treatment={id:token,mix:100,key:shootKey(s)}}
     else if(g.kind==='background'){
       const {mode,bg,blur}=s;delete s.treatment
       Object.assign(s,{mode:'generate',bg:bgNames.length,blur:0,prompt:g.query,original:mode==='generate'?s.original:{mode,bg,blur}})
     }else{
       const o=s.items[g.item];o.counter??=0;let k;do{k='print'+(++o.counter)}while(o.layers[k])
-      const pos=o.layers.art||o.layers.logo;o.layers[k]={...transform(pos.x,pos.y),ink:o.ink,sy:layerStretch(o.kind,{})};o[k]=token;markFlow(o,k)
+      const pos=o.layers.art||o.layers.logo;o.layers[k]={...transform(pos.x,pos.y),ink:o.ink,sy:layerStretch(o.kind,{})};o[k]=token
+      // The place depends on the proportions of the picture. The usual place serves when no other can be found.
+      uploads.set(token,img)
+      let spot=null
+      try{spot=sceneSpot(s,o,k)}catch(e){console.warn(e)}
+      if(spot)takeSpot(o,k,spot);else markFlow(o,k)
       // A flattened previous take would cover a newly applied surface print.
       delete s.treatment
     }
-    const before=copy(cur.s),review=!!g.review
-    if(!review)record()
+    const review=!!g.review,changed=g.keep&&unnamedState(owner.s)!==g.snapshot
+    if(!review&&!changed){
+      // As record(), but the undo of a group action stays.
+      if(owner===cur)mcpSceneMutationStamp++
+      thumbnails.delete(owner.s)
+      owner.undo.push({s:copy(owner.s),picked:owner.picked})
+      if(owner.undo.length>60)owner.undo.shift()
+      owner.redo=[]
+    }
     if(g.kind==='background'){bgNames.push('Generated background');customImages.set(s.bg,img)}else uploads.set(token,img)
     g.image=null
-    cur.history.push({s:copy(s),label:review?tr('shoot.checkFrame')+' · '+label:label,idea:g.query,shoot:{source:before,model:g.via==='dot'?'Dot · GPT Image':g.other?g.other.imageModel:'ChatGPT Image',review,refs:[],refIds:[]}})
+    owner.history.push({s:copy(s),label:review?english('shoot.checkFrame')+' · '+label:label,idea:g.query,shoot:{source:before,model:g.via==='dot'?'Dot · GPT Image':g.other?g.other.imageModel:'ChatGPT Image',review,refs:[],refIds:[]}})
     if(review){
       // The paid image is kept, the frame stays as it was, and this request is over.
       const message=takeAdvice(g.review)
-      grant=null;redraw();markDirty()
+      grant=null;refresh(owner,true);saveLater()
       // A remote agent gets the same words, but may not repeat them to the person.
-      toast(message)
+      toastAfterUndo(message)
       return {ok:false,error:message}
     }
-    cur.s=s
-    cur.picked=cur.history.length-1
-    grant=null;redraw();markDirty()
-    return {ok:true,applied:true}
+    if(changed){
+      const message=tr('shoot.aPreviewIsReadyIn',{name:owner.s.name})
+      shootNotices.set(owner,{count:1})
+      grant=null;refresh(owner,true);saveLater();toastAfterUndo(message)
+      return {ok:true,saved:message}
+    }
+    owner.s=s
+    owner.picked=owner.history.length-1
+    grant=null;refresh(owner);saveLater()
+    const hint=g.hint,away=owner!==cur||page!=='editor'
+    if(away||hint)toastAfterUndo([away&&tr('shoot.frameUpdated',{name:s.name}),hint].filter(Boolean).join(' · '))
+    return {ok:true,applied:true,...hint&&{hint}}
+  }
+  function refresh(owner,same=false){
+    if(page==='editor'){
+      if(owner!==cur)return
+      // The person may be typing in the panel, and the frame itself stays as it is.
+      if(same&&document.activeElement?.matches?.('#panel :is(input,textarea)'))return context()
+      keepTyping(redraw)
+    }else if(page==='board'&&project.frames.includes(owner))overviewAfterTyping()
   }
   function exchange(a,b){
     const g=grant, identity=JSON.stringify([b.document,b.revision,b.visit])

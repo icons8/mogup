@@ -83,7 +83,9 @@ def run(page, out=None):
     # The focus comes back with the toggle event, a moment after the menu closes.
     page.wait_for_function("selected==='logo' && document.activeElement.classList.contains('selectionAdd')", timeout=3000)
     page.click('.selectionAdd')
-    assert item('effect').is_visible() and not menu.locator('.logoFinishes').count()
+    # The menu that Escape closed is still fading out, count the tiles of the open one only.
+    opened = page.locator('#selectionMenu:popover-open')
+    assert opened.locator('[data-do="logoFinish:effect"]').is_visible() and not opened.locator('.logoFinishes').count()
     item('effect').click()
     corner = page.locator('#viewport').bounding_box()
     page.mouse.click(corner['x'] + 8, corner['y'] + corner['height'] / 2)

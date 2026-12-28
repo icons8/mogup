@@ -13,7 +13,8 @@ material {
         { type: float, name: mixed },
         { type: float4, name: settings },
         { type: float4, name: contactUV },
-        { type: float2, name: shadowMix }
+        { type: float2, name: shadowMix },
+        { type: float4, name: caster }
     ]
 }
 fragment {
@@ -30,46 +31,98 @@ fragment {
         p0=(i-1.5+b/w0)*stepUV;p1=(i+0.5+e/w1)*stepUV;p2=(i+2.5+g/w2)*stepUV;
         highp vec2 norm=1.0/(w0+w1+w2);w0*=norm;w1*=norm;w2*=norm;
     }
-    float penumbra(sampler2D map,highp vec2 p,highp vec2 d,highp float lod) {
-        highp vec2 tex=vec2(textureSize(map,0)), fp=fwidth(p)*tex;
-        highp float R=length(d*tex)*0.88;
-        highp float screen=max(fp.x,fp.y);
-        if(R<0.6) return 4.0*textureLod(map,p,log2(max(1.0,screen))).a;
-        highp float sigma=sqrt(R*R+screen*screen/12.0);
-        highp float level=clamp(floor(log2(sigma/0.75)),0.0,log2(tex.x)-1.0);
+    // One mip of the map under a Gaussian of this width.
+    vec4 shadowLevel(sampler2D map,highp vec2 p,highp vec2 tex,highp float sigma,highp float level) {
         highp float texel=exp2(level);
         highp float s2=max(.15,sigma*sigma/(texel*texel)-1.0/12.0);
         highp vec2 stepUV=texel/tex, xy=p/stepUV-0.5;
         highp vec2 p0,p1,p2,w0,w1,w2;shadowPairs(fract(xy),-.72134752/s2,floor(xy),stepUV,p0,p1,p2,w0,w1,w2);
-        return 4.0*(w0.y*(w0.x*textureLod(map,p0,level).a+
-            w1.x*textureLod(map,vec2(p1.x,p0.y),level).a+w2.x*textureLod(map,vec2(p2.x,p0.y),level).a)+
-            w1.y*(w0.x*textureLod(map,vec2(p0.x,p1.y),level).a+
-            w1.x*textureLod(map,p1,level).a+w2.x*textureLod(map,vec2(p2.x,p1.y),level).a)+
-            w2.y*(w0.x*textureLod(map,vec2(p0.x,p2.y),level).a+
-            w1.x*textureLod(map,vec2(p1.x,p2.y),level).a+w2.x*textureLod(map,p2,level).a));
+        return w0.y*(w0.x*textureLod(map,p0,level)+
+            w1.x*textureLod(map,vec2(p1.x,p0.y),level)+w2.x*textureLod(map,vec2(p2.x,p0.y),level))+
+            w1.y*(w0.x*textureLod(map,vec2(p0.x,p1.y),level)+
+            w1.x*textureLod(map,p1,level)+w2.x*textureLod(map,vec2(p2.x,p1.y),level))+
+            w2.y*(w0.x*textureLod(map,vec2(p0.x,p2.y),level)+
+            w1.x*textureLod(map,vec2(p1.x,p2.y),level)+w2.x*textureLod(map,p2,level));
+    }
+    // R is the radius of the blur in texels of the full map, screen is the size of a pixel in them.
+    vec4 penumbra(sampler2D map,highp vec2 p,highp float R,highp float screen) {
+        highp vec2 tex=vec2(textureSize(map,0));
+        if(R<0.6) return textureLod(map,p,log2(max(1.0,screen)));
+        highp float sigma=sqrt(R*R+screen*screen/12.0);
+        highp float place=clamp(log2(sigma/0.75),0.0,log2(tex.x)-1.0), level=floor(place);
+        vec4 soft=shadowLevel(map,p,tex,sigma,level);
+        // Two mips draw the same blur a little differently. Without the blend their border is a step in the shadow.
+        float next=smoothstep(0.35,1.0,place-level);
+        return next>0.0 ? mix(soft,shadowLevel(map,p,tex,sigma,level+1.0),next) : soft;
     }
     void material(inout MaterialInputs m) {
         prepareMaterial(m);
         highp vec2 p = getUV0();
         vec4 s = materialParams.settings;
-        // The contact print controls the penumbra. Only the receiver supplies the cast shadow.
+        highp float tex = float(textureSize(materialParams_visibility, 0).x);
+        highp vec2 fp = fwidth(p) * tex;
+        highp float screen = max(fp.x, fp.y);
+        // The contact print follows the foot. Only the receiver supplies the cast shadow.
         highp vec4 uv = materialParams.contactUV;
         highp vec2 contactP = p*uv.x + uv.yz;
         float vicinity = textureLod(materialParams_support, contactP, 0.0).g;
         float foot = textureLod(materialParams_support, contactP, max(0.0, log2(uv.w * 0.07))).r;
         float contact = textureLod(materialParams_support, contactP, max(0.0, log2(uv.w * 0.017))).r;
-        float distanceWeight = 1.0 - smoothstep(0.0, 0.235, vicinity + 0.28 * foot);
-        float radius = s.y * mix(0.055, 0.7, distanceWeight);
-        float lod = max(0.0, log2(max(1.0, radius * s.x)));
-        // Convert the authored world radius to UV independently of the allocated resolution.
-        vec2 d = vec2(0.81, 0.39) * (radius * s.x / float(textureSize(materialParams_visibility, 0).x));
-        float shade = penumbra(materialParams_visibility, p, d, lod);
+        // x: height of the scene, y: blur per unit of height, z: strength of the hue, w: 0 old shadow, 1 new, 2 new in color.
+        highp vec4 caster = materialParams.caster;
+        highp float R;
+        float distanceWeight;
+        vec4 tone = vec4(0.0);
+        if (caster.w > 0.5) {
+            // The light is a disk, so an edge blurs with its height above the floor: a card stays sharp, the top of a mug is soft.
+            highp float reach = max(1.0, caster.x * caster.y * s.x), lod = log2(reach), o = 0.5 * reach / tex;
+            highp vec4 around = textureLod(materialParams_visibility, p + vec2(-o,-o), lod) + textureLod(materialParams_visibility, p + vec2(o,-o), lod)
+                + textureLod(materialParams_visibility, p + vec2(-o,o), lod) + textureLod(materialParams_visibility, p + vec2(o,o), lod);
+            // Past the last texel of that mip there is still a tail to draw: there the height comes from wider ones.
+            // Without them the blur fell to nothing at once and the tail ended in a step along the texels.
+            highp float broad = log2(tex) - 4.0;
+            highp vec4 far = textureLod(materialParams_visibility, p, broad) * 0.02;
+            highp vec4 near = around + textureLod(materialParams_visibility, p, min(lod + 2.0, broad)) * 0.2 + far;
+            // The mean of the whole map takes over where even those are empty. It weighs more than the last of the eight bits
+            // of a mip, or the height jumps along a straight line where that bit ends.
+            // Its height is raised by a root: what reaches past the rest of a shadow is cast by the higher things.
+            highp vec4 whole = textureLod(materialParams_visibility, vec2(0.5), log2(tex)) * 0.15;
+            near += vec4(sqrt(whole.r * whole.a), whole.gba);
+            highp float root = near.r / max(near.a, 0.00002);
+            highp float high = root * root * caster.x;
+            // The constant keeps the edge of a flat thing soft: a hard one reads as a second sheet of paper under it.
+            R = (high + 0.35) * caster.y * s.x;
+            // Full strength at the floor, then it lightens fast: a long dark shadow argues with the object.
+            distanceWeight = 1.0 - exp(-1.5 * high);
+            // One hue from the object to the far end, also where only the contact is left.
+            tone = around * 0.05 + far;
+        } else {
+            distanceWeight = 1.0 - smoothstep(0.0, 0.235, vicinity + 0.28 * foot);
+            // Convert the authored world radius to texels independently of the allocated resolution.
+            R = s.y * mix(0.055, 0.7, distanceWeight) * s.x * length(vec2(0.81, 0.39)) * 0.88;
+        }
+        vec4 cover = penumbra(materialParams_visibility, p, R, screen);
+        float shade = cover.a;
         // Keep an opaque caster dark even where a glass shadow overlaps it.
         if (materialParams.mixed > 0.5) {
-            shade = mix(penumbra(materialParams_solid, p, d, lod), shade, 0.26);
+            shade = mix(penumbra(materialParams_solid, p, R, screen).a, shade, 0.26);
         }
-        shade *= (1.0 - 0.92 * distanceWeight * s.z) * 0.25;
+        shade *= 1.0 - 0.92 * distanceWeight * s.z;
         float ao = clamp(0.46 * foot + 0.80 * contact, 0.0, 1.0);
-        m.baseColor = vec4(0.062745, 0.082353, 0.129412, 1.0) * mix(shade * s.w * materialParams.shadowMix.x, 0.94, ao * materialParams.shadowMix.y);
+        float ink = mix(shade * s.w * materialParams.shadowMix.x, 0.94, ao * materialParams.shadowMix.y);
+        if (caster.w > 1.5) {
+            // How much of each channel the shadow takes: less of the color of the object, more of the opposite, the same
+            // brightness.
+            tone += cover;
+            vec2 hue = 2.0 * (tone.gb - 0.50196 * tone.a) / max(tone.a, 0.002);
+            hue *= abs(hue); // The map holds a root: eight bits are too rough for the little warmth of a white thing.
+            vec3 bounce = vec3(hue.x, -(0.2126 * hue.x + 0.0722 * hue.y) / 0.7152, hue.y);
+            // The light an object throws on the table does not fade as fast as its shadow, so a pale shadow of a card or
+            // of a high hem holds more of the hue than a dark one. No channel gives back more than half, or a shadow glows.
+            vec3 take = max(vec3(0.45),1.0 - caster.z * bounce * 1.35 / (ink + 0.35));
+            m.baseColor = vec4(min(vec3(1.0), ink * 0.6 * take), 1.0);
+        } else {
+            m.baseColor = vec4(0.062745, 0.082353, 0.129412, 1.0) * ink;
+        }
     }
 }

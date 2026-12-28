@@ -1,6 +1,6 @@
 const{test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const ctx=vm.createContext({products:{toteCotton:{material:'fabric'},can:{material:'metal'}},MOGUP_ANGLE_COAT_V1:true,tr:require('../../qa/english.cjs').tr});
-for(const f of ['fine-paper.js','cloth-finishes.js','packaging-finishes.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
+for(const f of ['fine-paper.js','cloth-finishes.js','packaging-finishes.js','any-material.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
 const testScenes=items=>JSON.parse(vm.runInContext('JSON.stringify(cyclesMaterialFallbacks('+JSON.stringify(items.map(items=>({items})))+'))',ctx))
 const j={kind:'toteCotton',textileId:'jersey'},p={kind:'can',surfaceFinishId:'film.mica'}
 test('Cycles discloses only actively visible compatible finishes, per selected shot',()=>{

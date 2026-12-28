@@ -7,6 +7,7 @@ const EXIT_SAVE_LIMIT = 10000
 let exitView = '', // frame, kit, busy or failed
   exitDropped = '', // the view in which the person chose Don't save
   exitSaving = 0, // since when the window has been saving
+  exitAgain = false, // Mogup starts anew right after it has closed
   exitQuiet = false, // saving without a question
   exitEnding = null // saving because the computer shuts down
 
@@ -32,32 +33,36 @@ function exitReasons() {
     activeExports && tr('exit.export'),
     openChats().some(c=>Object.values(c.chats || {}).some(list=>list.some(m=>m.waiting))) && tr('exit.chat'),
     window.chatDraftBusy() && tr('exit.attachment'),
+    [...brandReads].some(({kit})=>kitKnown(kit)) && tr('exit.brandKit'),
   ].filter(Boolean)
 }
-const exitNeeds = () => temporaryChanged() && temporary.owner === project ? 'frame' :
+const exitNeeds = () => temporaryToSave() && temporary.owner === project ? 'frame' :
   brief?.editing && caseChanged() ? 'kit' : exitReasons().length ? 'busy' : ''
 // The changes of saved cases need no question.
-async function exitFlush() {
+async function exitFlush(maps = true) {
   if (!dirty && !writing) return true
-  await reconnectStudio()
+  await reconnectStudio(maps)
   return flushStudio()
 }
 
 function showExit(view, cause = saveCause()) {
   exitView = view
   const reasons = exitReasons()
-  const note = reasons.length ? '<p>' + [...reasons, tr('exit.willStop',{count:reasons.length})].join(' ') + '</p>' : ''
+  const note = reasons.length ? '<p>' + [...reasons, (exitAgain ? tr('exit.restartWillStop',{count:reasons.length}) : tr('exit.willStop',{count:reasons.length}))].join(' ') + '</p>' : ''
   const cancel = '<button class="outline" data-exit="stay">' + tr('hdri.cancel') + '</button>'
   const dontSave = '<button class="outline" data-exit="discard">' + tr('exit.dontSave') + '</button>'
   const [title, body] = {
     frame: () => [tr('library.saveFrameQuestion'), note + frameSaveBody(temporary.owner) + row(dontSave, cancel)],
     kit: () => [tr('exit.saveKitQuestion'), note + '<button class="primary" data-exit="kit">' + tr('exit.saveChanges') + '</button>' + row(dontSave, cancel)],
-    busy: () => [tr('exit.closeQuestion'), note + row(cancel, '<button class="primary" data-exit="close">' + tr('exit.close') + '</button>')],
+    busy: () => [(exitAgain ? tr('exit.restartQuestion') : tr('exit.closeQuestion')), note + row(cancel, '<button class="primary" data-exit="close">' + (exitAgain ? tr('exit.restart') : tr('exit.close')) + '</button>')],
     failed: () => [tr('recovery.notSaved'), '<p role="alert">' + cause + '</p>' + note +
       '<button class="primary" data-exit="retry">' + tr('editing.tryAgain') + '</button>' +
-      row('<button class="outline" data-exit="force">' + tr('exit.closeWithoutSaving') + '</button>', cancel)],
+      row('<button class="outline" data-exit="force">' + (exitAgain ? tr('exit.restartWithoutSaving') : tr('exit.closeWithoutSaving')) + '</button>', cancel)],
   }[view]()
-  exitDialog.innerHTML = spread('<h2>' + title + '</h2>', ico('close', 'X', tr('hdri.close'))) + '<div class="stack">' + body + '</div>'
+  // A closed window has no height, so nothing in it moves before it opens.
+  const from = exitDialog.offsetHeight
+  swapHTML(exitDialog, spread('<h2>' + title + '</h2>', ico('close', 'X', tr('hdri.close'))) + '<div class="stack"' + (exitDialog.open ? ' data-motion="exit:' + view + '"' : '') + '>' + body + '</div>')
+  if (from) unfoldFrom(exitDialog, from)
   if (view === 'frame') frameSaveForm(exitDialog, temporary, saveFrameAndLeave, () => void finishExit())
   if (!exitDialog.open) exitDialog.showModal()
 }
@@ -140,20 +145,27 @@ async function saveBeforeShutdown() {
   // and nothing is written during a drag.
   document.activeElement?.blur()
   drag = gesture = angleDrag = null
-  await reconnectStudio()
-  if (!exitSaving && temporaryChanged() && temporary.owner === project) await keepTemporaryFrame('draft')
-  await exitFlush()
+  // Without the lighting maps: all of them are stored already, and the system gives only a few seconds.
+  await reconnectStudio(false)
+  if (!exitSaving && temporaryToSave() && temporary.owner === project) await keepUnsavedFrames()
+  await exitFlush(false)
 }
-async function askBeforeExit(ending) {
+async function askBeforeExit(ending, again = false) {
   if (ending) {
     // Asked twice in a row: one save, or the frame would get into drafts twice.
     await (exitEnding ||= saveBeforeShutdown().finally(()=>{ exitEnding = null }))
     return window.mogupExit.answer('saved')
   }
+  exitAgain = again
   // No answer while saving takes too long: then the system asks whether to close without it.
   if (exitDialog.open) return exitSaving && Date.now() - exitSaving > EXIT_SAVE_LIMIT || window.mogupExit.answer('shown')
   if (exitQuiet) return
   exitAsking = true
+  if (keepingFrame) {
+    // The frame is being saved right now: whether to ask about it is known only after that.
+    exitQuiet = true
+    await keepingFrame.catch(()=>{}).finally(()=>{ exitQuiet = false })
+  }
   const view = exitNeeds()
   if (view) showExit(view)
   else {

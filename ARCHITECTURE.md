@@ -33,16 +33,18 @@ path tracing.
 | --- | --- |
 | `app.js`, `editing.js`, `settings.js`, `i18n.js` | Editor screens, inspector, canvas tools, settings, interface strings |
 | `color-picker.js` | The color picker and the HEX field of every color input |
+| `motion.js`, `motion.css` | Durations and curves, how menus, groups, panels and switches move between two redraws |
 | `flow.js` | Cases, frames, versions, brand kits, saving to IndexedDB, undo and redo |
 | `save-recovery.js`, `damaged-storage.mjs` | The warning that projects are not being saved, setting a damaged database aside in the desktop app |
 | `exit-dialog.js`, `exit-question.mjs` | The question before the desktop app closes: the window in the page, and the system box when the page does not answer |
-| `studio.js`, `surfaces.js`, `surface-decals.js`, `surface-wrap.js` | Objects in a frame, artwork layers, placing artwork on a face or around a shape |
+| `studio.js`, `ortho.js`, `surfaces.js`, `surface-decals.js`, `surface-wrap.js` | Objects in a frame, artwork layers, placing artwork on a face or around a shape |
 | `products.js`, `assets/products.js`, `model-lab/` | Building the models from their dimensions, the built catalogue, sources and checks |
 | `renderer.js`, `studio-finish.js` | The Filament renderer, light setups, the surface map |
 | `material-library.js`, `catalog-finishes.js`, `cloth-finishes.js`, `packaging-finishes.js`, `print-finish.js`, `fine-paper.js` | Material and coating families |
 | `hdri.js`, `hdri-filter.js`, `world-rim.js` | Light maps: built in, from Poly Haven, uploaded |
 | `haven.js`, `haven.mjs` | Search and download of Poly Haven models |
 | `brand-import.js`, `import-router.js`, `website.mjs` | Reading logos, PDF guides and websites into a brand kit |
+| `pdf-brand.js` | Finding the logo, fonts and colors in the drawing of a PDF, without a model |
 | `brand-kits.js` | The Brand kits page: the list and the board of one kit |
 | `kit-apply.js` | A whole brand kit on the frames of a case, and the choice of the kit |
 | `back-label.js`, `artwork.js`, `stickers.js` | Back labels, generated artwork, stickers on devices |
@@ -77,7 +79,9 @@ visible background. Reflections use a cube map with 128-pixel faces.
 
 **Shadows.** A Filament shadow map covers objects shading each other. The shadow on the background is a separate pass:
 `assets/floor.mat` and `assets/receiver.mat` produce a mask with a wide cast part and a tight contact part, and the page
-tints it by the colour of the background under it. Still frames use larger masks than motion; the sizes are explained in
+tints it by the colour of the background under it. In the neutral view the mask multiplies the background, takes 40 % at
+its darkest point whatever the light is, and carries the colour of the object to the very edge; a white object gives a
+slightly warm shadow and bare metal a neutral one. Still frames use larger masks than motion; the sizes are explained in
 [qa/shadow-resolution](qa/shadow-resolution/README.md).
 
 **Reflections between objects.** The light version (`assets/neighbours.glsl`) approximates two nearest neighbours. The
@@ -116,9 +120,10 @@ when it is damaged and only after the person agrees: the `IndexedDB` folder of t
 the date, nothing is deleted, and the open work is saved to a new database.
 
 Chromium replaces some damaged databases with an empty one without a word: when `CURRENT`, the `MANIFEST` or a data file is
-cut, zeroed or missing. So the desktop app looks at these files itself, after it has taken its port and before it opens the
-page. It sets such a folder aside the same way and the page tells where it is. If the folder cannot be renamed, Mogup says so
-and does not open.
+cut, zeroed or missing, or a record in the log is changed. So the desktop app looks at these files itself, after it has
+taken its port and before it opens the page. It sets such a folder aside the same way and the page tells where it is. If the
+folder cannot be renamed, Mogup says so and does not open. A cut log can leave whole files with projects that cannot be read
+any more; then the page offers a new database.
 
 ## Models and agents
 

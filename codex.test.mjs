@@ -196,7 +196,9 @@ esac; fi
     const started = Date.now()
     for (const reply of await Promise.all([get(), get()])) deepEqual([reply.checking, reply.accounts.gpt, reply.providers], [true, 'checking', []])
     if (Date.now() - started > 5500) throw Error('the answer waited for Codex')
-    equal((await settled()).providers[0].id, 'codex')
+    const start = await settled()
+    // No model was asked, so the sign-in is only what Codex says.
+    deepEqual([start.providers[0].id, start.unproven], ['codex', ['codex']])
     deepEqual((await readFile(${JSON.stringify(log)}, 'utf8')).trim().split('\\n'), ['--version', 'login status'])
     // A new check of a connected Codex does not take it away, neither while it runs nor when it fails.
     const again = await get()
@@ -233,9 +235,13 @@ test('image result belongs to one successful thread, with or without image item'
   assert.deepEqual(await read,png)
   assert.deepEqual(await turnImage([start,{type:'item.completed',item:{type:'image_generation_call'}},done],dir,since),png)
   for (const [message,code] of [['connection refused','CONNECT'],['ECONNREFUSED','CONNECT'],["I cannot help with that request.",'DECLINED'],['usage limit reached','LIMIT'],['content_policy_violation','DECLINED'],['Please log in','LOGIN'],['model is not supported','ACCESS']]) {
-    await assert.rejects(turnImage([start,{type:'error',message},done],dir,since),{code})
+    const error = {type:'error',message}
+    assert.deepEqual(await turnImage([start,error,done],dir,since),png)
+    for (const log of [[start,error], [start,error,{type:'turn.failed'}], [start,error,{type:'turn.failed'},done]])
+      await assert.rejects(turnImage(log,dir,since),{code})
+    await assert.rejects(turnImage([start,error,done],join(dir,'missing'),since),{code})
   }
-  for (const log of [[start], [start,{type:'turn.failed'},done], [start,{type:'error'},done],
+  for (const log of [[start], [start,{type:'turn.failed'},done], [start,{type:'error'}],
       [start,start,done], [{...start,thread_id:'../'+id},done], [start,done,done]]) {
     await assert.rejects(turnImage(log,dir,since),{code:'INCOMPLETE'})
   }
@@ -260,6 +266,54 @@ test('image result belongs to one successful thread, with or without image item'
     assert.rejects(turnImage(events,partial,since),{code:'IMAGE_FORMAT'}),
     assert.rejects(turnImage(events,join(dir,'missing'),since),{code:'EMPTY_IMAGE'}),
   ])
+})
+
+test('an error before a completed turn does not lose the image', async t => {
+  const {turnImage} = await import('./codex.mjs')
+  const dir = await fixture(t), empty = await fixture(t), id = '12345678-1234-1234-1234-123456789012', since = Date.now()
+  const start = {type:'thread.started',thread_id:id}, done = {type:'turn.completed'}
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGP4/x8AAwAB//wl3FEAAAAASUVORK5CYII=','base64')
+  await put(join(dir,id,'exec-output.png'),png)
+  const lost = why => [2,3,4,5].map(n => ({type:'error',message:`Reconnecting... ${n}/5 (${why})`}))
+  const forbidden = lost('unexpected status 403 Forbidden: <html>\n  <head>, url: wss://example.com/, cf-ray: 1-HEL'), closed = lost('stream closed')
+  // The events of a real request in their order. The text of the error item, the tool names and the phases were not recorded, these are made up.
+  const say = (id,text) => ({type:'item.completed',item:{id,type:'agent_message',text,phase:'commentary'}})
+  const tool = (step,id) => ({type:'item.'+step,item:{id,type:'tool_call',tool:'image'}})
+  const work = [{type:'item.completed',item:{id:'0',type:'error',message:'Made up text',severity:'warning'}},
+    say('1','I’m applying the imagegen skill and will make one built-in edit using your prompt verbatim.'),
+    tool('started','2'),tool('completed','2'),tool('started','3'),tool('started','4'),tool('completed','3'),tool('completed','4'),
+    say('5','Done. Generated the studio product photograph with one built-in image edit.')]
+  assert.deepEqual(await turnImage([start,{type:'turn.started'},...forbidden,...work,done],dir,since),png)
+  assert.deepEqual(await turnImage([start,...closed,...work,done],dir,since),png)
+  // Any words of an error event. Without an image they still give the reason.
+  for (const [message,code] of [['Reconnecting... 2/5','INCOMPLETE'],['Reconnecting... 2/5 failed','INCOMPLETE'],['stream closed','INCOMPLETE'],
+    ['stream disconnected before completion','INCOMPLETE'],[undefined,'INCOMPLETE'],['403 Forbidden','ACCESS'],['429 Too Many Requests','LIMIT'],
+    ['usage limit reached','LIMIT'],['Please log in','LOGIN'],['model is not supported','ACCESS']]) {
+    const log = [start,...closed,{type:'error',message},...work,done]
+    assert.deepEqual(await turnImage(log,dir,since),png,message)
+    await assert.rejects(turnImage(log,join(empty,'missing'),since),{code},message)
+  }
+
+  // Every other failure keeps the code it had.
+  for (const [log,code] of [
+    [[...closed,{type:'turn.failed',error:{message:'stream closed'}}],'INCOMPLETE'],
+    [[...forbidden,{type:'turn.failed',error:{message:'unexpected status 403 Forbidden'}}],'ACCESS'],
+    [[...closed,{type:'turn.failed'},done],'INCOMPLETE'],
+    [forbidden,'ACCESS'], [closed,'INCOMPLETE'], [[done,...closed],'INCOMPLETE'], [[...closed,done,done],'INCOMPLETE'],
+    [[...forbidden,{type:'error',message:'usage limit reached'}],'LIMIT'],
+    [[...forbidden,{type:'error',message:'Please log in'},{type:'turn.failed'}],'LOGIN'],
+    [[start,...closed,done],'INCOMPLETE'], [[{...start,thread_id:'../'+id},...closed,done],'INCOMPLETE'],
+    [[...forbidden,{type:'item.completed',item:{type:'agent_message',text:'I cannot generate that.'}},done],'DECLINED'],
+    [[...closed,{type:'item.completed',item:{type:'refusal'}},done],'INCOMPLETE'],
+    [[...closed,{type:'item.completed',item:{type:'tool_call',status:'failed'}},done],'INCOMPLETE'],
+    [[...closed,{type:'item.completed',item:{type:'tool_call',error:{message:'stream closed'}}},done],'INCOMPLETE'],
+  ]) await assert.rejects(turnImage([start,...log],dir,since),{code},JSON.stringify(log))
+  // An old file and the image of another thread are not this image.
+  await put(join(empty,id,'old.png'),png)
+  await utimes(join(empty,id,'old.png'),1,1)
+  await put(join(empty,'12345678-1234-1234-1234-123456789013','new.png'),png)
+  await Promise.all([[forbidden,'ACCESS'],[closed,'INCOMPLETE'],[[{type:'error',message:'429 Too Many Requests'}],'LIMIT']].map(([log,code]) =>
+    assert.rejects(turnImage([start,...log,done],empty,since),{code})))
 })
 
 test('request adapts subagent flags to CLI help and reports incompatible CLI safely', { skip: process.platform === 'win32' }, async t => {

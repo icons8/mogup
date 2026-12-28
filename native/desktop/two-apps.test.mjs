@@ -133,6 +133,7 @@ async function dotUse(t,feed,platform,{portBusy=false,folderBusy=false,lost=[],t
       './server.mjs':'export const studioServer=()=>server(),localStyleRefs=async()=>{}',
       './codex.mjs':'export const loginState=async()=>{},loginCodex=0,codexCatalog=async()=>{},codexRequest=0',
       './mmx.mjs':'export const connectorProfiles=()=>[]',
+      './image-providers.mjs':'export const proxyFetch=()=>{}',
       './install.mjs':'export const installer=()=>{}'}
     const real={'./exit-question.mjs':${JSON.stringify(source('../../exit-question.mjs').href)}}
     if(${!!exit}){

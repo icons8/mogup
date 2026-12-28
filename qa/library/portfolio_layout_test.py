@@ -65,7 +65,11 @@ with sync_playwright() as pw:
             assert abs((y0+y1)/2-l['height']/2)<2, l
 
     mixed=['Tall bottle','Wide cup','Pinned square']
+    # The floating chat keeps its room at the bottom. In what is left of a low window the photos are
+    # larger side by side, and they take its whole width. A higher window has room for a mosaic.
     l=layout(); snap('01-mixed-desktop'); validate(l,mixed)
+    assert max(c['x']+c['w'] for c in l['cards'])-min(c['x'] for c in l['cards'])>=l['width']-2, l
+    p.set_viewport_size({'width':1440,'height':1080}); l=layout(); snap('01-mixed-high'); validate(l,mixed)
     assert len(set(round(c['y']) for c in l['cards'])) > 1, 'Mixed proportions should form a mosaic, not a uniform row'
     assert max(c['y']+c['h'] for c in l['cards'])-min(c['y'] for c in l['cards'])>=430, l
     print('PASS: three mixed frames form a centered mosaic at desktop size', flush=True)
@@ -100,5 +104,19 @@ with sync_playwright() as pw:
     p.keyboard.press('Enter'); assert p.locator('#action[open]').count()==1
     p.keyboard.press('Escape')
     print('PASS: edit controls and frame history remain available',flush=True)
+    # A photo held at either side of the screen, and still gliding back, leaves the page as wide as the screen.
+    wide='()=>{const o=document.querySelector("#overview");return [document.documentElement.scrollWidth>innerWidth,/auto|scroll/.test(getComputedStyle(o).overflowX)&&o.scrollWidth>o.clientWidth]}'
+    for width,height in ((390,844),(1440,900)):
+        p.set_viewport_size({'width':width,'height':height}); before=layout()
+        for x in (width-2,2):
+            box=p.locator('.folioPhoto').first.bounding_box()
+            p.mouse.move(box['x']+box['width']/2,box['y']+min(box['height']/2,200)); p.mouse.down()
+            p.mouse.move(x,box['y']+min(box['height']/2,200),steps=6)
+            assert p.locator('.folioPhoto.lifted').count()==1
+            held=p.evaluate(wide)
+            p.keyboard.press('Escape'); landing=p.evaluate(wide); p.mouse.up()
+            assert held==landing==[False,False], (width,x,held,landing)
+        assert layout()['cards']==before['cards']
+    print('PASS: a photo held at the side does not widen the page',flush=True)
     assert not errors, errors
     browser.close()

@@ -1,0 +1,18 @@
+{
+  "id": "plasticCard",
+  "name": "Plastic card",
+  "category": "print",
+  "source": "https://cdn.standards.iteh.ai/samples/70483/16f04de1cda3494f9e12567b7d1aa541/ISO-IEC-7810-2019.pdf",
+  "ref": "ISO/IEC 7810:2019, ID-1",
+  "material": "plastic",
+  "color": "#f96a2c",
+  "shape": "card",
+  "style": "plastic",
+  "size": [85.6, 53.98, 0.76],
+  "opening": [85.6, 53.98],
+  "board": 0.76,
+  "corner": 3.18,
+  "aliases": ["gift card", "plastic card", "membership card", "loyalty card", "key card", "id card"],
+  "measured": "The standard gives 85.60 × 53.98 × 0.76 mm for ID-1 cards and corners of 2.88 to 3.48 mm.",
+  "estimated": "The 3.18 mm corner is the middle of the range. The edge is rounded by 0.1 mm and the surface is glossy."
+}
