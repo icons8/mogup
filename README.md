@@ -39,7 +39,7 @@
 
 Type what you want in the chat, like "Make me a keyring mockup" or "Turn the laptop by 12° and soften the shadow". It works
 with ChatGPT (through the [Codex CLI](https://developers.openai.com/codex/cli/)), Claude Code, Gemini, MiniMax or an API
-address of your own. [Some of them also make images](AGENT.md#another-model): you can generate a background, and your objects
+address of your own. [Some of them also make images](docs/AGENT.md#another-model): you can generate a background, and your objects
 and artwork stay as they are. The library, manual editing and export work without a connected model.
 
 - The library has 127 objects: packaging, bottles, mugs, stationery, business cards, badges, clothes, tote bags, phones,
@@ -159,12 +159,28 @@ desktop app in `native/desktop` is the same editor in Electron.
 | File | What's in it |
 | --- | --- |
 | [GUIDE.md](GUIDE.md) | The full user guide |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How the editor is put together and what's planned |
-| [MODELS.md](MODELS.md), [model-lab](model-lab/README.md) | How 3D models are made from drawings and sizes |
-| [AGENT.md](AGENT.md), [SCENE-CLI.md](SCENE-CLI.md) | How to connect AI models and command-line agents |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the editor is put together and what's planned |
+| [docs/MODELS.md](docs/MODELS.md), [model-lab](model-lab/README.md) | How 3D models are made from drawings and sizes |
+| [docs/AGENT.md](docs/AGENT.md), [docs/SCENE-CLI.md](docs/SCENE-CLI.md) | How to connect AI models and command-line agents |
 | [UPDATES.md](UPDATES.md) | Desktop builds and signed updates |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to run the tests and send a change |
+
+### Repository layout
+
+| Folder | What's in it |
+| --- | --- |
+| `assets` | Fonts, icons, light maps, compiled materials and model data of the editor |
+| `docs` | Documents for developers |
+| `dot-runtime` | The connection of a personal Dot |
+| `examples` | The example brand and the pictures of this page |
+| `i18n` | Translations of the interface |
+| `model-lab` | Sources and drawings of the 3D models |
+| `native` | The desktop app and its icon |
+| `pilot` | Ray tracing in Blender |
+| `qa`, `release` | Checks of single features and of releases |
+| `tests` | Node and browser tests of the editor |
+| `ui-kits` | The source of the chat field |
 
 ## Contributors
 

@@ -15,7 +15,7 @@ Mogup is a local editor. It has had no external security audit; the license (Apa
 - **Dictation.** With an OpenAI key set, a recording goes to OpenAI when you press the transcribe button. Without one, the
   browser's own speech recognition is used, and Chrome may send the sound to its recognition service.
 - **Dot.** The optional Dot connection goes through your own OpenAI tunnel and gives Dot access to the open frame after you
-  allow it ([DOT-INTEGRATION.md](DOT-INTEGRATION.md)). It needs a companion program that this repository does not install.
+  allow it ([docs/DOT-INTEGRATION.md](docs/DOT-INTEGRATION.md)). It needs a companion program that this repository does not install.
 - **Command-line profiles** (`MOGUP_CLI_PROFILES`) start the programs you list, as you. List only what you trust.
 - **Poly Haven.** The online search loads previews from `cdn.polyhaven.com`, and a chosen model or light map is downloaded
   from Poly Haven.

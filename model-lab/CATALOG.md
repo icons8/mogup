@@ -1,6 +1,6 @@
 # Mogup catalog
 
-[How to create your own model](../MODELS.md)
+[How to create your own model](../docs/MODELS.md)
 
 The previews show sample prints. The GLB files come without prints. Each row lists the data of the prototype and the assumptions made in the model.
 

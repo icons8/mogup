@@ -20,7 +20,7 @@ node server.mjs --codex   # the same, with your ChatGPT subscription through the
 
 ```sh
 (cd native/desktop && npm ci --ignore-scripts)   # needed by the tests of the desktop package
-node --test server.test.mjs                      # one file
+node --test tests/node/server.test.mjs           # one file
 node --test $(git ls-files '*.test.mjs' '*.test.cjs')   # all of them
 (cd model-lab && node test.cjs)                  # the models
 ```
@@ -35,15 +35,15 @@ If one of them fails for you, compare with a clean checkout before looking for t
 
 ### Browser tests
 
-The 32 `*_test.py` files in the root open the editor in Chrome with a temporary profile and never call a model. They need
-Google Chrome, Python 3, Playwright and Pillow. `inspector_layout_test.py` and `fonts_test.py` also start the server, so
-`node` must be in `PATH`.
+The files in `tests/browser` open the editor in Chrome with a temporary profile and never call a model. They need Google
+Chrome, Python 3, Playwright and Pillow. `inspector_layout_test.py` and `fonts_test.py` also start the server, so `node` must
+be in `PATH`.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install playwright pillow   # on Windows the program is .venv\Scripts\python
-.venv/bin/python case_menu_test.py                  # one test, the shortest
-for f in *_test.py; do .venv/bin/python "$f" || echo "FAILED $f"; done   # all of them
+.venv/bin/python tests/browser/case_menu_test.py    # one test, the shortest
+for f in tests/browser/*_test.py; do .venv/bin/python "$f" || echo "FAILED $f"; done   # all of them
 ```
 
 `playwright install` is not needed: the tests use the Chrome you have, and no window opens. Run them from the root of the

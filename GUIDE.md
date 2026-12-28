@@ -109,7 +109,7 @@ nutrition facts and barcode are there for the look only. Replace them with check
   is upright. In the chat: "Open the lid to 115 degrees".
 - **Vials** come in clear glass, frosted glass and ribbed plastic, 50 ml.
 - **Your own object.** Describe it in the chat: the shape, the material and at least one known size.
-  [MODELS.md](MODELS.md) explains what this can and cannot do.
+  [docs/MODELS.md](docs/MODELS.md) explains what this can and cannot do.
 - **Search Poly Haven** looks through the free [Poly Haven](https://polyhaven.com) models, all CC0, and downloads a GLB with 1K
   textures. It needs the local server and the network. The file is saved for use elsewhere: it is not added to the frame.
 
@@ -187,7 +187,7 @@ The message field is at the bottom of every screen. Click the model's name to ch
 - Attach photos or a video. The model gets the photos, or three frames of the video without sound.
 - Dictation fills in the field, so you can correct the text before sending.
 
-**No AI** mode covers the library, manual editing and short commands. [AGENT.md](AGENT.md) explains how to connect ChatGPT, Claude
+**No AI** mode covers the library, manual editing and short commands. [docs/AGENT.md](docs/AGENT.md) explains how to connect ChatGPT, Claude
 Code or your own API address and what each of them receives.
 
 ## Ray tracing
