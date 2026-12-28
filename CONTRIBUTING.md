@@ -70,7 +70,12 @@ the copied text on the page that opens and propose the change. Lines you leave o
 
 ## Pull requests
 
-- One change per pull request, with a test when it fixes a bug and a picture when it changes how something looks.
+- One change per pull request, on a branch from the latest `main`, with a test when it fixes a bug and a picture when it
+  changes how something looks.
+- A pull request needs an approval before it is merged. Only the two maintainers, @Eugenius-S and @flagman, may also commit to
+  `main` directly.
+- We use **Rebase and merge**: your commits go into `main` one by one and keep your name, so give each a clear message. If
+  someone wrote a commit with you, add a `Co-authored-by` line for them.
 - Generated files (`assets/filament-data.js`, `assets/composer.js`, `assets/products.js`, `model-lab/models/*.glb` and
   the like) are rebuilt with the script named in the nearest README, not edited by hand.
 - **Rights to materials.** Add only what you made yourself or what may be redistributed, including commercially. Name the
