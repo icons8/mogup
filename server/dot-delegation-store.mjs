@@ -3,7 +3,7 @@
 import {constants,openSync,fstatSync,closeSync,readFileSync,writeFileSync,renameSync,unlinkSync,fsyncSync} from 'node:fs'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import './mcp-contract.js'
+import '../mcp-contract.js'
 const {defaultDelegation,validDelegation}=globalThis.MogupMcpContract
 function setting(dir,name,initial,validate){
  const path=join(dir,name)

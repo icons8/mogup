@@ -4,11 +4,11 @@ import {randomUUID,createHash} from 'node:crypto'
 import {createPrivateHTTP} from '../dot-runtime/dot-v3-http.mjs'
 import {createDotService} from '../dot-runtime/dot-v3-service.mjs'
 import {createSceneHost} from '../dot-runtime/scene-mcp-host.mjs'
-import {files,mime,readStaticAsset} from '../static-assets.mjs'
+import {files,mime,readStaticAsset} from '../server/static-assets.mjs'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {localDelegationStore,localConnectionDisclosure} from '../dot-delegation-store.mjs'
+import {localDelegationStore,localConnectionDisclosure} from '../server/dot-delegation-store.mjs'
 const scratch=mkdtempSync(join(tmpdir(),'mogup-route-ui-'));const prefs=localDelegationStore(scratch),connection=localConnectionDisclosure(scratch);connection.save(true) // synthetic already-confirmed ordinary connection
 const {chromium}=await import(process.env.QA_PLAYWRIGHT||'playwright')
 const chrome=await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync']})

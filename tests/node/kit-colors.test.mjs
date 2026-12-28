@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const source=readFileSync(new URL('../../kit-colors.js',import.meta.url),'utf8')
+const source=readFileSync(new URL('../../src/kit-colors.js',import.meta.url),'utf8')
 const {oklch,kitRoles,kitRhythm,kitGoodsColor,kitGroundColor,lightnessOf}=new Function('products','surface','uploads',
   source+';return {oklch,kitRoles,kitRhythm,kitGoodsColor,kitGroundColor,lightnessOf}')({card90:{shape:'card'}},null,new Map())
 const kits={

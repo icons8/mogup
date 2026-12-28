@@ -24,7 +24,7 @@ test('the repository has no Russian text', t => {
   assert.deepEqual(found, [])
 })
 test('every message key used in the interface is in the English dictionary, and no key is left over', () => {
-  const sources = [...readdirSync(root).filter(name => name.endsWith('.js') && name !== 'i18n.js'), 'ui-kits/StudioComposer.jsx']
+  const sources = ['mcp-contract.js', ...readdirSync(new URL('src/', root)).filter(name => name.endsWith('.js') && name !== 'i18n.js').map(name => 'src/' + name), 'ui-kits/StudioComposer.jsx']
   const used = new Set([...read('index.html').matchAll(/data-i18n-label="([^"]+)"/g)].map(match => match[1])), missing = []
   for (const file of sources) for (const [, key] of read(file).matchAll(/\b(?:tr|english)\('([^']*)'/g)) {
     used.add(key)
@@ -48,7 +48,7 @@ test('other dictionaries translate known keys and keep their parameters', () => 
   }
 })
 test('every model has its size in the dictionary, and a sketch of the agent names its parts with known words', () => {
-  const code = ['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read)
+  const code = ['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read)
   const {products, readDesign} = Function('window', [...code, 'const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}\nreturn {products, readDesign}'].join('\n'))(globalThis)
   assert.deepEqual(Object.keys(products).filter(id => !Object.hasOwn(english.dictionaries.en.sizes, id)), [])
   const known = new Set(Object.values(products).flatMap(p => p.parts || []))
@@ -60,9 +60,9 @@ test('every model has its size in the dictionary, and a sketch of the agent name
   assert.deepEqual(sketches.flatMap(p => p.parts || []).filter(name => !known.has(name)), [])
 })
 test('the part names of everything the agent can build are translated', () => {
-  const lists = [...read('products.js').matchAll(/\bparts: (\['[^\]]*\])/g)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(n => n[1]))
+  const lists = [...read('src/products.js').matchAll(/\bparts: (\['[^\]]*\])/g)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(n => n[1]))
   // The part names of the catalog are in the list as a whole, others are named in translate.js.
-  const own = read('flow.js').match(/^  parts\[p\.id\]=[^]*?\n  if /m)[0] + read('translate.js').match(/^const interfaceNames = [^]*?\n\}\)\(\)/m)[0]
+  const own = read('src/flow.js').match(/^  parts\[p\.id\]=[^]*?\n  if /m)[0] + read('src/translate.js').match(/^const interfaceNames = [^]*?\n\}\)\(\)/m)[0]
   const listed = new Set([...[...own.matchAll(/'([^']+)'/g)].map(m => m[1]), ...JSON.stringify(readdirSync(new URL('model-lab/products/', root)).filter(f => f.endsWith('.json')).map(f => JSON.parse(read('model-lab/products/' + f)).parts || [])).match(/[^"[\],]+/g)])
   assert(lists.includes('Trim'))
   assert.deepEqual(lists.filter(name => !listed.has(name)), [])

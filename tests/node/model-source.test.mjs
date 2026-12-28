@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 // A new model is accepted only with a real source: a page the agent opened, or dimensions from the person.
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const {readDesign, sourcedDesign, statedLengths, englishRequest, designDimensions, guide} = Function(
-  ['romanize.js', 'russian-requests.js', 'assets/geometry.js', 'assets/products.js', 'products.js'].map(read).join('\n') +
+  ['src/romanize.js', 'src/russian-requests.js', 'assets/geometry.js', 'assets/products.js', 'src/products.js'].map(read).join('\n') +
   '\nreturn {readDesign, sourcedDesign, statedLengths, englishRequest, designDimensions, guide:modelGuide}')()
 const glass = (more = {}) => ({name:'Tumbler', shape:'cup', material:'glass', profile:[[32,0],[35,4],[47,124]], print:[15,105], wall:2.5, base:7, ...more})
 const box = (more = {}) => ({name:'Mailer', shape:'box', style:'mailer', size:[200,80,150], seam:10, ...more})

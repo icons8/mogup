@@ -1,4 +1,4 @@
-"""Local pilot only. Launch MOGUP_TEST=1 ./pilot.command --remote-debugging-port=19386."""
+"""Local pilot only. Launch MOGUP_TEST=1 pilot/pilot.command --remote-debugging-port=19386."""
 from pathlib import Path
 import base64, subprocess, sys, time
 from playwright.sync_api import sync_playwright

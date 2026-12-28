@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import english from '../../qa/english.cjs'
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
-const load = globals => Function(...Object.keys(globals), read('export.js') + '\nreturn {exportLimit, exportSize, enlarged, claimCanvas, pngSize}')(...Object.values(globals))
+const load = globals => Function(...Object.keys(globals), read('src/export.js') + '\nreturn {exportLimit, exportSize, enlarged, claimCanvas, pngSize}')(...Object.values(globals))
 const {exportLimit, exportSize, pngSize} = load({tr: english.tr})
 
 test('the largest file follows memory, the renderer and the graphics card', () => {
@@ -47,7 +47,7 @@ test('the size of a PNG is read from the file itself', async () => {
   assert.deepEqual(await pngSize(new Blob([head])), {w: 8192, h: 5459})
 })
 test('the margin of a tile follows ambient occlusion within a limit of tiles, and in a close-up the radius shrinks', () => {
-  const studio = read('studio.js'), start = studio.indexOf('function exportTiles')
+  const studio = read('src/studio.js'), start = studio.indexOf('function exportTiles')
   assert.notEqual(start, -1, 'the margin does not follow the size of the picture')
   const exportTiles = Function(studio.slice(start, studio.indexOf('function exportSubject')) + '\nreturn exportTiles')()
   // An ordinary frame keeps its tiles and its shading.
@@ -64,7 +64,7 @@ test('the margin of a tile follows ambient occlusion within a limit of tiles, an
   }
 })
 test('an export gives ambient occlusion its usual radius back, even after a failure', () => {
-  const studio = read('studio.js')
+  const studio = read('src/studio.js')
   const source = studio.slice(studio.indexOf('function exportTiles'), studio.indexOf('// Project short sections of the handle'))
   const context = new Proxy({canvas: {}, getImageData: () => ({data: []})}, {get: (o, k) => o[k] ?? (() => ({addColorStop() {}})), set: () => true})
   for (const fails of [false, true]) {

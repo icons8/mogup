@@ -6,11 +6,11 @@ const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'ut
 const cut = (text, a, b) => { const i = text.indexOf(a), j = text.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return text.slice(i, j) }
 const {products, textureSize, pressSize, inkOnMetal, setMetal} = Function(`
   const rad = Math.PI / 180, bubbleReliefActive = () => false
-  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}
-  ${['fine-paper', 'packaging-finishes', 'any-material', 'catalog-finishes'].map(f => read(f + '.js')).join('\n')}
-  ${cut(read('studio.js'), 'let inkDeviceEdge', '// Artwork coordinates are logical')}
+  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('src/products.js')}
+  ${['fine-paper', 'packaging-finishes', 'any-material', 'catalog-finishes'].map(f => read('src/' + f + '.js')).join('\n')}
+  ${cut(read('src/studio.js'), 'let inkDeviceEdge', '// Artwork coordinates are logical')}
   const printScale = () => 1, printWindow = () => ({height: 1152 * 2048 / 864})
-  ${cut(read('print-finish.js'), 'function surfaceLayerKeys', 'function pressMap').replace(/function pressSpan[\s\S]*?\n}/, 'const pressSpan = o => o.span')}
+  ${cut(read('src/print-finish.js'), 'function surfaceLayerKeys', 'function pressMap').replace(/function pressSpan[\s\S]*?\n}/, 'const pressSpan = o => o.span')}
   return {products, textureSize, pressSize, inkOnMetal, setMetal}`)()
 const item = (span, thin) => ({kind: 'penMetal', span, logo: 'x', layers: {logo: {press: {v: 1, depth: .05, ...(thin && {thin})}}}})
 
@@ -50,9 +50,9 @@ test('ink on soft plastic of a new scene is lit, so its edge shows', () => {
 })
 test('a click on Matte, Satin or Gloss keeps the print, Metal and a new color, artwork or logo paint it again', () => {
   // The whole print goes to the graphics card when this stamp changes: a third of a second on a cup.
-  const finishes = Function(`${cut(read('app.js'), 'const finishes = [', 'function finishChoices')}return finishes`)()
+  const finishes = Function(`${cut(read('src/app.js'), 'const finishes = [', 'function finishChoices')}return finishes`)()
   const stamp = Function('o', 'inkOnMetal', `const fontLoads = 0, stock = false, label = undefined, darkGlassInk = new Map, liveFilm = () => false, extraKeys = () => []
-    ${cut(read('renderer.js'), 'const stamp = JSON.stringify([\n', '// Paging a stack')}return stamp`)
+    ${cut(read('src/renderer.js'), 'const stamp = JSON.stringify([\n', '// Paging a stack')}return stamp`)
   const click = (name, change) => { const [, gloss, metal] = finishes.find(f => f[0] === name)
     return stamp({...item([1, 1], 1), color: '#ffffff', ink: '#000000', art: 'a', gloss, metal, ...change}, inkOnMetal) }
   const matte = click('Matte')

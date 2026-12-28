@@ -1,7 +1,7 @@
 // Two original unit-area strip-light responses. Preconvolve once with Mogup's
 // existing GGX/SH environment filter. Studio artwork is not read or copied.
 import fs from 'node:fs';import vm from 'node:vm';
-const c=vm.createContext({});vm.runInContext(fs.readFileSync('hdri-filter.js','utf8'),c);
+const c=vm.createContext({});vm.runInContext(fs.readFileSync('src/hdri-filter.js','utf8'),c);
 const basis=[];
 for(const width of [.15,.51]){
  const w=320,h=160,data=new Float32Array(w*h*4);

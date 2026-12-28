@@ -2,7 +2,7 @@
 // handing streams to protocol. Production pins are owned by trusted local manager.
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {verifiedStream} from '../../dot-stream.mjs'
+import {verifiedStream} from '../../server/dot-stream.mjs'
 export function launchRelay(executable,mode,socket,requirement){
  const p=spawn(executable,requirement===null?[mode,socket]:[mode,socket,requirement],{stdio:['pipe','pipe','pipe'],env:{PATH:'/usr/bin:/bin'}})
  const lines=createInterface({input:p.stderr})

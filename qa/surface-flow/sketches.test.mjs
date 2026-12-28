@@ -6,13 +6,13 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, products, productScale, openingOf, foldAngle, partPlaces, apartOf, setParts, setFold, readDesign, sourcedDesign, designDimensions} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
-  grab('surface-decals.js', 'canPlaceOnFace'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)),
+  grab('src/surface-decals.js', 'canPlaceOnFace'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device`,
-  read('surface-flow.js'), 'const restHeight = () => 0, settle = () => {}', ...['setParts', 'setFold'].map(n => grab('studio.js', n)),
+  read('src/surface-flow.js'), 'const restHeight = () => 0, settle = () => {}', ...['setParts', 'setFold'].map(n => grab('src/studio.js', n)),
   'return {T, buildObject, products, productScale, openingOf, foldAngle, partPlaces, apartOf, setParts, setFold, readDesign, sourcedDesign, designDimensions}',
 ].join('\n'))(globalThis)
 
@@ -118,7 +118,7 @@ test('a new box has no seam around its walls and lies on its base', () => {
   const text = 'a box 240 × 160 × 90 mm'
   const layout = Function('products', 'productScale', 'scene', `const designs = [], tones = {}, samples = [], productScene = () => scene
     const styleSample = () => {}, setMaterialColor = styleSample, startFinePaper = styleSample, standDesign = styleSample
-    ${grab('flow.js', 'layBox')}\n${grab('flow.js', 'addDesign')}\nreturn addDesign`)
+    ${grab('src/flow.js', 'layBox')}\n${grab('src/flow.js', 'addDesign')}\nreturn addDesign`)
   for (const style of ['mailer', 'lid', 'tuck']) {
     const {design: p} = sourcedDesign({name: 'Box', shape: 'box', style, size: [240, 160, 90], seam: 3}, {text})
     const o = {}, scene = {items: [o]}, k = productScale(p)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
 // The editor files are plain browser scripts. Only the checks run here: they do not touch the frame.
-const {actions, ru} = Function('tr', `${read('romanize.js')}\n${read('russian-requests.js')}\n${read('scene-actions.js')}
+const {actions, ru} = Function('tr', `${read('src/romanize.js')}\n${read('src/russian-requests.js')}\n${read('src/scene-actions.js')}
   const letters = {}
   for (let i = 0x410; i < 0x450; i++) letters[romanize(String.fromCharCode(i))] ??= String.fromCharCode(i)
   const ru = text => text.replace(/SCH|SH|CH|ZH|YU|YA|[A-Z]/g, part => letters[part] ?? part)
@@ -97,7 +97,7 @@ test('discarding runs alone, and a point limits commands to one object', () => {
   assert.throws(() => plan('scene_set_light', {power: 90}, 'x', {x: 1}), /clearThePointToChange/)
 })
 test('the nutrition values are described in the order the label prints them', () => {
-  const [, order] = read('back-label.js').match(/const \[([\w,]+)\]=d\.facts/)
+  const [, order] = read('src/back-label.js').match(/const \[([\w,]+)\]=d\.facts/)
   assert.equal(order, 'kcal,fat,carbs,protein,portion')
   assert.match(actions.tools.find(t => t.name === 'scene_set_back_label').description, /\[kcal, fat g, carbohydrate g, protein g, serving/)
 })

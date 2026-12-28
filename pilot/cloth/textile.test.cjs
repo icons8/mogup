@@ -1,5 +1,5 @@
 const {test}=require('node:test'),A=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs')
-const {clothArgs,clothTile,selectTextile,clearTextile,textilePresets}=require('../../cloth-finishes.js')
+const {clothArgs,clothTile,selectTextile,clearTextile,textilePresets}=require('../../src/cloth-finishes.js')
 function item(id){const o={color:'#567890',kind:'toteCotton'};selectTextile(o,id);return o}
 const hash=t=>crypto.createHash('sha256').update(t.data).digest('hex')
 test('five drafts produce distinct mip-ready tiles without albedo or illumination baked in',()=>{
@@ -23,7 +23,7 @@ test('opt-in accepts finite authoring ranges; clearing cannot mutate labels or b
 })
 test('calibrated textile charts cover actual print and non-print groups on both real tote meshes and the clothes, independent of paper',()=>{
  const vm=require('node:vm'),ctx=vm.createContext({console,atob,AbortController,structuredClone})
- for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','products.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
+ for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','src/products.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
  for(const id of ['toteCotton','toteCanvas','teeClassic','polo','sweatshirt','hoodie']){
  const res=JSON.parse(vm.runInContext("JSON.stringify((()=>{const spec=products['"+id+"'],g=buildProduct(spec),q=g.children[0].geometry,uv=q.userData.clothMM,u=q.attributes.uv.array;return {s:spec.opening,dx:Math.max(...uv.filter((q,i)=>i%2===0))-Math.min(...uv.filter((q,i)=>i%2===0)),dy:Math.max(...uv.filter((q,i)=>i%2===1))-Math.min(...uv.filter((q,i)=>i%2===1)),sizes:g.children.map(c=>c.geometry.userData.clothMM?.length===2*c.geometry.attributes.position.count),inkUV:Math.max(...u)-Math.min(...u)}})())",ctx))
  A.ok(res.sizes.every(Boolean));for(const [value,mm] of [[res.dx,res.s[0]],[res.dy,res.s[1]],[res.inkUV,1]])A.ok(Math.abs(value-mm)<=mm*1e-3,id+' '+value)
@@ -37,7 +37,7 @@ test('strict pigment contract: yarn and nap cannot recolour the base or print',(
 })
 
 test('public textiles are exactly the qualified recipes; legacy felt remains opt-in',()=>{
- const {textileAvailable,activeTextileId,textileReadyIds}=require('../../cloth-finishes.js')
+ const {textileAvailable,activeTextileId,textileReadyIds}=require('../../src/cloth-finishes.js')
  const ids=()=>Object.keys(textilePresets).filter(textileAvailable).sort()
  A.deepEqual(ids(),['jersey','linen','satin','knit','pique','sportMesh','velour','wool','plush','stretch','microMesh','twill'].sort())
  A.deepEqual([...textileReadyIds].sort(),ids());const o=item('felt');A.equal(activeTextileId(o),null);A.equal(o.textileId,'felt')

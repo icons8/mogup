@@ -4,8 +4,8 @@ import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
 import {webcrypto} from 'node:crypto'
 import english from '../../qa/english.cjs'
-import '../../romanize.js'
-import '../../russian-requests.js'
+import '../../src/romanize.js'
+import '../../src/russian-requests.js'
 const code = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
 
 // A generation asked for in the chat, on a graphics card that can stop at an exact moment.
@@ -49,8 +49,8 @@ function bench({dieAt, framing = true, print = true, edit, rename, meanwhile, la
     },
   })
   context.window = context
-  vm.runInContext(code('shoot.js'), context)
-  vm.runInContext(code('dot-generation.js'), context)
+  vm.runInContext(code('src/shoot.js'), context)
+  vm.runInContext(code('src/dot-generation.js'), context)
   Object.assign(context, {shootProducts: () => [], shootFloating: () => false, shootKey: () => 'key',
     // The guide is on canvases that a stopped card empties, so nothing matches it any more.
     matchesFraming(image, {outline}) {

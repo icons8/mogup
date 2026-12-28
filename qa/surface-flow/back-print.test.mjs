@@ -5,19 +5,19 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([^\\n]*}$|function ${name}\\([\\s\\S]*?\\n}`, 'm'))[0]
 const line = (f, start) => read(f).split('\n').find(l => l.startsWith(start))
-const swiss = read('swiss.js')
+const swiss = read('src/swiss.js')
 const L = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)), grab('surface-decals.js', 'anchorPoint'),
-  ...['mogupGreen', 'mogupOrange', 'mogupBlack', 'mogupAccent', 'mogupWhite', 'savedMogup'].map(n => line('app.js', `const ${n} =`)),
-  read('flow.js').match(/const tones = {[\s\S]*?\n}/)[0], line('stickers.js', 'const isRearMark ='),
-  swiss.slice(0, swiss.indexOf('const swissSymbols')), grab('flow.js', 'isSampleText'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)), grab('src/surface-decals.js', 'anchorPoint'),
+  ...['mogupGreen', 'mogupOrange', 'mogupBlack', 'mogupAccent', 'mogupWhite', 'savedMogup'].map(n => line('src/app.js', `const ${n} =`)),
+  read('src/flow.js').match(/const tones = {[\s\S]*?\n}/)[0], line('src/stickers.js', 'const isRearMark ='),
+  swiss.slice(0, swiss.indexOf('const swissSymbols')), grab('src/flow.js', 'isSampleText'),
   // The sizes of the prints are those the app measures.
   `const flatModel = () => false, retiredModels = {}, formats = {}, headlineFont = 'head', copy = structuredClone, layerStretch = () => 1, unmeasuredSamples = null
   const isMogupMark = id => [mogupBlack, mogupAccent, mogupWhite, ...swissMarks[0]].includes(id), transform = (x, y) => ({x, y, sx: 1, sy: 1, angle: 0, locked: true})
   const textStyle = (o, key) => o.layers[key], extraKeys = o => Object.keys(o.layers).filter(k => k.startsWith('print')), isDevice = () => false
   const dimensions = () => [450, 108.7], blockText = () => [392, 292]`,
-  ...['sampleInk', 'coverAnchor', 'backAnchor', 'stylePrintSample'].map(n => grab('swiss.js', n)), grab('app.js', 'setMaterialColor'),
+  ...['sampleInk', 'coverAnchor', 'backAnchor', 'stylePrintSample'].map(n => grab('src/swiss.js', n)), grab('src/app.js', 'setMaterialColor'),
   'return {T, products, buildObject, anchorPoint, stylePrintSample, setMaterialColor, tones, swissMarks, mogupBlack, dimensions}',
 ].join('\n'))(globalThis), {T, tones} = L
 
@@ -76,11 +76,11 @@ test('the card with a chip and the open brochure keep the prints they had', () =
   assert.deepEqual([o.print4, o.layers.print5.color], before)
 })
 test('every kind has one print of its own: a second case would never run', () => {
-  const kinds = [...grab('swiss.js', 'stylePrintSample').matchAll(/^    case '(\w+)':/gm)].map(m => m[1])
+  const kinds = [...grab('src/swiss.js', 'stylePrintSample').matchAll(/^    case '(\w+)':/gm)].map(m => m[1])
   assert.deepEqual(kinds.filter((k, i) => kinds.indexOf(k) !== i), [])
 })
 test('every kind with a print has it on the front, not on the back alone', () => {
-  const kinds = [...grab('swiss.js', 'stylePrintSample').matchAll(/^    case '(\w+)':/gm)].map(m => m[1]).filter(k => L.products[k])
+  const kinds = [...grab('src/swiss.js', 'stylePrintSample').matchAll(/^    case '(\w+)':/gm)].map(m => m[1]).filter(k => L.products[k])
   for (const kind of ['swingTag', 'plasticCard', 'magazineA4', 'stickerSquare', 'boxPizza']) assert(kinds.includes(kind), kind)
   // The lone mark is all the print of the small molded things.
   const bare = kinds.filter(kind => {

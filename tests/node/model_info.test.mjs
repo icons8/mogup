@@ -8,7 +8,7 @@ const {sizes} = english.dictionaries.en
 // A held model waits in model-lab with its size line ready.
 const held = readdirSync(new URL('../../model-lab/products/', import.meta.url)).filter(name => name.endsWith('.json'))
   .map(name => JSON.parse(read('model-lab/products/' + name))).filter(p => p.held).map(p => p.id)
-const code = read('app.js').match(/^function modelInfo\([\s\S]*?^}/m)[0]
+const code = read('src/app.js').match(/^function modelInfo\([\s\S]*?^}/m)[0]
 const info = Function('tr', 'modelSize', 'esc', 'sceneGroup', code + '\nreturn modelInfo')(
   english.tr, english.modelSize, String, (key, label, glyph, ...content) => content.join(''))
 

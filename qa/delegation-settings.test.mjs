@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {localDelegationStore,localConnectionDisclosure} from '../dot-delegation-store.mjs'
+import {localDelegationStore,localConnectionDisclosure} from '../server/dot-delegation-store.mjs'
 import {createDotService} from '../dot-runtime/dot-v3-service.mjs'
 const initial={enabled:false,model:'gpt-6.2-astra',effort:'ultra'}
 test('new profile is OFF with first-choice Astra 6.2 Ultra; toggle, select, cold reopen and explicit OFF persist; different local profile unaffected',t=>{

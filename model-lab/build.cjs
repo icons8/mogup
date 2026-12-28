@@ -4,7 +4,7 @@ const fs = require('node:fs'),
 process.chdir(__dirname)
 const code = (...names) => names.map((f) => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n')).join('\n')
 const { buildProduct, T } = Function(
-  code('../assets/geometry.js', '../assets/garments.js', '../products.js') + ';return {buildProduct,T}',
+  code('../assets/geometry.js', '../assets/garments.js', '../src/products.js') + ';return {buildProduct,T}',
 )()
 function glb(p, group) {
   const chunks = [],

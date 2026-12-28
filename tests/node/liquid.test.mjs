@@ -6,8 +6,8 @@ import vm from 'node:vm'
 import {randomUUID} from 'node:crypto'
 const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8')
 const {T, products, vialFinishes, productScale, readDesign, takesLiquid, wetVessel, openGlass, wideJar, liquidSpec, liquidPool, liquidSurface, liquidRoom, liquidWalls, vesselLens, radiusAt} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js', 'liquid.js'].map(read),
-  read('pilot-scenes.js').match(/const vialFinishes=.*/)[0], read('pilot-scenes.js').match(/function vessel\([\s\S]*?\n}/)[0],
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js', 'src/liquid.js'].map(read),
+  read('src/pilot-scenes.js').match(/const vialFinishes=.*/)[0], read('src/pilot-scenes.js').match(/function vessel\([\s\S]*?\n}/)[0],
   `for (const kind in vialFinishes) products[kind] ??= {...products.ampoule, id: kind}
   return {T, products, vialFinishes, productScale, readDesign, takesLiquid, wetVessel, openGlass, wideJar, liquidSpec, liquidPool, liquidSurface, liquidRoom, liquidWalls, vesselLens, radiusAt}`,
 ].join('\n'))(globalThis)
@@ -92,8 +92,8 @@ test('Dot edits a vessel with liquid and leaves the liquid alone', () => {
     crypto: {randomUUID}, page: 'editor', project: {}, frameVisit: 1, mcpSceneMutationStamp: 0, looks: {}, lightPreset: () => ({}), shadowSoftness: () => 50, shadowFade: () => 20, drag: false, gesture: false, angleDrag: false,
     copy: structuredClone, record() {}, redraw() {}, agentPatch: (s, o, fields) => Object.assign(o || s, fields), products,
     cur: {undo: [], s: {name: 'Frame', w: 100, h: 100, mode: 'studio', ground: '#ffffff', items: [{...item('cupGlass', liquid), color: '#abcdef', yaw: 0}]}}})
-  vm.runInContext(read('packaging-finishes.js').match(/const metalSleeps=[\s\S]*?\nconst metalOf=.*/)[0], ctx)
-  for (const file of ['mcp-contract.js', 'mcp-scene-editor.js']) vm.runInContext(read(file), ctx)
+  vm.runInContext(read('src/packaging-finishes.js').match(/const metalSleeps=[\s\S]*?\nconst metalOf=.*/)[0], ctx)
+  for (const file of ['mcp-contract.js', 'src/mcp-scene-editor.js']) vm.runInContext(read(file), ctx)
   const {document} = call('select', {}).value
   call('grant', {document, write: true})
   let {revision} = call('scene_summary', {}).value
@@ -122,10 +122,10 @@ test('the final render moves the background for new scenes and for liquid only',
   const rim = (more, fresh) => !!vesselLens(item('ampoule', more), jar, stand(), fresh)?.rim
   assert.deepEqual([rim({liquid: true}, true), rim({liquid: true}, false), rim({}, true)], [true, false, false])
   assert.equal(vesselLens(item('ampoule', {glass: false}), liquidSpec(item('ampoule')), stand(), true), null)
-  assert.match(read('final.js'), /finalModel\(m,Math\.max\(width,height\),rig,s\.colorView==='neutral'\)/)
+  assert.match(read('src/final.js'), /finalModel\(m,Math\.max\(width,height\),rig,s\.colorView==='neutral'\)/)
 })
 test('the render draws open glass and a glass case like the editor in new scenes only', () => {
-  const final = read('final.js'), cycles = read('pilot/cycles.py')
+  const final = read('src/final.js'), cycles = read('pilot/cycles.py')
   // cycles.py knows a new scene by the strength of its map.
   assert.match(final, /s\.colorView==='neutral'\?\{floorBelow:true,mapLight:\(s\.iblPower\?\?100\)\/100\}:\{\}/)
   assert.match(cycles, /def opened\(lens\): return lens\.get\('rim'\) and 'mapLight' in s and not s\.get\('alpha'\)/)
@@ -135,7 +135,7 @@ test('the render draws open glass and a glass case like the editor in new scenes
   assert.match(cycles, /level=lens\.get\('level'\)/)
 })
 test('the editor traces the liquid of an open glass once and blurs no plain color', () => {
-  const mat = read('assets/glass.mat'), renderer = read('renderer.js')
+  const mat = read('assets/glass.mat'), renderer = read('src/renderer.js')
   // Sixteen taps of one color give that color: the ring is for a scene or a photo behind the glass.
   assert.match(mat, /if\(filled && soaked>0\. && materialParams\.sources\.x\+materialParams\.sources\.y>0\.\)/)
   // The outer wall writes depth, so the inner one goes after it. Without depth the old order stays.
@@ -143,7 +143,7 @@ test('the editor traces the liquid of an open glass once and blurs no plain colo
   assert.match(renderer, /m\.setDepthWrite\(!!open && transmitLight\)/)
 })
 test('an empty vessel with a sloped wall is drawn by the glass of the liquid, the others by the plain one', () => {
-  const renderer = read('renderer.js'), rule = renderer.match(/const turned=.*/)[0], mouth = renderer.match(/setFloatParameter\('mouth', (.*)\)\n/)[1]
+  const renderer = read('src/renderer.js'), rule = renderer.match(/const turned=.*/)[0], mouth = renderer.match(/setFloatParameter\('mouth', (.*)\)\n/)[1]
   const value = Function('item', 'spec', 'sceneTone', 'openGlass', 'wideJar', 'f', `${rule};return ${mouth}`)
   const sloped = kind => Math.abs(value(item(kind), liquidSpec(item(kind)), () => 'PBR_NEUTRAL', openGlass, wideJar)) === 2
   for (const kind of vessels) {
@@ -164,11 +164,11 @@ test('a ray in the corner of the glass bends at the nearer of the wall and the f
 })
 
 test('the glass programs come out of the built-in text byte for byte', () => {
-  const {unpack, programs} = Function(read('world-rim.js').match(/^const unpack = .*$/m)[0] + '\n' + read('assets/glass.js') + '\nreturn {unpack, programs: {glassData, wetGlassData}}')()
+  const {unpack, programs} = Function(read('src/world-rim.js').match(/^const unpack = .*$/m)[0] + '\n' + read('assets/glass.js') + '\nreturn {unpack, programs: {glassData, wetGlassData}}')()
   for (const [name, text] of Object.entries(programs)) {
     const bytes = unpack(text)
     assert.ok(bytes.length > 1e5, name)
     assert.ok(Buffer.from(bytes).equals(Buffer.from(text, 'base64')), name)
   }
-  assert.doesNotMatch(read('renderer.js'), /atob\(/)
+  assert.doesNotMatch(read('src/renderer.js'), /atob\(/)
 })

@@ -487,7 +487,7 @@ async function readPdfBrand(pages, active) {
   if(!file) return
   const doc=await loadPdf(file,null,1)
   try {
-    const {OPS}=await import('./assets/pdf.min.mjs'), layers=await doc.getOptionalContentConfig(), read=[]
+    const {OPS}=await import('../assets/pdf.min.mjs'), layers=await doc.getOptionalContentConfig(), read=[]
     for(const page of pages) {
       const source=await doc.getPage(page.n), ops=await source.getOperatorList()
       if(!active()) return

@@ -1,5 +1,5 @@
 // Rebuilds assets/google-fonts.js, the list of Google Fonts that ships with Mogup, by popularity:
-//   node google-fonts-catalog.mjs
+//   node server/google-fonts-catalog.mjs
 // One font is "name|category|weights/italic weights|c", where 4 is the weight 400 and c marks Cyrillic letters.
 import { writeFile } from 'node:fs/promises'
 
@@ -12,6 +12,6 @@ const rows = list.filter(f => f.isOpenSource && /^[A-Za-z0-9 ]{1,60}$/.test(f.fa
   return [f.family, f.category, digits('') + '/' + digits('i'), f.subsets.includes('cyrillic') ? 'c' : ''].join('|')
 })
 if (rows.length < 1500) throw Error('The list of Google Fonts is too short: ' + rows.length)
-await writeFile(new URL('assets/google-fonts.js', import.meta.url),
+await writeFile(new URL('../assets/google-fonts.js', import.meta.url),
   '// Made by google-fonts-catalog.mjs from https://fonts.google.com/metadata/fonts\nconst googleFontRows = `' + rows.join('\n') + '`.split("\\n")\n')
 console.log(rows.length + ' fonts')

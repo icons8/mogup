@@ -8,7 +8,7 @@ const {products, newPaper, paperStack, sheetBends, sheetBent, buildPaper, paperT
   ${read('assets/geometry.js')}
   ${read('assets/garments.js')}
   ${read('assets/products.js')}
-  ${read('products.js')}
+  ${read('src/products.js')}
   return {products, newPaper, paperStack, sheetBends, sheetBent, buildPaper, paperTop, productScale, T}
 `)()
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} instead of ${b}`)
@@ -21,14 +21,14 @@ test('new cards are 0.38 mm, flyers 0.15 mm, and other products have no paper', 
 })
 
 test('a flat print from the first screen carries the same paper as a new one, ready sets keep the old model', () => {
-  const flow = read('flow.js'), old = p => ({items: [{kind: p.id}]})
+  const flow = read('src/flow.js'), old = p => ({items: [{kind: p.id}]})
   const loop = /^for \(const p of Object\.values\(products\)\) \{\n.*?^\}/ms.exec(flow)[0]
   const samples = Function('products', 'newPaper', 'productScene', 'samples', loop + '\nreturn samples')(products, newPaper, old, [])
   assert.deepEqual(samples.map(s => s.items[0]), Object.keys(products).map(kind => ({kind, ...newPaper(kind)})))
   assert.ok(samples.filter(s => paperStack(s.items[0])?.sheets === 1).length >= 11)
   // Sets take their objects straight from productScene.
   const parts = [/^function productScene\(.*?^}/ms, /^function deskSet\(.*?^}/ms].map(part => part.exec(flow)[0])
-  for (const code of [...parts, read('stationery-sets.js')]) assert.doesNotMatch(code, /newPaper|\bsheets:/)
+  for (const code of [...parts, read('src/stationery-sets.js')]) assert.doesNotMatch(code, /newPaper|\bsheets:/)
 })
 
 test('a saved card without paper keeps the old model, wrong numbers stay in range', () => {

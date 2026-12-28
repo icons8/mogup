@@ -6,12 +6,12 @@ const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([^\\n]*}$|function ${name}\\([\\s\\S]*?\\n}`, 'm'))[0]
 const line = (f, name) => read(f).match(new RegExp(`^const ${name} = .*$`, 'm'))[0]
 const code = [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject', 'transform', 'freshLayers', 'restretch', 'turnLayer'].map(n => grab('studio.js', n)),
-  ...['extraKeys', 'layerKeys', 'wallStretch', 'layerStretch'].map(n => line('studio.js', n)), line('stickers.js', 'isRearMark'),
-  ...['canPlaceOnFace', 'faceAnchor', 'anchorPoint', 'anchorUV', 'singlePrintFaces', 'printFaceHit', 'setFace'].map(n => grab('surface-decals.js', n)),
-  grab('editing.js', 'printMesh'), grab('editing.js', 'printedPoint'), grab('editing.js', 'surfaceWorld'), grab('renderer.js', 'flexibleSheet'), grab('swiss.js', 'coverAnchor'),
-  ...['isSampleText', 'clearSampleText', 'samplePlace', 'clearSample', 'takePlace', 'nextPrint', 'printLayer', 'addPrint'].map(n => grab('flow.js', n)),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject', 'transform', 'freshLayers', 'restretch', 'turnLayer'].map(n => grab('src/studio.js', n)),
+  ...['extraKeys', 'layerKeys', 'wallStretch', 'layerStretch'].map(n => line('src/studio.js', n)), line('src/stickers.js', 'isRearMark'),
+  ...['canPlaceOnFace', 'faceAnchor', 'anchorPoint', 'anchorUV', 'singlePrintFaces', 'printFaceHit', 'setFace'].map(n => grab('src/surface-decals.js', n)),
+  grab('src/editing.js', 'printMesh'), grab('src/editing.js', 'printedPoint'), grab('src/editing.js', 'surfaceWorld'), grab('src/renderer.js', 'flexibleSheet'), grab('src/swiss.js', 'coverAnchor'),
+  ...['isSampleText', 'clearSampleText', 'samplePlace', 'clearSample', 'takePlace', 'nextPrint', 'printLayer', 'addPrint'].map(n => grab('src/flow.js', n)),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = [], uploads = new Map([['mine', {}], ['next', {}]])
   let obj = 0, adding, panel, tool, selected, steps = 0
   const bound = (n, a, b) => Math.min(b, Math.max(a, n)), dlg = {close() {}}, tr = id => id, kit = () => ['mine', 'next'], project = {}
@@ -20,7 +20,7 @@ const code = [
   const dimensions = () => [300, 200]
   function rotate(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return {x: x*c-y*s, y: x*s+y*c} }
   const camera = new T.PerspectiveCamera(32, 1.25, .1, 100)`,
-  read('surface-flow.js'), read('surface-move.js'),
+  read('src/surface-flow.js'), read('src/surface-move.js'),
   `return {T, products, models, buildObject, addPrint, samplePlace, clearSampleText, coverAnchor, faceAnchor, sameSide, printWindow, printScale, camera,
     get steps() { return steps }}`,
 ].join('\n')

@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import test from 'node:test'
 const r=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8')
 test('angular world banks: finite SH and 6 valid HDR faces, base KTX untouched, no material or alpha alteration',()=>{
-  const {map,mix}=new Function('const studioMaps={};'+r('assets/atelier-ibl.js')+'\n'+r('assets/world-rim-basis.js')+'\n'+r('world-rim.js')+'\nreturn {map:studioMaps.atelier,mix:addFloatingPanels}')()
+  const {map,mix}=new Function('const studioMaps={};'+r('assets/atelier-ibl.js')+'\n'+r('assets/world-rim-basis.js')+'\n'+r('src/world-rim.js')+'\nreturn {map:studioMaps.atelier,mix:addFloatingPanels}')()
   const raw=Uint8Array.from(atob(map.ktx),c=>c.charCodeAt(0)),old=Buffer.from(raw)
   const times=[]
   for(let t=0;t<9;t++){

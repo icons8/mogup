@@ -20,7 +20,7 @@ const wall=.045+.19*smooth((d[1]+.72)/1.55)*(1.-.60*smooth((d[0]+.5)/1.3)),base=
 for(const light of cards){let c=light(d);for(let k=0;k<3;k++)base[k]+=c[k]}
 for(let k=0;k<3;k++)data[(j*w+i)*4+k]=base[k];
 }
-const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('hdri-filter.js','utf8'),ctx);
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync('src/hdri-filter.js','utf8'),ctx);
 const {ktx,sh,thumb}=ctx.filterPanorama({w,h,data,flip:false});
 function chunk(id,bytes){let type=Buffer.from(id),len=Buffer.alloc(4),crc=0xffffffff;len.writeUInt32BE(bytes.length);for(const x of Buffer.concat([type,bytes])){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}let check=Buffer.alloc(4);check.writeUInt32BE((~crc)>>>0);return Buffer.concat([len,type,bytes,check])}
 const rows=Buffer.alloc(72*(1+144*4));for(let j=0;j<72;j++)Buffer.from(thumb.buffer,j*144*4,144*4).copy(rows,j*(1+144*4)+1);

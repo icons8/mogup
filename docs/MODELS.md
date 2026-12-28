@@ -35,7 +35,7 @@ node model-lab/build.cjs
 ```
 
 GLB files in metres, without logos, appear in `model-lab/models`. The Artwork material marks the printable area. The editor
-uses the same [builder](../products.js) with the parameters from `assets/products.js`. Every object is scaled to fill its own
+uses the same [builder](../src/products.js) with the parameters from `assets/products.js`. Every object is scaled to fill its own
 starting frame, so set relative sizes by hand when you combine objects.
 
 Glass is a [Filament](https://google.github.io/filament/main/materials.html) material with a separate layer for print. The

@@ -6,8 +6,8 @@ const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'ut
 const cut = (text, a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)))
 const {products, buildProduct, glossyScreen, screenGloss: glossOf, screenGlare, softboxGlare, glareFrame} = Function(`
   const rad = Math.PI / 180, paperFinishRecipe = o => o.paperFinishId
-  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}
-  ${cut(read('studio-finish.js'), 'const varnished=', '// Project both edges')}
+  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('src/products.js')}
+  ${cut(read('src/studio-finish.js'), 'const varnished=', '// Project both edges')}
   return {products, buildProduct, glossyScreen, screenGloss, screenGlare, softboxGlare, glareFrame}`)()
 const screenGloss = (kind, rig, glare) => glossOf({kind, ...(glare != null && {glare})}, rig)
 const rig = {fresh: false, axis: [.5, .6, .62], width: .65, softness: .4, key: 1, color: [1, .9, .8]}
@@ -94,7 +94,7 @@ const material = inside('void material('), softboxes = inside('float softboxes('
 // How soft the edge of the band is, as the render asks for it.
 const soft = (half => [half, half + Number(py.match(/\(half,half\+(\.\d+)\),place,slide\)/)[1])])(screenGloss('phone17', rig, true).place[1])
 // The uniforms are set by the very lines of renderer.js.
-const uniforms = [...cut(read('renderer.js'), 'const gloss=screenGloss(o,rig), m=', 'const boxes=').matchAll(/Float4Parameter\('(panel|light)',(.*)\)\n/g)]
+const uniforms = [...cut(read('src/renderer.js'), 'const gloss=screenGloss(o,rig), m=', 'const boxes=').matchAll(/Float4Parameter\('(panel|light)',(.*)\)\n/g)]
 // Both look at a pane 1.6 wide and 1 high from `angle` degrees.
 function rays([u, v], angle) {
   const a = angle * Math.PI / 180
@@ -225,7 +225,7 @@ test('in an old project a screen has the band only when asked, a badge never, an
     assert(most(c) < .012 && Math.abs(most(c) - c[3]) < 1e-9, `${q}: ${c}`)
     assert(editor('badgeEvent', q, 35).every(x => x === 0))
   }
-  assert(/^const neutralScene=s=>s\.colorView==='neutral'/m.test(read('studio-finish.js')) && read('studio-finish.js').includes('fresh:neutralScene(s)'))
+  assert(/^const neutralScene=s=>s\.colorView==='neutral'/m.test(read('src/studio-finish.js')) && read('src/studio-finish.js').includes('fresh:neutralScene(s)'))
 })
 test('the band of an old project is there from any side, has straight edges and leaves the rest of the picture alone', () => {
   for (const k of devices) for (const a of [0, 35, -35, 75, -75]) {
@@ -250,7 +250,7 @@ test('the glare of a screen can be off, and an old project can have the new one'
     // Off is a clean screen, without the old film too.
     for (const q of pane) for (const light of [rig, fresh]) assert(editor(k, q, 35, light, false).every(x => x === 0), k)
   }
-  assert(read('final.js').includes('coat:o.glare===false?0:.35'))
+  assert(read('src/final.js').includes('coat:o.glare===false?0:.35'))
 })
 test('the band slides with the camera', () => {
   const place = a => { const v = pane.map(q => most(editor('laptopAir', q, a, rig, true))); return v.reduce((s, x, i) => s + x * pane[i][0], 0) / v.reduce((s, x) => s + x, 0) }
@@ -258,8 +258,8 @@ test('the band slides with the camera', () => {
 })
 test('the picture of a screen gives its own light in the editor and in a render', () => {
   assert(/if \(materialParams\.glow > 0\.0\)[^}]*m\.emissive = vec4\(label/.test(read('assets/print.mat')))
-  assert(read('renderer.js').includes("g.mats[0].setFloatParameter('glow',+rig.fresh)"))
-  assert(read('final.js').includes('rig.fresh&&g.selfLit?{glow:true}') && py.includes("elif m.get('glow'):"))
+  assert(read('src/renderer.js').includes("g.mats[0].setFloatParameter('glow',+rig.fresh)"))
+  assert(read('src/final.js').includes('rig.fresh&&g.selfLit?{glow:true}') && py.includes("elif m.get('glow'):"))
 })
 test('the softboxes of a street poster close into a full circle and leave the poster between them alone', () => {
   for (const k of posters) {
@@ -279,17 +279,17 @@ test('the editor and Cycles draw the same reflection in an old project', () => {
   }
 })
 test('a badge in a material of another thing gets no glare its program does not know', () => {
-  const plain = Function('glass', 'stock', 'fine', 'way', 'moldedSlots', read('renderer.js').match(/const plain = !glass.*/)[0] + ';return plain')
+  const plain = Function('glass', 'stock', 'fine', 'way', 'moldedSlots', read('src/renderer.js').match(/const plain = !glass.*/)[0] + ';return plain')
   assert.equal(plain(false, false, false, '', []), true)
   for (const look of [[true, false, false, '', []], [false, true, false, '', []], [false, false, true, '', []], [false, false, false, 'cloth', []], [false, false, false, 'poly', [0, 3, 4]]])
     assert.equal(plain(...look), false, JSON.stringify(look))
   for (const name of ['glass', 'polymer']) assert.doesNotMatch(read(`assets/${name}.mat`), /name: glare/)
-  assert.match(read('renderer.js'), /g\.plain \? \[g\.mats\[0\]\]/)
-  assert.match(read('final.js'), /if\(glare && g\.plain\) surfaces\[0\]\.glare=glare/)
+  assert.match(read('src/renderer.js'), /g\.plain \? \[g\.mats\[0\]\]/)
+  assert.match(read('src/final.js'), /if\(glare && g\.plain\) surfaces\[0\]\.glare=glare/)
 })
 test('the editor has a material for every part of a laptop', () => {
   const slotsFor = Function('kind', 'groups', 'products', 'backIsFlat', 'strap', 'strapSlot', 'steelSlot', 'baseSlot', 'glassSlot', 'polymer', 'cap', 'capPart', 'glass',
-    `${cut(read('renderer.js'), 'const slots = backIsFlat(kind)', 'const mats = slots.map')} return slots`)
+    `${cut(read('src/renderer.js'), 'const slots = backIsFlat(kind)', 'const mats = slots.map')} return slots`)
   for (const k of laptops) {
     const groups = buildProduct(products[k]).children.map(c => [0, 0, c.material.renderSlot ?? c.material.slot])
     const slots = slotsFor(k, groups, products, () => true, false, 11, 12, 13, 14, false, '', [], false)
@@ -324,8 +324,8 @@ test('the camera cutout under the front glass catches the glare, the back of the
       }
     }
   }
-  assert.match(read('renderer.js'), /g\.mats\[glassSlot\] \? \[g\.mats\[glassSlot\]\]/)
-  assert.match(read('final.js'), /surfaces\[glassSlot\]\.glare=glare/)
+  assert.match(read('src/renderer.js'), /g\.mats\[glassSlot\] \? \[g\.mats\[glassSlot\]\]/)
+  assert.match(read('src/final.js'), /surfaces\[glassSlot\]\.glare=glare/)
 })
 test('the pane covers the black border of a laptop and stays in front of the picture', () => {
   for (const k of [...laptops, ...posters]) {

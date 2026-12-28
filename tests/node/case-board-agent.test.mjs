@@ -24,7 +24,7 @@ function studio(project, start = 'editor') {
     const fail = text => { throw Error(text) }, exported = []
     let exportBoard = async request => { exported.push(request); return 'Case board.' + request.format }
     const english = key => key, englishName = name => name, kinds = {}, samples = [], sets = [], variants = [], projects = [project], studioMaps = {}, isFrameDraft = () => false, exportName = f => f.s.name, kitRole = () => ''
-    ${['romanize.js', 'russian-requests.js', 'kit-names.js', 'case-board.js', 'case-board-images.js', 'case-board-agent.js', 'scene-actions.js'].map(read).join('\n')}
+    ${['src/romanize.js', 'src/russian-requests.js', 'src/kit-names.js', 'src/case-board.js', 'src/case-board-images.js', 'src/case-board-agent.js', 'src/scene-actions.js'].map(read).join('\n')}
     const run = (tools, media = [], query = 'save it as a PDF') => MogupSceneActions.execute(MogupSceneActions.check(tools.map(([name, args]) => ({ name, args })), query), { query, media })
     return { run, log, exported, picture, uploads, boardContent, boardFrames, state: boardCommands.state, undo: () => undoBoard(project), page: () => page, draft: () => { drafts = true }, noFile: () => { exportBoard = async () => {} } }
   `)(project, start)

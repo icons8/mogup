@@ -67,7 +67,7 @@ offers Install. What the publisher's installer does with such a program is up to
   file at the installer's own place: `~/.local/bin/claude`, or `%USERPROFILE%\.local\bin\claude.exe` on Windows. On macOS: a
   valid signature of Anthropic's Apple team and Apple's notarization. On Windows: a valid Authenticode signature of
   "Anthropic, PBC". On Linux: the SHA-256 from Anthropic's release list, whose GPG signature must come from the key with the
-  fingerprint written in `install.mjs`. Without `gpg` Mogup does not start the installation on Linux.
+  fingerprint written in `server/install.mjs`. Without `gpg` Mogup does not start the installation on Linux.
 - When the check or the installer fails, takes too long or is cancelled, Mogup deletes the command at that place and no other
   `claude`. If something was there before the installer, even a broken link, Mogup does not run the installer. Mogup cannot
   tell who made a file there during the installation, so do not install Claude Code yourself at the same time. Other files of

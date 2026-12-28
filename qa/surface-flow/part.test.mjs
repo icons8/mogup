@@ -5,16 +5,16 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const code = [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject'].map(n => grab('studio.js', n)),
-  ...['canPlaceOnFace', 'anchorPoint', 'anchorUV'].map(n => grab('surface-decals.js', n)),
-  grab('editing.js', 'printPointer'), grab('editing.js', 'printMesh'), grab('editing.js', 'printedPoint'), grab('editing.js', 'surfaceWorld'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'printPeriod', 'printDelta', 'buildObject'].map(n => grab('src/studio.js', n)),
+  ...['canPlaceOnFace', 'anchorPoint', 'anchorUV'].map(n => grab('src/surface-decals.js', n)),
+  grab('src/editing.js', 'printPointer'), grab('src/editing.js', 'printMesh'), grab('src/editing.js', 'printedPoint'), grab('src/editing.js', 'surfaceWorld'),
   `const bound = (n, a, b) => Math.min(b, Math.max(a, n))
   const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device
   const camera = new T.PerspectiveCamera(32, 1.25, .1, 100), photo = {clientWidth: 1000, clientHeight: 800}`,
-  read('surface-flow.js'), read('surface-move.js'),
+  read('src/surface-flow.js'), read('src/surface-move.js'),
   'return {T, products, buildObject, printPointer, anchorPoint, anchorUV, carryPart, carryAnchor, partView, takesArtwork, holdOnPart, holdOnRound, surfaceWorld, printPeriod, printDelta, printWindow, camera, photo}',
 ].join('\n')
 const L = Function('window', code)(globalThis), {T, camera, photo} = L

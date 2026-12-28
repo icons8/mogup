@@ -448,7 +448,7 @@ function textContacts(text) {
 async function loadPdf(file,strictPort,maxImageSize=64e6) {
   if(file.size>80*1024*1024) throw Error(tr('brandImport.chooseAPdfUpTo'))
   if(location.protocol==='file:') throw Error(tr('brandImport.openTheMogupDesktopApp'))
-  const pdf=await import('./assets/pdf.min.mjs')
+  const pdf=await import('../assets/pdf.min.mjs')
   pdf.GlobalWorkerOptions.workerSrc=new URL('assets/pdf.worker.min.mjs',location.href).href
   return pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,disableAutoFetch:true,maxImageSize,...(strictPort && {stopAtErrors:true,worker:new pdf.PDFWorker({port:strictPort})})}).promise
 }

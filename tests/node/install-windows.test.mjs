@@ -5,8 +5,8 @@ import { access, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { install, opened, orphans, signedByAnthropic } from '../../install.mjs'
-import { findProgram, openTerminal, sceneCLIs } from '../../scene-cli.mjs'
+import { install, opened, orphans, signedByAnthropic } from '../../server/install.mjs'
+import { findProgram, openTerminal, sceneCLIs } from '../../server/scene-cli.mjs'
 
 // The installation of Claude Code with the real search, PowerShell and check of the signature. Only the download is a stand-in.
 const onWindows = { skip: process.platform !== 'win32' && 'needs Windows' }

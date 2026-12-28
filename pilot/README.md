@@ -15,7 +15,7 @@ flow.js → the current frame → studio.js → camera, objects, artwork
 | `cycles.py` | Builds the Blender scene from the frame and renders it |
 | `cycles_device.py`, `windows-cycles.mjs` | Choice of the graphics card, Blender download on Windows |
 | `compile.py` | Compiles the Filament materials, needs `matc` 1.53.4 in PATH |
-| `start.mjs`, `../pilot.command` | A separate test window with its own profile |
+| `start.mjs`, `pilot.command` | A separate test window with its own profile |
 | `lab.js`, `orbit.js`, `three-test.js`, `smoke.py` | Test scenes and measurements |
 | `finish-lab`, `cloth`, `cloth-weaves`, `material-swatches`, `coverage`, `rib-band`, `surface-lab`, `world-lab` | Materials and light, each with its own notes and tests |
 
@@ -53,13 +53,13 @@ textures after denoising. Some materials have a simplified Cycles version, and t
 
 ## The test window
 
-`./pilot.command` runs on a Mac with Apple silicon. It gets Electron 45.8.2 if it is not there yet, keeps everything in
+`pilot/pilot.command` runs on a Mac with Apple silicon. It gets Electron 45.8.2 if it is not there yet, keeps everything in
 `dist/pilot` and opens the editor at `127.0.0.1:43861` with its own profile and updates turned off. Do not move your real
 projects into that profile.
 
 ```sh
 node --test --test-concurrency=1 pilot/*.test.mjs
-MOGUP_TEST=1 ./pilot.command --remote-debugging-port=19386
+MOGUP_TEST=1 pilot/pilot.command --remote-debugging-port=19386
 python3 pilot/smoke.py --gpu     # in another terminal; without --gpu the slow render is skipped
 ```
 

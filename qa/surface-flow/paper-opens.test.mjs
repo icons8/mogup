@@ -6,13 +6,13 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {T, buildObject, products, productScale, openingOf, folded, foldAngle, surfaceWorld} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
-  grab('surface-decals.js', 'canPlaceOnFace'), grab('editing.js', 'printMesh'), grab('editing.js', 'printedPoint'), grab('editing.js', 'surfaceWorld'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)),
+  grab('src/surface-decals.js', 'canPlaceOnFace'), grab('src/editing.js', 'printMesh'), grab('src/editing.js', 'printedPoint'), grab('src/editing.js', 'surfaceWorld'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   let obj = 0
   const flatModel = () => false, isDevice = o => !!products[o.kind]?.device`,
-  read('surface-flow.js'), 'return {T, buildObject, products, productScale, openingOf, folded, foldAngle, surfaceWorld}',
+  read('src/surface-flow.js'), 'return {T, buildObject, products, productScale, openingOf, folded, foldAngle, surfaceWorld}',
 ].join('\n'))(globalThis)
 
 const bounds = m => { m.updateMatrixWorld(true); const b = new T.Box3().setFromObject(m, true); return [...b.min.toArray(), ...b.max.toArray()] }

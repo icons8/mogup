@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const read = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8')
 const cut = (text, name) => text.match(new RegExp(`^( *)function ${name}\\(.*?^\\1}`, 'ms'))[0]
-const shoot = read('./shoot.js'), app = read('./app.js')
+const shoot = read('src/shoot.js'), app = read('src/app.js')
 // How 0.3.0 made the key of a picture.
 const oldKey = ({name, treatment, takeOff, overlay, oldLeaves, style, prompt, original, ...scene}) => JSON.stringify(scene)
 
@@ -19,8 +19,8 @@ function editor(s) {
   })
   const start = app.indexOf("  if (key === 'rename' || key === 'renameFrame') {"), end = app.indexOf("  if (key === 'saveInfo') {", start)
   vm.runInContext([cut(shoot, 'shootKey'), cut(shoot, 'activeTreatment'), shoot.match(/^function upgradeShootKey\(.*?^}/ms)?.[0] || '',
-    cut(read('./flow.js'), 'upgradeFoliage'), cut(read('./export.js'), 'enlarged'), read('./kit-names.js'),
-    app.match(/^const shownFrameName = .*$/m)[0], cut(read('./scene-actions.js'), 'useFrame'),
+    cut(read('src/flow.js'), 'upgradeFoliage'), cut(read('src/export.js'), 'enlarged'), read('src/kit-names.js'),
+    app.match(/^const shownFrameName = .*$/m)[0], cut(read('src/scene-actions.js'), 'useFrame'),
     `function byHand(name) { const key = 'renameFrame', action = key, f = cur; ${app.slice(start, end)} }`].join('\n'), c)
   const picture = (id, scene) => ({...scene, treatment: {id, mix: 100, key: oldKey(scene)}})
   c.cur = {s: picture('b', s), undo: [{s: picture('a', s)}], redo: [{s: picture('a', s)}], history: [{s: picture('a', s)}, {s: picture('b', s)}]}

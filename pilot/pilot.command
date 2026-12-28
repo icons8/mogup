@@ -1,6 +1,6 @@
 #!/bin/zsh
 set -eu
-cd -- "${0:A:h}"
+cd -- "${0:A:h}/.."
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 d=dist/pilot
 mkdir -p "$d/profile" "$d/test-profile"
@@ -17,7 +17,7 @@ fi
 cp native/desktop/main.mjs "$d/"
 # main.mjs finds its modules beside itself, as in the package. The list comes from its own imports.
 for f in $(grep -oE "'\./[^/']+\.[cm]js'" native/desktop/main.mjs | tr -d "'" | sort -u); do
-  for from in . native/desktop pilot; do
+  for from in . server native/desktop pilot; do
     if [[ -f "$from/$f" ]]; then ln -sfn "../../$from/${f#./}" "$d/${f#./}"; fi
   done
 done

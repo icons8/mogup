@@ -1,7 +1,7 @@
 import test, {mock} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {attachExitQuestion} from '../../exit-question.mjs'
+import {attachExitQuestion} from '../../server/exit-question.mjs'
 
 const origin='http://127.0.0.1:1', tick=()=>new Promise(setImmediate)
 function stand(t,{ready=true,again=()=>false}={}) {

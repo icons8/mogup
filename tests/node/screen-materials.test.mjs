@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs'
 // The editor sets up every part of a thing with a screen. This is the loop of the renderer itself, on the parts the models really have.
 const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 const cut = (text, a, b) => { const i = text.indexOf(a), j = text.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return text.slice(i, j) }
-const source = read('renderer.js'), surfaces = read('surfaces.js')
+const source = read('src/renderer.js'), surfaces = read('src/surfaces.js')
 const {products, buildProduct, setUp, underGlass, glassSlot} = Function(`
   const rad = Math.PI / 180, tr = key => key
-  ${['assets/geometry', 'assets/products', 'assets/garments', 'products', 'stickers', 'studio-finish', 'fine-paper', 'packaging-finishes', 'any-material', 'cloth-finishes', 'catalog-finishes'].map(f => read(f + '.js')).join('\n')}
+  ${['assets/geometry', 'assets/products', 'assets/garments', 'products', 'stickers', 'studio-finish', 'fine-paper', 'packaging-finishes', 'any-material', 'cloth-finishes', 'catalog-finishes'].map(f => read((f.startsWith('assets/') ? '' : 'src/') + f + '.js')).join('\n')}
   ${cut(surfaces, 'const formats = {', '\n}\n')}\n}
   ${cut(surfaces, 'function isDevice', '\n}\n')}\n}
-  ${cut(read('print-finish.js'), 'function inkOnMetal', '\n')}
+  ${cut(read('src/print-finish.js'), 'function inkOnMetal', '\n')}
   ${cut(source, 'const underGlass', '\n')}
   ${cut(source, 'const isOverlay', '\n')}
   ${cut(source, 'function surfaceCoat', '\n}\n')}\n}

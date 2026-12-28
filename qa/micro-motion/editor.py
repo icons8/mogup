@@ -12,7 +12,7 @@ root = Path(__file__).resolve().parents[2]
 
 # One set of durations and curves. Only the generation button keeps its own long ones.
 own = re.compile(r'shootOpen|takeHalo|takeRim|sparks|takeOrbit|takeSpark')
-for sheet in sorted(root.glob('*.css')):
+for sheet in sorted((root / 'src').glob('*.css')):
     if sheet.name == 'motion.css': continue
     for line in sheet.read_text().splitlines():
         if own.search(line): continue

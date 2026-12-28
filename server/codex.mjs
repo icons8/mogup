@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import './romanize.js'
+import '../src/romanize.js'
 import { crc32, createInflate } from 'node:zlib'
 import { open, lstat, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'

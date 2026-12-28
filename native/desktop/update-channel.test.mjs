@@ -303,7 +303,7 @@ test('an update that cannot arrive, be saved or open here leads to the installer
 })
 
 test('Settings show the link for a newer release and for an error with one, and take the address from nowhere else',async()=>{
-  const settings=await readFile(new URL('../../settings.js',import.meta.url),'utf8')
+  const settings=await readFile(new URL('../../src/settings.js',import.meta.url),'utf8')
   const [,hidden]=settings.match(/\$\('#newVersion'\)\.hidden=(.+)/)
   const shown=data=>!runInNewContext(hidden,{data})
   assert.deepEqual([{status:'release',latest:'1.0.1'},{status:'error',latest:'1.0.1'}].map(shown),[true,true])
@@ -365,7 +365,7 @@ test('only the feed of a private build gives the editor the Dot API, which is wh
   assert.equal(privateChannel(await buildFeed([...args,'--no-channel'])),false)
   for(const unclear of [undefined,{},{...feed,url:PUBLIC_URL},{...feed,url:'http://relay.fixture.invalid'},{...feed,channel:''},{...feed,pub:undefined},{url:feed.url}])
     assert.equal(privateChannel(unclear),false)
-  const main=await readFile(new URL('./main.mjs',import.meta.url),'utf8'), preload=await readFile(new URL('../../dot-preload.cjs',import.meta.url),'utf8')
+  const main=await readFile(new URL('./main.mjs',import.meta.url),'utf8'), preload=await readFile(new URL('../../server/dot-preload.cjs',import.meta.url),'utf8')
   const [,list]=main.match(/additionalArguments:(\[.+\]) \}/)
   for(const [given,shown] of [[feed,true],[{...feed,url:PUBLIC_URL},false],[null,false]]) {
     const argv=runInNewContext(list,{feed:given,privateChannel}), exposed=[]

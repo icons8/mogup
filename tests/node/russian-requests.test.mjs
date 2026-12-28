@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import '../../romanize.js'
-import '../../russian-requests.js'
+import '../../src/romanize.js'
+import '../../src/russian-requests.js'
 // The phrases are written as romanize() returns them and turned back into Cyrillic here,
 // so the repository stays free of Russian text.
 const letters = 'A,B,V,G,D,E,ZH,Z,I,J,K,L,M,N,O,P,R,S,T,U,F,H,TS,CH,SH,SCH,,Y,,E,YU,YA'.split(',')
@@ -14,13 +14,13 @@ const slice = (source, from, to) => {
   assert(start >= 0 && end > start, from)
   return source.slice(start, end)
 }
-const flow = read('flow.js'), agent = read('agent.js'), context = read('agent-context.js'), dot = read('dot-generation.js')
+const flow = read('src/flow.js'), agent = read('src/agent.js'), context = read('src/agent-context.js'), dot = read('src/dot-generation.js')
 const chat = (item = {}) => Function('item', `
   const tr = key => key, bound = (v,a,b) => Math.max(a, Math.min(b, v)), current = () => item
   const chatLaptop = o => o?.kind === 'laptopAir', flexibleSheet = kind => kind === 'sheetA4', sheetBends = o => flexibleSheet(o?.kind), flatSheet = {bendX:0,bendY:0,waveX:0,waveY:0}
   const openingOf = o => o?.controls ? {max: 100, half: 50, unit: '%', controls: o.controls} : ({folder: {max: 180, half: 110, unit: '°'}, box: {max: 100, half: 50, unit: '%'}, sticker: {max: 100, half: 50, unit: '%', names: 'peel'}, envelope: {max: 180, half: 110, unit: '°', sheet: true}})[({stickerRound: 'sticker', envelopeDL: 'envelope'})[o?.kind] ?? products[o?.kind]?.shape]
   ${read('assets/products.js')}
-  ${slice(read('app.js'), 'const kinds = {', 'const parts')}
+  ${slice(read('src/app.js'), 'const kinds = {', 'const parts')}
   for (const p of Object.values(products)) kinds[p.id] = p.name
   ${slice(flow, 'const renamedModels', '\n')}
   ${slice(flow, 'const retiredModels', '\n')}

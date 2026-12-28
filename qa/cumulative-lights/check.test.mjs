@@ -3,7 +3,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import {readFileSync as read} from 'node:fs'
 const js=name=>read(new URL('../../'+name,import.meta.url),'utf8')
-const render=js('renderer.js').split('let render\n')[0],studio=js('studio.js')
+const render=js('src/renderer.js').split('let render\n')[0],studio=js('src/studio.js')
 const ctx=vm.createContext({rad:Math.PI/180,formats:{},objectWidth:()=>1})
 vm.runInContext(render+'\n'+studio.slice(studio.indexOf('function nearFloorFootprint'),studio.indexOf('function floorBounds')),ctx)
 const hex=rgb=>'#'+Array.from(rgb,c=>Math.round(255*(c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055)).toString(16).padStart(2,'0')).join('').toUpperCase()

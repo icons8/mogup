@@ -25,7 +25,7 @@ function load() {
     createImageBitmap: async () => ({name: 'with the print'}),
   })
   context.window = context
-  vm.runInContext(readFileSync(new URL('../../shoot.js', import.meta.url), 'utf8'), context)
+  vm.runInContext(readFileSync(new URL('../../src/shoot.js', import.meta.url), 'utf8'), context)
   return context
 }
 

@@ -5,9 +5,9 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0]
 const {products, builtin, meshes, sheet, posed, openingOf, plainSheet} = Function('window', [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js', 'fine-paper.js'].map(read),
-  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('studio.js', n)),
-  ...['flexibleSheet', 'sheetGrid'].map(n => grab('renderer.js', n)),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js', 'src/fine-paper.js'].map(read),
+  ...['printWindow', 'printScale', 'buildObject'].map(n => grab('src/studio.js', n)),
+  ...['flexibleSheet', 'sheetGrid'].map(n => grab('src/renderer.js', n)),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}
   function meshes(kind) {
     const model = buildObject(kind)

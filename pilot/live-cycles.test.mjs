@@ -4,10 +4,10 @@ import vm from 'node:vm'
 import {readFile} from 'node:fs/promises'
 import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
-import {privateTrialServer} from '../private-trial-server.mjs'
+import {privateTrialServer} from '../server/private-trial-server.mjs'
 import {finalFrame} from './cycles.mjs'
 const read=f=>readFile(new URL('../'+f,import.meta.url),'utf8')
-const [settings,ortho,final,words]=await Promise.all([read('settings.js'),read('ortho.js'),read('final.js'),read('i18n/en.js')])
+const [settings,ortho,final,words]=await Promise.all([read('src/settings.js'),read('src/ortho.js'),read('src/final.js'),read('i18n/en.js')])
 const settle=()=>new Promise(r=>setTimeout(r,15))
 
 // The real viewport code against a scripted worker: the test says when a pass ends.
@@ -176,7 +176,7 @@ test('while the camera moves the ordinary view stays, and the worker gets only t
   assert.equal(v.workers.length,1)
 })
 test('a hand that turns, rests with the button down, turns again and lets go',async()=>{
-  const app=await read('app.js'), code=app.slice(app.indexOf('let motionFrame, settleTimer'),app.indexOf('function draw(motion'))
+  const app=await read('src/app.js'), code=app.slice(app.indexOf('let motionFrame, settleTimer'),app.indexOf('function draw(motion'))
   const v=await started(), w=v.workers[0]
   // The clock of the test: frames and timers run when it says so.
   v.js(`var now=1000,timers=[],on={},motions=0,smallJobs=new Map(),drag=null,angleDrag=null,viewQuality='high',headerHeld=false,headWaits=false,headed=[]

@@ -11,7 +11,7 @@ const slice = (source, from, to) => {
 }
 const line = (source, from) => slice(source, from, '\n')
 const whole = (source, from) => slice(source, from, '\n}\n') + '\n}'
-const agent = read('agent.js'), app = read('app.js'), kits = read('kit-apply.js'), studio = read('studio.js')
+const agent = read('src/agent.js'), app = read('src/app.js'), kits = read('src/kit-apply.js'), studio = read('src/studio.js')
 const canary = 'canary-7f3', file = canary + '.png'
 
 // Any part of the page: every property and every call gives it again.
@@ -52,9 +52,9 @@ function mogup() {
     postAgent: async body => { requests.push(body); return JSON.stringify(answers.shift() ?? {reply: 'ok'}) }}
   for (const name of quiet) state[name] ??= () => undefined
   const api = Function('state', `with (state) { return (() => {
-    ${['romanize.js', 'russian-requests.js', 'kit-names.js', 'case-board.js', 'case-board-images.js', 'case-board-agent.js', 'agent-context.js', 'scene-actions.js', 'agent-scene.js'].map(read).join('\n').replaceAll("'use strict'", '')}
+    ${['src/romanize.js', 'src/russian-requests.js', 'src/kit-names.js', 'src/case-board.js', 'src/case-board-images.js', 'src/case-board-agent.js', 'src/agent-context.js', 'src/scene-actions.js', 'src/agent-scene.js'].map(read).join('\n').replaceAll("'use strict'", '')}
     ${line(kits, 'const kitRole=')}\n${line(kits, 'const kitTextFree=')}\n${line(studio, 'const printImage =')}\n${line(studio, 'const layerKeys =')}
-    ${line(read('flow.js'), 'const isFrameDraft =')}\n${whole(read('export.js'), 'function exportName(')}\n${whole(read('brand-import.js'), 'function brandChoices(')}
+    ${line(read('src/flow.js'), 'const isFrameDraft =')}\n${whole(read('src/export.js'), 'function exportName(')}\n${whole(read('src/brand-import.js'), 'function brandChoices(')}
     ${whole(app, 'function layerName(')}\n${whole(agent, 'function commentSelection(')}\n${whole(agent, 'function agentJSON(')}\n${whole(agent, 'function checkedPatch(')}\n${whole(agent, 'async function askAgent(')}
     // The camera needs the models.
     showWhole = () => {}

@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { crc32, deflateSync } from 'node:zlib'
-import { apiImages, codexImages, googleRatio, longFetch, pixelSize, proxyFetch, wholeRatio } from '../../image-providers.mjs'
-import { mmxProfile } from '../../mmx.mjs'
+import { apiImages, codexImages, googleRatio, longFetch, pixelSize, proxyFetch, wholeRatio } from '../../server/image-providers.mjs'
+import { mmxProfile } from '../../server/mmx.mjs'
 import { studioServer } from '../../server.mjs'
 
 function chunk(type, data) {

@@ -17,7 +17,7 @@ function app() {
       return entry.uploadId
     },
   })
-  vm.runInContext(read('kit-apply.js') + '\n' + read('brand-kits.js') + '\n;Object.assign(globalThis,{kitBrand,kitLogo,kitRole,kitTiles,kitAction,addKitPicture,applyBrand,kitFaceCard,open:k=>{kitPage=k}})', context)
+  vm.runInContext(read('src/kit-apply.js') + '\n' + read('src/brand-kits.js') + '\n;Object.assign(globalThis,{kitBrand,kitLogo,kitRole,kitTiles,kitAction,addKitPicture,applyBrand,kitFaceCard,open:k=>{kitPage=k}})', context)
   return context
 }
 const picture = name => ({img: {name}, name, thumb: 'thumb:' + name})
@@ -44,7 +44,7 @@ test('a pattern alone is not a logo and leaves the products as they are', () => 
   assert(!cover.includes('<img') && sides.includes('<img'))
 })
 test('an answer of the model that is not a list of materials is explained in words', async () => {
-  const source = read('brand-import.js'), from = source.indexOf('async function readBrandPages'), to = source.indexOf('\nfunction reviewBrand')
+  const source = read('src/brand-import.js'), from = source.indexOf('async function readBrandPages'), to = source.indexOf('\nfunction reviewBrand')
   const answer = text => Function('tr', 'languageName', 'postAgent', 'hexRGB', 'cropBrand', source.slice(from, to) + '\nreturn readBrandPages')(
     key => key, () => 'English', async () => text, (...rgb) => rgb.join(), () => null)([], {})
   for (const text of ['I looked at the pages.', '', 'null', '7', '{"assets":{"page":1}}', '{"colors":"red"}'])

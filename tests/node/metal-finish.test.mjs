@@ -6,14 +6,14 @@ const read = name => readFileSync(new URL('../../' + name, import.meta.url), 'ut
 const cut = (text, a, b) => { const i = text.indexOf(a), j = text.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return text.slice(i, j) }
 const code = `
   const rad = Math.PI / 180, clearTextile = () => {}, clearPaperFinish = () => {}
-  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('products.js')}
+  ${read('assets/geometry.js')}\n${read('assets/products.js')}\n${read('src/products.js')}
   const printedCarrier = () => false, printScale = () => 1
-  ${cut(read('packaging-finishes.js'), 'const metalSleeps', '// Printable coated stock')}
-  ${cut(read('any-material.js'), 'function permitsBaseMetal', '\n')}
+  ${cut(read('src/packaging-finishes.js'), 'const metalSleeps', '// Printable coated stock')}
+  ${cut(read('src/any-material.js'), 'function permitsBaseMetal', '\n')}
   function resetShellFinish(o) { delete o.foil }
   // The line of the renderer that gives a surface its metal.
   const shown = (o, j = 0) => { const spec = products[o.kind], part = j === 1 ? 1 : 0, surface = {}
-    ${cut(read('renderer.js'), 'surface.metal = ', '\n')}
+    ${cut(read('src/renderer.js'), 'surface.metal = ', '\n')}
     return surface.metal }
   return {products, permitsBaseMetal, setMetal, shown, metalOf, capFields, setCap, capMetal, baseFinish, foilCubeLevels}`
 const {products, permitsBaseMetal, setMetal, shown, metalOf, capFields, setCap, baseFinish, foilCubeLevels} = Function(code)()

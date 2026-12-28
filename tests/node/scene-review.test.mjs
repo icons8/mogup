@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import english from '../../qa/english.cjs'
-const source = readFileSync(new URL('../../agent-scene.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../src/agent-scene.js', import.meta.url), 'utf8')
 const from = source.indexOf('async function checkScenePreview')
 assert(from > 0)
 

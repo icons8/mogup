@@ -14,7 +14,7 @@ with isolated_browser() as ctx:
  p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
  # Offline preview fixture: replace ONLY the calibration shape. Native editor material shaders, optics, lighting, meshes and output stages remain in use.
  def model(r):
-  src=(root/'studio.js').read_text(); start="function buildObject(kind) {"
+  src=(root/'src/studio.js').read_text(); start="function buildObject(kind) {"
   shape="""if(kind==='can'){
    const group=new T.Group();group.name=kind;
    const pts=[];for(let i=0;i<=96;i++){const a=.04+(Math.PI-.08)*i/96,t=i/96;

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e: print('PAGE ERROR',e,flush=True))
  p.goto(url);p.wait_for_function('window.studioStarted',timeout=120000)
 
- for name in ['cloth-finishes.js','assets/textile-data.js']:
+ for name in ['src/cloth-finishes.js','assets/textile-data.js']:
   resp=p.request.get(url+name);assert resp.ok and 'javascript' in resp.headers['content-type']
  p.evaluate("""()=>{const s=shot('Fabric','toteCotton',0,6,{w:256,h:256});Object.assign(s.items[0],{color:'#914451',logo:'FORM',caption:'',art:true});beginProject(s);selected='object';panel='material';redraw();run('textile:jersey');}""")
  assert p.evaluate("current().textileId==='jersey'")

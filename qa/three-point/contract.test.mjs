@@ -3,7 +3,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import {readFileSync as read} from 'node:fs'
 const source=f=>read(new URL('../../'+f,import.meta.url),'utf8')
-const script=source('renderer.js').split('let render\n')[0]
+const script=source('src/renderer.js').split('let render\n')[0]
 const ctx=vm.createContext({formats:{bottle:[null,1,3]},rad:Math.PI/180,objectWidth:o=>o.scale*1.6})
 vm.runInContext(script,ctx)
 const eval_=s=>vm.runInContext(s,ctx)
@@ -26,7 +26,7 @@ test('physical lights have distinct axes, follow camera yaw, scale with subject,
  }
 })
 test('analytic ambient is isotropic, complete and cached; no third-party HDR image is involved',()=>{
- let h=source('hdri.js').split('const mapName')[0];let w=vm.runInNewContext('const studioMaps={};'+h+';studioMaps.roomtone')
+ let h=source('src/hdri.js').split('const mapName')[0];let w=vm.runInNewContext('const studioMaps={};'+h+';studioMaps.roomtone')
  assert.deepEqual([...w.sh],[.5,.5,.5,...Array(24).fill(0)]);const bytes=w.ktx;assert.equal(bytes,w.ktx)
  const u=new Uint32Array(bytes.buffer);let i=16
  for(const n of [128,64,32,16]){assert.equal(u[i++],4*n*n);const face=u.slice(i,i+6*n*n);assert.equal(new Set(face).size,1);assert.equal(face[0]&2047,896);i+=6*n*n}assert.equal(i,u.length)

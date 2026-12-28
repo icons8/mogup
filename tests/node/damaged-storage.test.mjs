@@ -4,7 +4,7 @@ import {EventEmitter} from 'node:events'
 import {chmodSync,mkdtempSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {basename,join} from 'node:path'
-import {attachDamagedStorage,setAsideFolder,storageState} from '../../damaged-storage.mjs'
+import {attachDamagedStorage,setAsideFolder,storageState} from '../../server/damaged-storage.mjs'
 
 const origin='http://127.0.0.1:1234'
 function profile(t) {

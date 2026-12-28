@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs'
 const read = f => readFileSync(new URL('../../'+f, import.meta.url), 'utf8')
 const grab = (f, name) => read(f).match(new RegExp(`function ${name}[\\s\\S]*?\\n}`))[0]
 const code = [
-  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'products.js'].map(read),
-  grab('studio.js', 'printWindow'), grab('studio.js', 'printScale'), grab('studio.js', 'buildObject'),grab('surface-decals.js', 'canPlaceOnFace'),
+  ...['assets/geometry.js', 'assets/garments.js', 'assets/products.js', 'src/products.js'].map(read),
+  grab('src/studio.js', 'printWindow'), grab('src/studio.js', 'printScale'), grab('src/studio.js', 'buildObject'),grab('src/surface-decals.js', 'canPlaceOnFace'),
   `const rad = Math.PI/180, tau = Math.PI*2, retiredModels = {}, formats = {}, models = []
   for (const [kind, p] of Object.entries(products)) if (p.size && p.size[2] != null) {
     const k = productScale(p)
@@ -14,11 +14,11 @@ const code = [
   }
   let obj = 0
   const flatModel = () => false, isDevice = () => false
-  ${grab('print-finish.js', 'activeLayerFinish').split('\n')[0]}
-  ${grab('surface-wrap.js', 'wrapPressConflict')}
+  ${grab('src/print-finish.js', 'activeLayerFinish').split('\n')[0]}
+  ${grab('src/surface-wrap.js', 'wrapPressConflict')}
   const dimensions = (o, k) => o.dims[k]
   function rotate(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return {x: x*c-y*s, y: x*s+y*c} }`,
-  read('surface-flow.js'),
+  read('src/surface-flow.js'),
   'return {products, buildObject,flowNet, flowHome, flowPieces, flowPatch, beginFlowDrag, moveFlowDrag, settleFlow, mapPoint, mapBack, models}',
 ].join('\n')
 const L = Function('window', code)(globalThis)
@@ -280,9 +280,9 @@ test('a finish keeps the artwork on one side, plain ink lets it over the edge ag
 test('text saved without an ink of its own takes the colour of the logo, as it always did', () => {
   const paint = Function('o', 'key', `const inks = {night: '#101820'}
     const printImage = () => null, blockText = () => {}, dimensions = () => [100, 40], layerFont = () => ''
-    ${['printInk', 'printFont'].map(n => grab('studio.js', n)).join('\n')}
-    ${read('studio.js').match(/const printRole = .*/)[0]}
-    ${grab('studio.js', 'paintLayer')}
+    ${['printInk', 'printFont'].map(n => grab('src/studio.js', n)).join('\n')}
+    ${read('src/studio.js').match(/const printRole = .*/)[0]}
+    ${grab('src/studio.js', 'paintLayer')}
     const c = {fillText() { this.used = this.fillStyle }, measureText: () => ({width: 100}), scale() {}}
     paintLayer(c, o, key)
     return c.used`)

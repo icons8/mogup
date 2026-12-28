@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
 const ctx=vm.createContext({assert,AbortController,TextEncoder,Float32Array,Uint8Array})
-for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','products.js','surface-decals.js','stickers.js'])
+for(const f of ['assets/geometry.js','assets/garments.js','assets/products.js','src/products.js','src/surface-decals.js','src/stickers.js'])
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../..',f),'utf8'),ctx)
 const count=vm.runInContext(`
 const tr=key=>key,models=[],isDevice=()=>false,printWindow=()=>({top:0,height:1152}),printScale=()=>2.7,rad=Math.PI/180,flexibleSheet=()=>false,formats={}

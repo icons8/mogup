@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
-const source=readFileSync(new URL('../../packaging-finishes.js',import.meta.url),'utf8')
+const source=readFileSync(new URL('../../src/packaging-finishes.js',import.meta.url),'utf8')
 const products={cup:{},can:{},mug:{material:'ceramic'},tin:{material:'metal'},pin:{shape:'badge',material:'plastic'},carton:{material:'paper'},tube:{material:'plastic'},wax:{material:'wax'}}
 const c=vm.createContext({products}); vm.runInContext(source,c)
 test('only three physical shell presets; never adopt glass, paper, soft plastic or wax',()=>{
