@@ -12,6 +12,8 @@ What changes for people who use Mogup, version by version. The format follows
 - **The print on the product survives generation.** The image model now sees the logo, lettering or label and is told to keep
   it, also from a new angle or in a new position. If it still leaves the print out in the same view, Mogup puts the real one
   back and asks you to check the frame. When you ask in the Generate panel to change or remove the print, your request stands.
+- **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
+  Light panel are no longer cut.
 
 ## 0.3.1 - 2026-12-29
 
