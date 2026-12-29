@@ -4,6 +4,12 @@ What changes for people who use Mogup, version by version. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Public versions start at 0.3.0;
 [UPDATES.md](UPDATES.md#version-numbers) explains the numbers.
 
+## Unreleased
+
+### Fixed
+
+- **Final works for old projects** with the first phone and laptop.
+
 ## 0.3.1 - 2026-12-29
 
 If you already have Mogup 0.3.0, quit it and install the new version over the old one. Your projects stay.
