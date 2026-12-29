@@ -728,6 +728,8 @@ dialog {
 #inspectorBody :is([open] > summary, [aria-expanded=true]) > svg:last-child, #context .popover.light [open] > summary > svg:last-child { transform: none }
 #inspectorBody .groupValue { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400 }
 #inspectorBody .groupValue:empty, #context .popover.light .groupValue:empty { display: none }
+/* A long name of a light section takes a second line. */
+#inspectorBody :is([data-group=light],[data-group=lamps],[data-group=hdri]) summary > span, #context .popover.light summary > span { white-space: normal; overflow-wrap: break-word }
 /* A narrow panel shows the chosen light under its name, so neither is cut. */
 @container (width < 240px) {
   #inspectorBody [data-group=light] > summary { flex-wrap: wrap; align-content: center; row-gap: 0; height: auto; padding-block: 9px }
