@@ -1359,7 +1359,12 @@ def shoot_test(page):
     assert ev('cur.history.at(-1).label==="Before restoring" && cur.history.at(-1).s.items.length===2')
     click('home')
     click('myCases')
-    click('projectShoot:1:1')
+    # The image is in its frame, so the page of projects has nothing to open.
+    assert page.locator('[data-do="projectShoot:1:1"]').count() == 0
+    click('project:1')
+    click('grid')
+    click('frame:1')
+    click('tab:shoot')
     assert ev("panel==='shoot' && cur===project.frames[1]")
     assert ev("cur.shootMode==='frame'")
     click('undo')

@@ -62,6 +62,8 @@ with sync_playwright() as p:
         page.locator('#caseDeleteConfirm').wait_for(timeout=3000)
         page.keyboard.press('Escape')
         page.locator('#caseDeleteConfirm').wait_for(state='hidden')
+        # With nothing in focus before, the closed window keeps it until the next picture and swallows a key.
+        page.wait_for_function('!dlg.contains(document.activeElement)')
         assert page.locator('.groupChosen').count() == 2 and page.evaluate('projects[0].frames.length===14')
     page.locator('[data-do=home]:visible').first.click()
     page.locator('[data-do="myCases"]:visible').last.click()
