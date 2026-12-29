@@ -149,6 +149,7 @@ const covers = sets.map((s) => ({
   zoom: s.zoom * 0.93,
   py: -0.04,
 }))
+const collectionTitles = ['Stationery and merch', 'Packaging and drinks', 'Websites and apps']
 function compositions(cards, key) {
   const groups = { stationery: [], packaging: [], screens: [] }
   covers.forEach((s, i) => {
@@ -157,10 +158,9 @@ function compositions(cards, key) {
     else if (formats[s.items[0].kind]) groups.screens.push(i)
     else groups.packaging.push(i)
   })
-  return [['Stationery and merch', groups.stationery], ['Packaging and drinks', groups.packaging],
-    ['Websites and apps', groups.screens]].map(([name, ids]) => {
+  return [groups.stationery, groups.packaging, groups.screens].map((ids, i) => {
     const html = cards(covers, key, ids)
-    return html ? '<h3 class="collectionTitle">' + builtInName(name) + '</h3><div class="products collection">' + html + '</div>' : ''
+    return html ? '<h3 class="collectionTitle">' + builtInName(collectionTitles[i]) + '</h3><div class="products collection">' + html + '</div>' : ''
   }).join('')
 }
 function productScene(p) {
