@@ -1,6 +1,6 @@
 # Dry, fine-fibre paper
 
-Fine fibre is offered on every model whose material is paper or board (`finePaperEligible` in fine-paper.js), so a new model gets it from its description. Pouches of film, plastic badges, signs, cloth, glass and metal do not take it. New print and office stationery starts on it, packaging and cups only offer it. Saved objects have no paperFinishId and keep their look, and a finish somebody picked is never replaced.
+Fine fibre is offered on every model whose material is paper or board (`finePaperEligible` in src/fine-paper.js), so a new model gets it from its description. Pouches of film, plastic badges, signs, cloth, glass and metal do not take it. New print and office stationery starts on it, packaging and cups only offer it. Saved objects have no paperFinishId and keep their look, and a finish somebody picked is never replaced.
 
 `paperChart` unfolds the whole model like a dieline: triangles turn around their shared edges, so fibres run on across folds, corners and walls and keep their true size. The chart parts only where the paper cannot be laid flat. A size given by hand multiplies the chart (`fineSpan`), so the object grows and its fibres do not. `chart.test.mjs` measures this on every paper model.
 

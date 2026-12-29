@@ -15,7 +15,7 @@ MOGUP_CHROMIUM=/path/to/chromium python pilot/material-swatches/bake-catalog.py 
 SwiftShader; set `MOGUP_ANGLE=d3d11` (or `metal`, `gl`) to use the graphics card, which is much faster.
 
 Bake the samples again after changing the light, the calibration shape or a coating, and compare them at 48 and 64 CSS pixels. When
-you replace the files, change the version in their URL in material-library.js, static-assets.mjs, bake.py, bake-catalog.py,
+you replace the files, change the version in their URL in src/material-library.js, server/static-assets.mjs, bake.py, bake-catalog.py,
 tests/node/server.test.mjs, qa/fine-paper/contract.test.mjs and pilot/coverage.
 
 ## Adding a family
