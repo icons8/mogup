@@ -27,8 +27,8 @@ function page(store = {}, agent = {}, disk) {
     setItem(key, value) { if (agent.full && key.startsWith('mogup-translation:')) throw Error('QuotaExceededError'); store[key] = String(value) }, removeItem(key) { delete store[key] },
   }
   const document = { documentElement: { toggleAttribute(name, on) { this[name] = on } }, addEventListener() {}, querySelectorAll: () => [] }
-  const lists = 'kinds,parts,popularObjects,products,bgNames,views,finishes,viewProfiles,efforts,backMarkets,finishCatalog,textilePresets,paperFinishPresets,categories,folders,samples,sets,variants,effects,looks,photoStyles,studioMaps'.split(',')
-  const values = lists.map(name => ({ bgNames: ['Sage'], studioMaps: { roomtone: { name: 'Neutral fill' } },kinds: { box: 'Box' }, folders: { p: 'My things' } })[name] || [])
+  const lists = 'kinds,parts,popularObjects,products,bgNames,views,finishes,viewProfiles,efforts,backMarkets,finishCatalog,textilePresets,paperFinishPresets,categories,folders,collectionTitles,glassLabels,samples,sets,variants,effects,looks,photoStyles,studioMaps'.split(',')
+  const values = lists.map(name => ({ bgNames: ['Sage'], studioMaps: { roomtone: { name: 'Neutral fill' } },kinds: { box: 'Box' }, folders: { p: 'My things' }, collectionTitles: ['Stationery and merch'], glassLabels: { acid: 'Frosted' } })[name] || [])
   const toasts = []
   const result = Function('XMLHttpRequest', 'fetch', 'document', 'localStorage', 'navigator', 'dlg', '$', 'postAgent', 'connections', 'modelIndex', 'services', 'accounts', 'toast', 'esc', 'redraw', 'showModel', 'icon', ...lists,
     read('src/i18n.js') + read('i18n/en.js') + read('src/translate.js') +
@@ -274,6 +274,13 @@ test('the names of the light maps are translated like the names of the light', a
   await mogup.runTranslation('de')
   mogup.setLanguage('de')
   assert.equal(mogup.builtInName('Neutral fill'), '~Neutral fill')
+})
+test('the headings of the library and the kinds of glass are translated', async () => {
+  const mogup = page({}, { answer: echo() })
+  await mogup.runTranslation('de')
+  mogup.setLanguage('de')
+  assert.equal(mogup.builtInName('Frosted'), '~Frosted')
+  assert.equal(mogup.builtInName('Stationery and merch'), '~Stationery and merch')
 })
 test('the agent gets only the lines of the interface, and the price of a key is known before', () => {
   const mogup = page({}, { connections: [{ provider: 'openai', name: 'OpenAI', model: 'm' }] })

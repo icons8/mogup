@@ -9,7 +9,7 @@ const interfaceNames = (() => {
     views.map(v => v[0]), ['Free', 'Auto', 'Image', 'Gradient'], finishes.map(f => f[0]), viewProfiles.map(p => p.label), Object.values(efforts),
     Object.values(backMarkets), ['United Kingdom', 'Germany', 'France', 'Italy', 'Japan'],
     Object.values(finishCatalog).map(f => f.name), Object.values(textilePresets).map(f => f.en), Object.values(paperFinishPresets).map(f => f.name),
-    categories.map(c => c[0]), Object.values(folders), [...samples, ...sets, ...variants].map(s => s.name),
+    categories.map(c => c[0]), Object.values(folders), collectionTitles, Object.values(glassLabels), [...samples, ...sets, ...variants].map(s => s.name),
     Object.values(effects).map(e => e[0]), Object.values(looks), photoStyles.map(s => s.title),
     Object.values(studioMaps).map(m => m.name),
   ]

@@ -2,6 +2,7 @@
 // Persist a small whitelist of finish parameters, never mesh transforms, colors, maps or artwork.
 const materialShelfKey = 'mogup.material-library.v1'
 const baseSwatches = ['matte','satin','gloss','metal']
+const glassLabels = {clear:'Polished',acid:'Frosted',cells:'Embossed'}
 const materialProperties = {
   paper:[],polymer:['polyScatter','polyTransmit','polyRough'], base:['gloss','metal'], cap:['shine'],
   glass:['gloss','metal','glassBlur','glassScatter','density','through','reflect','refraction','ior','glassTint'],
@@ -24,7 +25,7 @@ function finishCards(o,slot) {
   for(const [id,p] of Object.entries(paperFinishPresets))add('paper',id,'paper','paperFinish:'+id,builtInName(p.name),'paper.'+id,c.paperFinishId===id)
   const studio=k=>typeof isStudioGlass==='function'&&isStudioGlass(c,k)
   add('glass','','glass','glass',tr('materialLibrary.glass'),'glass',!!c.glass && !c.bubbleRelief && !['clear','acid'].some(studio))
-  for(const [id,label] of [['clear','Polished'],['acid','Frosted'],['cells','Embossed']])
+  for(const [id,label] of Object.entries(glassLabels))
     add('glass',id,'glass','opticFinish:'+id,builtInName(label),'optic.'+id,id==='cells'?!!c.glass&&!!c.bubbleRelief:!c.bubbleRelief&&studio(id))
   return rows.sort((a,b)=>b.own-a.own)
 }
