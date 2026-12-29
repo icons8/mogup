@@ -174,6 +174,7 @@ with sync_playwright() as p:
     generate('no logo, as sent', picture(blank=True), blank=True)
     generate('no logo, a mark', picture(blank=True, finger=True), 'surface', blank=True)
     generate('no logo, a mark, a new angle not made', picture(blank=True, finger=True), 'surface', change=['camera'], blank=True)
+    generate('no logo, something asked for in front', picture(blank=True, finger=True), 'front', front=True, blank=True)
     generate('no logo, another product', picture({'kind': 'can'}, blank=True), 'view', blank=True)
     browser.close()
 http.shutdown()
