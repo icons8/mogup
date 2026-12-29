@@ -6,6 +6,11 @@ What changes for people who use Mogup, version by version. The format follows
 
 ## Unreleased
 
+### Added
+
+- **Dismiss** next to **Fix** hides the notice that your work isn't being saved. "Not saved" in the top bar brings the fix
+  back.
+
 ### Fixed
 
 - **Final works for old projects** with the first phone and laptop.
