@@ -1111,6 +1111,7 @@ function toggleTheme() {
 let dirty = false,
   db,
   revision = 0,
+  recordMark, // savedBy of the record this window opened or wrote last; older records have none
   saveTimer,
   writing = false, studioWrite = null,
   savedImages = 0,
@@ -1262,6 +1263,7 @@ async function restoreStudio() {
         }
         idleScene()
         revision = value.revision
+        recordMark = value.savedBy
         caseDrafts.push(...[value.draft, ...(value.olderDrafts || [])].filter(Boolean))
         for (const draft of caseDrafts) {
           if (draft.picked) draft.picked=restorePicks(draft.picked)
@@ -1362,13 +1364,15 @@ function saveStudio() {
       }
     }
     check.onsuccess = () => {
-      const found = check.result || 0
-      if (found === revision) return write()
-      if (found !== revision + 1 || !unsureWrites.size) return anotherCopy()
+      if (check.result === revision) return write()
+      // The number kept apart can be wrong. The record itself tells whether another copy has saved.
       const last = store.get('projects')
       last.onsuccess = () => {
-        if (!unsureWrites.has(last.result?.savedBy)) return anotherCopy()
-        revision = found
+        const saved = last.result
+        if (saved ? saved.revision === revision && saved.savedBy === recordMark : !revision) return write()
+        if (saved?.revision !== revision + 1 || !unsureWrites.has(saved.savedBy)) return anotherCopy()
+        revision++
+        recordMark = saved.savedBy
         // Another copy that adds its work to this record keeps the mark: it must not count twice.
         unsureWrites.clear()
         write()
@@ -1380,6 +1384,7 @@ function saveStudio() {
       if (ended()) return
       unsureWrites.clear()
       revision++
+      recordMark = savedBy
       writing = false
       failure = ''
       savedImages = a

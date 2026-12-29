@@ -100,9 +100,9 @@ async function addToSaved({connection,values}) {
     const tx = connection.transaction('studio','readwrite'), store = tx.objectStore('studio')
     tx.oncomplete = resolve
     tx.onabort = () => reject(tx.error || Error('write'))
-    const check = store.get('revision')
+    const check = store.get('projects')
     check.onsuccess = () => {
-      if (check.result !== saved.revision) return tx.abort()
+      if (check.result?.revision !== saved.revision || check.result.savedBy !== saved.savedBy) return tx.abort()
       for (const [id,img] of uploads) { const key=images.get(id) || id; store.put({id:key,img,name:img.filename},key) }
       for (const [id,img] of customImages) { const key=papers.get(id); store.put({id:key,img,name:bgNames[id]},key) }
       store.put({...saved, revision:saved.revision+1, projects:add('projects'), designs:add('designs'), userStyles:add('userStyles'),
@@ -155,7 +155,10 @@ async function restoreSaving() {
       location.reload()
       return new Promise(()=>{}) // the page is on its way out
     }
-    if (!saved) revision = savedImages = savedPapers = 0
+    if (!saved) {
+      revision = savedImages = savedPapers = 0
+      recordMark = undefined
+    }
     connectStudio(snapshot.connection)
     studioLoaded = true
     await reopenMaps()

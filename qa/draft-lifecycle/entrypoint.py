@@ -89,7 +89,7 @@ def check(root, screenshot, chrome):
             saved()
             assert p.evaluate("!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))"),'dirty temporary frame should guard reload'
             # Simulate a competing tab after initial read. No overwriting existing data, no premature navigation.
-            p.evaluate("""()=>new Promise(ok=>{const tx=db.transaction('studio','readwrite');tx.objectStore('studio').put(revision+2,'revision');tx.oncomplete=ok})""")
+            p.evaluate("""()=>new Promise(ok=>{const tx=db.transaction('studio','readwrite'),store=tx.objectStore('studio'),q=store.get('projects');q.onsuccess=()=>{store.put({...q.result,revision:revision+2,savedBy:'other'},'projects');store.put(revision+2,'revision')};tx.oncomplete=ok})""")
             click('home');p.click('#frameSaveDraft');p.wait_for_selector('#frameSaveError:not(:empty)')
             assert p.evaluate("page==='editor' && temporaryChanged() && projects.filter(isFrameDraft).length===3")
             assert not errors,errors
