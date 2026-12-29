@@ -321,8 +321,8 @@ def setup(page, shot=lambda name: None):
     # The setup without a kit never closes silently either.
     ev("run('brand')")
     page.click('[data-do=finishCase]')
-    page.wait_for_function("page==='editor' && !brief")
-    assert page.inner_text('#toast')
+    # The message goes away by itself in a few seconds, so it is looked for together with the page.
+    page.wait_for_function("page==='editor' && !brief && $('#toast').innerText")
     assert not errors, errors
 
 
