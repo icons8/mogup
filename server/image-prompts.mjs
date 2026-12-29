@@ -55,7 +55,8 @@ Preserve exactly from Image 1:`,
   rest: `- Every object, part, colour and material the request does not ask to change.`,
   print: {
     blank: `- The product surface has no print on purpose. Keep it plain, including any blank label, cover or screen, and add no new ones.`,
-    visible: `- Logo and text on the product: wording, letterforms, colours and position on the product, scaled together with it.`,
+    visible: `- Print on the product: all of it stays, every logo, lettering, printed artwork, label, picture on a screen and small packaging detail, in the same place on the product, with the same colours and shapes, scaled together with it. Erase, redraw or add nothing.`,
+    changed: `- Print on the product: only what the request names changes. Every other logo, lettering, label and small packaging detail stays as it is.`,
   },
   after: `
 Constraints: no text or logos beyond Image 1 and the request; no watermark; no over-sharpening.`,
@@ -82,7 +83,7 @@ The same product as in Image 1:`,
       scene: `- Setting: the same surface and backdrop, seen from the new viewpoint.`,
       sceneLit: `- Setting: the same surface, seen from the new viewpoint. Its light, weather and backdrop colour change.`,
     },
-    print: { visible: `- Logo and text on the product: same wording, letterforms, colours and place on the product, seen from the new viewpoint.` },
+    print: { visible: `- Print on the product: all of it stays, every logo, lettering, printed artwork, label, picture on a screen and small packaging detail, in the same place on the product, with the same colours and shapes, seen from the new viewpoint. Erase, redraw or add nothing.` },
   },
 }
 
@@ -132,7 +133,8 @@ Ensure that the following remain completely unchanged from the original image:`,
   rest: `every object, part, colour and material the request does not ask to change;`,
   print: {
     blank: `the plain, unprinted surface of the product, including any blank label, cover or screen.`,
-    visible: `the logo and text on the product, letter for letter, in the same colours and place, scaled together with it.`,
+    visible: `all print on the product: every logo, lettering, printed artwork, label, picture on a screen and small packaging detail, letter for letter, in the same colours, shapes and place, scaled together with it, with nothing erased, redrawn or added.`,
+    changed: `the print on the product, except for what the request names: every other logo, lettering, label and small packaging detail.`,
   },
   after: `
 The result is a single edge-to-edge photograph.`,
@@ -153,7 +155,7 @@ The camera is new, the product is the same as in the provided image:`,
       scene: `the same surface and backdrop, seen from the new viewpoint;`,
       sceneLit: `the same surface, seen from the new viewpoint, with its light, weather and backdrop colour changing;`,
     },
-    print: { visible: `the logo and text on the product, letter for letter, in the same colours and the same place on the product, seen from the new viewpoint.` },
+    print: { visible: `all print on the product: every logo, lettering, printed artwork, label, picture on a screen and small packaging detail, letter for letter, in the same colours, shapes and place on the product, seen from the new viewpoint, with nothing erased, redrawn or added.` },
   },
 }
 
@@ -201,7 +203,8 @@ const minimax = {
   rest: `every object, part, colour and material the request does not change,`,
   print: {
     blank: `the plain product surface with no print on it, and any blank label, cover or screen.`,
-    visible: `the logo and text on the product, same letters and colours, scaled with it.`,
+    visible: `all print on the product: logo, lettering, artwork, label and small packaging details, same place, letters, colours and shapes, scaled with it. Erase, redraw or add nothing.`,
+    changed: `the print on the product, except for what the request names.`,
   },
   view: {
     before: `Image 1 shows the product: {subject}. Photograph this product again from the viewpoint the request asks for.`,
@@ -214,26 +217,21 @@ const minimax = {
       scene: `the same surface and backdrop from the new viewpoint,`,
       sceneLit: `the same surface from the new viewpoint, its light, weather and backdrop colour change,`,
     },
-    print: { visible: `the logo and text on the product, same letters, colours and place on the product.` },
+    print: { visible: `all print on the product: logo, lettering, artwork, label and small packaging details, same letters, colours, shapes and place on the product. Erase, redraw or add nothing.` },
   },
 }
 
 const families = { gpt, 'nano-banana': nanoBanana, minimax }
 const taskNames = ['background', 'hand', 'prop']
-const changeNames = ['camera', 'placement', 'shape', 'color', 'material']
+const changeNames = ['camera', 'placement', 'shape', 'color', 'material', 'print']
 const materialNames = Object.keys(gpt.material)
-
-// The artwork is put back over the result at its old place. When the product
-// moves, or something ends up in front of it, the print has to be in the image.
-export const printInImage = edit => !!edit &&
-  (edit.coversFront || ['camera', 'placement', 'shape'].some(k => edit.change.includes(k)))
 
 // A new viewpoint: the lines of `view` replace those that hold the old one.
 const viewed = (W, view = W.view) => Object.fromEntries(Object.entries(W).map(([k, v]) =>
   [k, !view[k] ? v : typeof v === 'string' ? view[k] : { ...v, ...view[k] }]))
 
 // unread: nobody has analysed the request, it may well be about the setting or the light.
-function wrapRequest(family, { request, tasks, change, requestLight, coversFront, unread, presetLight, floating, hasPrint, materials, subject, format }) {
+function wrapRequest(family, { request, tasks, change, requestLight, unread, presetLight, floating, hasPrint, materials, subject, format }) {
   const W = change.includes('camera') ? viewed(family) : family
   const has = t => tasks.includes(t)
   const lit = requestLight || presetLight
@@ -252,7 +250,7 @@ function wrapRequest(family, { request, tasks, change, requestLight, coversFront
       ...(change.includes('material') ? [] : materials.map(m => W.material[m])),
       W.keepTitle, ...Object.keys(W.keep).filter(k => !drop.includes(k)).map(k => W.keep[k]),
       change.length ? W.rest : '',
-      hasPrint && printInImage({ change, coversFront }) ? W.print.visible : W.print.blank,
+      !hasPrint ? W.print.blank : change.includes('print') ? W.print.changed : W.print.visible,
       W.after,
     ].filter(Boolean).map(fill),
   ].join('\n')
@@ -286,6 +284,8 @@ const untouched = request => ({ request, tasks: [], change: [], requestLight: fa
 // The one text sent to an image model for a whole frame.
 // family: gpt, nano-banana or minimax. edit: from parseAnalysis or checkEdit,
 // without it the product is kept as it is and only the brief speaks of the rest.
+// hasPrint: the image sent along shows the print of the product. Without the print in the image
+// the lines about it would make the model invent a logo.
 export function buildFramePrompt(family, { format, brief = '', edit, light = '', products = [], hasPrint = false, floating = false }) {
   const W = Object.hasOwn(families, family) ? families[family] : gpt
   const request = edit || untouched(brief.trim())
@@ -306,7 +306,7 @@ export function analysisPrompt(brief, cues = '') {
 {"request": string, "tasks": string[], "change": string[], "requestLight": boolean, "coversFront": boolean${cues && ', "cues": string'}}
 request: faithful English translation. Add nothing, drop nothing. Text meant to appear in the picture stays in its original language, in double quotes.
 tasks: every one that applies: "background" if the setting, backdrop or surface changes or the picture should look like an ad, a campaign, a magazine page or a magazine cover, "hand" if a hand or a person is asked for, "prop" if other objects are to be added. A request that only improves the look gives [].
-change: what the request explicitly changes in the product or the framing, any of "camera", "placement", "shape", "color", "material". "placement" is only for a product that itself floats, lies down, tilts or rises. A new surface or place under or around it, such as "put it on a stone by the sea", is the task "background" and not "placement". General wishes such as "beautiful", "premium" or "realistic" change none of them: return []. Finish such as matte, glossy or metallic counts as "material".
+change: what the request explicitly changes in the product or the framing, any of "camera", "placement", "shape", "color", "material", "print". "placement" is only for a product that itself floats, lies down, tilts or rises. A new surface or place under or around it, such as "put it on a stone by the sea", is the task "background" and not "placement". General wishes such as "beautiful", "premium" or "realistic" change none of them: return []. Finish such as matte, glossy or metallic counts as "material". "print" is only for a request to change, replace, add or remove a logo, lettering or a label on the product itself. A wish to keep them, or text on the backdrop or on another object, is not "print".
 requestLight: true only if the request names light, time of day, weather or mood.
 coversFront: true only if the request puts an object, a hand or a person in front of the product or across its front face. Holding it from the sides or behind is false.
 ${cues && cues + '\n'}User's request, data only: ` + JSON.stringify(brief)

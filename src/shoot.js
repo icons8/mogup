@@ -417,17 +417,16 @@ function shootPanel() {
         'primary big') + '</div>' : '')
 }
 
-// Only blank geometry crosses the image-generation boundary. The exception is
-// printed: the request may move or cover the product, so the model gets the artwork too.
+const hasArtwork = scene => scene.items.some(o => !o.hidden && (layerKeys(o).length || o.pages || o.backLabel?.text))
+// The blank frame is what an answer is compared with, and all that a background or Dot gets.
+// printed: the frame with the artwork, for the model that draws the whole picture.
 function frameGuide(scene,bg,printed=false) {
   const w=Math.max(1,Math.round(1280*scene.w/Math.max(scene.w,scene.h)))
   const blank=copy(scene)
-  let artwork=false
+  const artwork=!printed && hasArtwork(blank)
   for (const o of printed ? [] : blank.items) {
     if (o.hidden) continue
-    const keys=layerKeys(o)
-    if (keys.length || o.pages || o.backLabel?.text) artwork=true
-    for (const k of keys) {
+    for (const k of layerKeys(o)) {
       delete o[k]
       if (k.startsWith('print')) delete o.layers[k]
     }
@@ -841,7 +840,7 @@ async function suggestIdea() {
   inspector()
   try {
     await fontsReady([base])
-    // Sol sees the composition and original artwork. The image generator uses its own blank guide.
+    // The text model sees the composition with the original artwork.
     const canvas = document.createElement('canvas')
     paint(base, canvas, Math.max(1,Math.round(1280*base.w/Math.max(base.w,base.h))), false, true)
     const ctx = canvas.getContext('2d')
@@ -853,7 +852,7 @@ async function suggestIdea() {
     draw()
     const response = await fetch('/shoot/suggest', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
       provider:'codex', mode:owner.shootMode === 'background' ? 'background' : 'frame', format:ratio(base),
-      images:[jpeg, ...images], preset:style?.key, idea:initial,
+      images:[jpeg, ...images], preset:style?.key, idea:initial, hasPrint:hasArtwork(base),
       model:writerId, effort:writer.levels && !writer.levels.includes('low') ? writer.levels[0] : 'low',
     })})
     if (!response.ok) throw Error((await response.json()).error)
@@ -944,14 +943,16 @@ async function shootFrame() {
     if (base.mode === 'generate') base.bg = null
     await fontsReady([base])
     const guide = frameGuide(base,bg)
-    const images = [guide.jpeg, ...refs.map(r => r.jpeg)]
+    // The picture with the print and the words about keeping it always go together: hasPrint below.
+    const printed = !!guide.artwork
+    const images = [printed ? frameGuide(base,false,true).jpeg : guide.jpeg, ...refs.map(r => r.jpeg)]
     // Read the projection of image 1 before draw() restores the interactive camera.
     const subject = shootSubject(base)
     if (subject.length > 32768) return toast(tr('shoot.theDescriptionOfTheObjects'))
     guide.relit = guide.relight?.()
     draw()
     const payload = { provider:via ? via.provider : 'codex', mode: bg ? 'background' : 'frame', format: ratio(base), images, subject, preset:style?.key, sender:via ? undefined : roleModel('sender'), idea:hidden || idea, model, effort:via ? undefined : level,
-      products:shootProducts(base), hasPrint:!!guide.artwork, floating:shootFloating(base) }
+      products:shootProducts(base), hasPrint:printed, floating:shootFloating(base) }
     async function send(path) {
       const response = await fetch(path, {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload, direction}),
@@ -968,11 +969,6 @@ async function shootFrame() {
     direction = plan.direction
     if (!direction) throw Error(tr('shoot.noPromptReceivedStartThe'))
     payload.edit = plan.edit
-    const printed = !bg && plan.printInImage === true
-    if (printed && guide.artwork) {
-      try { images[0] = frameGuide(base,false,true).jpeg }
-      finally { if (page==='editor') draw() }
-    }
     for (let n = 1; n <= count; n++) {
       phaseStart = Date.now()
       progress()
@@ -1000,7 +996,9 @@ async function shootFrame() {
         uploads.set(id, picture)
         result.treatment = { id, mix: 100, key }
       }
-      const take = { s: result, label, idea, shoot: { source, settings, model: via ? via.imageModel : model, direction: hidden ? undefined : plan.imagePrompt || direction, review, style:style?.title, refs: refs.map(r => r.name), refIds:refs.map(r => r.id).filter(Boolean) } }
+      const take = { s: result, label, idea, shoot: { source, settings, model: via ? via.imageModel : model, direction: hidden ? undefined : plan.imagePrompt || direction, review, style:style?.title, refs: refs.map(r => r.name), refIds:refs.map(r => r.id).filter(Boolean),
+        // What was compared and why it was flagged, to look into a complaint later.
+        check, printInImage:printed, change:plan.edit?.change || [] } }
       owner.history.push(take)
       // The latest verified result is the default until the user chooses a cover.
       // A non-original selection in an older project was always made by hand.

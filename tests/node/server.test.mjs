@@ -504,19 +504,20 @@ test('the plan reads what the request changes and the frame follows it; clients 
   const frame = { products: [{ name: 'Mug', color: '#d72328', materials: ['ceramic', 'unknown'] }], hasPrint: true }
   const plan = await (await send(frame, '/shoot/plan')).json()
   assert.equal(calls.length, 1)
-  assert.equal(plan.printInImage, true)
   assert.equal((await send({ ...frame, direction: plan.direction, edit: plan.edit })).status, 200)
   assert.equal(calls.length, 2)
   assert.ok(calls[1][0].endsWith(plan.imagePrompt))
   assert.match(plan.imagePrompt, /Shoot it from above/)
-  assert.match(plan.imagePrompt, /Logo and text on the product/)
+  assert.match(plan.imagePrompt, /Print on the product: all of it stays/)
   assert.doesNotMatch(plan.imagePrompt, /- Camera:|- Placement:|Light and mood/)
 
   reply = 'I cannot answer in JSON'
   const broken = await (await send({}, '/shoot/plan')).json()
-  assert.equal(broken.printInImage, false)
   assert.equal(broken.edit, undefined)
   assert.ok(broken.direction)
+  assert.match(broken.imagePrompt, /no print on purpose/)
+  // The words about the print follow the picture that was sent, also when the request could not be read.
+  assert.match((await (await send(frame, '/shoot/plan')).json()).imagePrompt, /Print on the product: all of it stays/)
   assert.equal((await send({ direction: broken.direction })).status, 200)
   assert.match(calls.at(-1)[0], /3D render of the product\.[^]*Shoot from the top[^]*- Camera:/)
 })
@@ -676,6 +677,12 @@ test('suggestion uses the frame, references, selected model and mode without gen
     assert.match(prompt, /No plants/)
     assert.match(prompt, /exact camera/)
     assert.match(prompt, mode === 'background' ? /only a background/ : /photographic finish/)
+    assert.doesNotMatch(prompt, /carry a print/)
+    // An idea for a product with a print says that the print stays. A background has no product in it.
+    assert.equal((await post(JSON.stringify({mode, format:'4:3', images, idea:'No plants', hasPrint:true}), '/shoot/suggest')).status, 200)
+    const kept = /in the same language, saying that the logo, lettering, label and small details on the product stay/
+    if (mode === 'frame') assert.match(calls.at(-1)[0], kept)
+    else assert.doesNotMatch(calls.at(-1)[0], kept)
   }
 })
 

@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { buildFramePrompt, printInImage, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from '../../server/image-prompts.mjs'
+import { buildFramePrompt, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from '../../server/image-prompts.mjs'
 
 // The lines each family uses for the same thing.
 const lines = {
   gpt: {
     camera: '- Camera:', placement: '- Placement:', shape: '- Shape:', color: '- Colour:', material: '- Material:', scene: '- Setting: backdrop',
-    rest: '- Every object, part', blank: 'no print on purpose', logo: '- Logo and text', glass: '- Glass:', hand: 'requested hand or person',
+    rest: '- Every object, part', blank: 'no print on purpose', logo: '- Print on the product: all of it stays', print: '- Print on the product: only what the request names', glass: '- Glass:', hand: 'requested hand or person',
     standing: '- A thin dark contact shadow', floating: 'stays in the air', landing: 'If the request puts the product on a surface',
     standard: 'seen in Image 1, with the highlights', preset: '- Light and mood: soft glow',
   },
   'nano-banana': {
     camera: 'the camera angle, framing', placement: "each product's position", shape: 'the silhouette, proportions', color: "the product's own colours", material: 'its materials and finishes', scene: 'the backdrop and the surface;',
-    rest: 'every object, part', blank: 'plain, unprinted surface', logo: 'the logo and text on the product', glass: 'The glass keeps', hand: 'requested hand or person',
+    rest: 'every object, part', blank: 'plain, unprinted surface', logo: 'all print on the product:', print: 'the print on the product, except for what the request names', glass: 'The glass keeps', hand: 'requested hand or person',
     standing: 'sits firmly on the surface', floating: 'stays suspended in the air', landing: 'If the request puts the product on a surface',
     standard: 'already seen in the image, with the highlights', preset: 'Light and mood: soft glow',
   },
   minimax: {
     camera: 'the camera angle and crop', placement: 'the position and size', shape: 'the shape and proportions', color: 'the product colours', material: 'the product materials', scene: 'the background,',
-    rest: 'every object, part', blank: 'plain product surface', logo: 'the logo and text on the product', glass: 'The glass refracts', hand: 'requested hand or person',
+    rest: 'every object, part', blank: 'plain product surface', logo: 'all print on the product:', print: 'the print on the product, except for what the request names', glass: 'The glass refracts', hand: 'requested hand or person',
     standing: 'soft contact shadow under the product', floating: 'floats in the air', landing: 'If the request puts the product on a surface',
     standard: 'Keep the light direction', preset: 'Light and mood: soft glow',
   },
@@ -39,13 +39,13 @@ for (const [family, L] of Object.entries(lines)) {
 
   test(family + ': a request that changes nothing in the product keeps all of it', () => {
     const text = build({ edit: edit({}) })
-    check(text, [...all, 'scene', 'blank', 'standing', 'standard'], ['rest', 'logo', 'floating', 'hand', 'glass'])
+    check(text, [...all, 'scene', 'logo', 'standing', 'standard'], ['rest', 'blank', 'print', 'floating', 'hand', 'glass'])
     assert.ok(text.indexOf('Make it look great') < text.indexOf(L.camera))
     assert.equal(text.split('Make it look great').length, 2)
   })
   test(family + ': "make it red" drops the colour and keeps the shape', () => {
     const text = build({ edit: edit({ request: 'Make it red', change: ['color'] }) })
-    check(text, ['camera', 'placement', 'shape', 'material', 'rest', 'blank'], ['color', 'logo'])
+    check(text, ['camera', 'placement', 'shape', 'material', 'rest', 'logo'], ['color', 'blank'])
     assert.doesNotMatch(text, /Mug \(red/)
   })
   test(family + ': "shoot from above" frees the camera and sends the logo', () => {
@@ -61,12 +61,27 @@ for (const [family, L] of Object.entries(lines)) {
             /in place\b|this edit|\bedit image|sets the product|silhouette|placement|position|rotation|margins|crop and|layout|unchanged|exactly|already is|already are|stay where|stays where|does not move|perspective of the original|(keep|keeps) the (light )?direction/i)
   })
   test(family + ': "in a hand" adds a hand and keeps the product where it is', () => {
-    const held = edit({ request: 'In a hand', tasks: ['hand'] })
-    assert.equal(printInImage(held), false)
-    check(build({ edit: held }), [...all, 'hand', 'blank'], ['logo', 'standing', 'rest'])
-    const covered = edit({ request: 'A palm over the label', tasks: ['hand'], coversFront: true })
-    assert.equal(printInImage(covered), true)
-    check(build({ edit: covered }), [...all, 'hand', 'logo'], ['blank'])
+    for (const coversFront of [false, true])
+      check(build({ edit: edit({ request: 'In a hand', tasks: ['hand'], coversFront }) }), [...all, 'hand', 'logo'], ['blank', 'standing', 'rest'])
+  })
+  test(family + ': the print of the product is kept in words whatever the request is about', () => {
+    const named = [/logo/, /lettering/, /artwork/, /label/, /small packaging detail/, /place/, /colours/, /shapes/, /eras/i, /redraw/, /add/]
+    for (const change of [[], ['camera'], ['placement'], ['shape'], ['color'], ['material'], ['camera', 'placement', 'shape']])
+      for (const tasks of [[], ['background'], ['hand'], ['prop']]) for (const light of ['', 'soft glow']) for (const floating of [false, true]) {
+        const text = build({ light, floating, edit: edit({ change, tasks }) })
+        check(text, ['logo'], ['blank', 'print'])
+        const line = text.split('\n').find(l => l.includes(L.logo))
+        for (const word of named) assert.match(line, word)
+      }
+    // A style with no words from the person, and a request that nobody could read.
+    check(build({ light: 'soft glow' }), ['logo'], ['blank'])
+    check(build({ brief: 'Más bonito' }), ['logo'], ['blank'])
+  })
+  test(family + ': a request about the print itself frees only what it names', () => {
+    for (const change of [['print'], ['camera', 'print']]) {
+      check(build({ edit: edit({ request: 'Remove the logo', change }) }), ['print', 'rest'], ['logo', 'blank'])
+      check(build({ hasPrint: false, edit: edit({ request: 'Remove the logo', change }) }), ['blank'], ['logo', 'print'])
+    }
   })
   test(family + ': glass has its own line until the request changes the material', () => {
     const products = [{ name: 'Vial', materials: ['glass'] }]
@@ -83,10 +98,9 @@ for (const [family, L] of Object.entries(lines)) {
   test(family + ': a broken analysis keeps the original request and the whole product', () => {
     for (const broken of ['', 'Sorry', '{"request":', '[]', 'null', '{"request":1,"tasks":[],"change":[],"requestLight":false}', '{"request":"x","tasks":"hand","change":[],"requestLight":false}', reply({ request: ' ' })]) {
       const brief = 'Más cálido, 光', { edit } = parseAnalysis(broken, brief)
-      assert.equal(printInImage(edit), false)
       // The request may be about the setting or the light, so neither is locked.
       const text = build({ brief, edit })
-      check(text, [...all, 'blank', 'standing'], ['rest', 'logo', 'scene', 'standard'])
+      check(text, [...all, 'logo', 'standing'], ['rest', 'blank', 'scene', 'standard'])
       assert.ok(text.includes(brief), broken)
       check(build({ brief, edit, floating: true }), ['landing'], ['floating'])
       check(build({ brief, edit, light: 'soft glow' }), ['preset'], ['scene'])
@@ -109,16 +123,20 @@ for (const [family, L] of Object.entries(lines)) {
   })
 }
 
-// The digest is of the texts before the new viewpoint got its own lines. Update it only with a deliberate change of wording.
-test('a request that keeps the camera gets the same text as before, to the letter', () => {
+// Update a digest only with a deliberate change of wording. The first is of a product without a print: its texts are the same as in 0.3.1.
+for (const [hasPrint, digest] of [[false, 'e4f7de7b4505694309572559aa080f99bd672824701d7e9cb337a53f4ed3c032'], [true, '0967a07a8f38fa62c96f9e0974eaaff1dac01f11e573bdf9a92b04225c0374d0']]) test('a request that keeps the camera gets the same text as before, to the letter' + (hasPrint ? ', with a print' : ''), () => {
   const subsets = list => list.reduce((all, k) => [...all, ...all.map(s => [...s, k])], [[]]), either = [false, true]
   const hash = createHash('sha256')
   const materials = ['ceramic', 'glass', 'metal', 'paper', 'fabric', 'screen', 'plastic', 'wood']
   for (const family of Object.keys(lines)) for (const change of subsets(['placement', 'shape', 'color', 'material'])) for (const tasks of subsets(['background', 'hand', 'prop']))
-    for (const requestLight of either) for (const coversFront of either) for (const floating of either) for (const hasPrint of either) for (const light of ['', 'soft glow'])
+    for (const requestLight of either) for (const coversFront of either) for (const floating of either) for (const light of ['', 'soft glow'])
       hash.update(buildFramePrompt(family, { format: '4:3', light, floating, hasPrint, products: [{ name: 'Mug', color: '#d72328', materials }],
         edit: { request: 'Make it great', tasks, change, requestLight, coversFront } }))
-  assert.equal(hash.digest('hex'), '9ea59d0db2945ecd34ddd6d9c5fc5668bdd312fe5b7f2f23909557685db46170')
+  assert.equal(hash.digest('hex'), digest)
+})
+test('the analysis tells a change of the print from a wish to keep it', () => {
+  assert.match(analysisPrompt('x'), /"print" is only for a request to change, replace, add or remove a logo[^.]*\. A wish to keep them[^.]* is not "print"\./)
+  assert.deepEqual(edit({ change: ['print'] }).change, ['print'])
 })
 test('an advertising look asks for a new background, a general wish does not', () => {
   const text = analysisPrompt('x')

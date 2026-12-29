@@ -6,7 +6,7 @@ import { connectorProfiles } from './server/mmx.mjs'
 import { installer } from './server/install.mjs'
 import { apiImages, codexImages, explainFailure, proxyFetch } from './server/image-providers.mjs'
 import { loginState, loginCodex, codexModel, codexRequest, promptModel, imageModel, codexCatalog, defaultCatalog } from './server/codex.mjs'
-import { buildFramePrompt, printInImage, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from './server/image-prompts.mjs'
+import { buildFramePrompt, analysisPrompt, parseAnalysis, checkEdit, checkProducts } from './server/image-prompts.mjs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import {files,readStaticAsset,mime} from './server/static-assets.mjs'
 export {files,readStaticAsset} from './server/static-assets.mjs'
@@ -558,7 +558,8 @@ export function studioServer(env, send = fetch, cli = null, auth = null, profile
         (mode === 'background' ? 'Describe only a background for local compositing, compatible with the existing camera and products. ' : 'Describe a photographic finish and setting while keeping the existing products and composition. ') +
         'Respect the user direction and exclusions: ' + JSON.stringify(brief) + '. ' +
         (preset ? 'Chosen style: ' + frameStyle(preset, brief) + '. ' : '') +
-        'Keep the exact camera, framing, product geometry, colors and existing artwork. Do not suggest new logos, text or changes to the products.'
+        'Keep the exact camera, framing, product geometry, colors and existing artwork. Do not suggest new logos, text or changes to the products.' +
+        (hasPrint && mode === 'frame' ? ' The products in image 1 carry a print. Unless the user direction changes it, end with one short sentence, in the same language, saying that the logo, lettering, label and small details on the product stay as they are.' : '')
       const suggestion = await invoke(prompt, false, photos, effort, false, model)
       if (typeof suggestion !== 'string' || !suggestion.trim() || suggestion.trim().length > 1500) fail(502, 'Could not get a suggestion. Try again.')
       return { suggestion: suggestion.trim() }
@@ -587,7 +588,7 @@ export function studioServer(env, send = fetch, cli = null, auth = null, profile
     if (mode === 'frame') {
       const light = preset || images.length > 1 ? frameDirection(notes, preset, brief) : ''
       imagePrompt = buildFramePrompt((via || codexImage).family, { format, brief, edit, light, products, hasPrint, floating })
-      if (planning) return { direction: notes, edit, printInImage: printInImage(edit), imagePrompt }
+      if (planning) return { direction: notes, edit, imagePrompt }
     } else {
       const visual = preset === 'softwhite' ? notes + ' ' + frameStyles.softwhite : notes
       imagePrompt = 'Create one empty background plate, edge to edge, aspect ratio ' + format + '. ' +
