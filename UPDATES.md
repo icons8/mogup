@@ -124,7 +124,11 @@ An app built with `--no-channel` stands beside the published one, and the two ca
 
 ### Publish a version
 
-Set a [public version](#version-numbers), higher than every published one, in `native/desktop/package.json` and `package-lock.json`, then run in `native/desktop`:
+Set a [public version](#version-numbers), higher than every published one, in `native/desktop/package.json` and `package-lock.json`.
+
+Before every release, both maintainers read the whole list of changes since the previous version in one view, up to the commit that will be released: `git diff vPREVIOUS..COMMIT`, or `https://github.com/icons8/mogup/compare/vPREVIOUS...COMMIT` on GitHub, which shows at most 300 files. Approvals of single pull requests do not replace this. If the commit changes, they read the new changes too. Only then build and sign.
+
+Run in `native/desktop`:
 
 ```sh
 npm ci
