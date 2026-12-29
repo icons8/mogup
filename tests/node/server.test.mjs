@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { studioServer } from '../../server.mjs'
+import { files, mime } from '../../server/static-assets.mjs'
 
 test('desktop rejects other clients even on its own loopback origin', async t => {
   const updater={state:()=>({status:'ready'}),install:async()=>({status:'busy'})}
@@ -54,6 +55,17 @@ test('every script and stylesheet used at startup is served with its browser MIM
     assert.equal(response.headers.get('content-type'), path.endsWith('.css') ? 'text/css' : 'text/javascript', path)
     await response.body.cancel()
   }
+})
+
+test('the font licenses open as text, and every served file has a MIME type', async (t) => {
+  const { get } = await start(t, {}, assert.fail)
+  for (const name of ['OFL.txt', 'ROBOTO-LICENSE.txt', 'SPECIAL-GOTHIC-LICENSE.txt']) {
+    const response = await get('/assets/' + name)
+    assert.equal(response.status, 200, name)
+    assert.equal(response.headers.get('content-type'), 'text/plain', name)
+    assert.equal(await response.text(), await readFile(new URL('../../assets/' + name, import.meta.url), 'utf8'), name)
+  }
+  assert.deepEqual([...files].filter(file => !mime[file.split('.').pop()]), [])
 })
 
 test('no credentials or custom provider', async (t) => {

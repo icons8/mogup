@@ -78,4 +78,4 @@ export const files = new Set([
   'assets/special-gothic-condensed-one.woff2',
   'assets/SPECIAL-GOTHIC-LICENSE.txt',
 ])
-export const mime = { json: 'application/json', mjs: 'text/javascript', html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' }
+export const mime = { json: 'application/json', mjs: 'text/javascript', html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', txt: 'text/plain' }
