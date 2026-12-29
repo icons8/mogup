@@ -14,6 +14,8 @@ What changes for people who use Mogup, version by version. The format follows
   back and asks you to check the frame. When you ask in the Generate panel to change or remove the print, your request stands.
 - **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
   Light panel are no longer cut.
+- **No false alarm about saving.** Mogup no longer says that your work isn't being saved when only its own count of saves is
+  off.
 
 ## 0.3.1 - 2026-12-29
 
