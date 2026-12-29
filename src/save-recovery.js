@@ -9,6 +9,8 @@ saveNotice.hidden = true
 document.body.append(saveNotice, saveDialog)
 let exitAsking = false, // the question before closing (exit-dialog.js) says itself what is not saved
   unsavedAccepted = false, // the person chose to go on without saving
+  noticeDismissed = '', // the cause for which the person put the notice away
+  beforeNotice = null, // where the keyboard was before it came to the notice
   saveBusy = false,
   asidePath = '' // where the damaged database went, until the person has seen that saving works
 
@@ -45,11 +47,26 @@ function saveWarning() {
   if (saveBusy) return
   if (!failure) {
     unsavedAccepted = false
+    noticeDismissed = ''
     saveNotice.hidden = true
     if (['warning','consent'].includes(saveDialog.dataset.step)) saveDialog.close()
     return
   }
-  if (!unsavedAccepted && !saveDialog.open && !exitAsking) showWarning()
+  if (saveDialog.open || exitAsking) return
+  if (!unsavedAccepted) showWarning()
+  else if (noticeDismissed && noticeDismissed !== saveCause()) showNotice()
+}
+function showNotice() {
+  noticeDismissed = ''
+  saveNotice.innerHTML = '<span>'+tr('recovery.notSaved')+'</span>'+saveButton('open', tr('recovery.fix'))+saveButton('dismiss', tr('recovery.dismiss'))
+  saveNotice.hidden = false
+}
+// Saving stays off: the top bar still says so and opens the window, and closing Mogup still asks.
+function dismissNotice() {
+  noticeDismissed = saveCause()
+  const back = beforeNotice?.isConnected ? beforeNotice : $('header [data-do=saveInfo]')
+  saveNotice.hidden = true
+  back?.focus()
 }
 
 // Reads the record back through a new connection: a finished transaction alone is not proof.
@@ -220,8 +237,7 @@ saveDialog.addEventListener('click', async e => {
   if (action === 'reveal') return window.mogupStorage.reveal()
   if (action === 'continue') {
     unsavedAccepted = true
-    saveNotice.innerHTML = '<span>'+tr('recovery.notSaved')+'</span>'+saveButton('open', tr('recovery.fix'))
-    saveNotice.hidden = false
+    showNotice()
     return saveDialog.close()
   }
   saveBusy = true
@@ -240,7 +256,17 @@ saveDialog.addEventListener('click', async e => {
     showSave()
   }
 })
-saveNotice.addEventListener('click', e => { if (e.target.closest('[data-save]')) showWarning() })
+saveNotice.addEventListener('focusin', e => { if (!saveNotice.contains(e.relatedTarget)) beforeNotice = e.relatedTarget })
+saveNotice.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return
+  e.stopPropagation()
+  dismissNotice()
+})
+saveNotice.addEventListener('click', e => {
+  const action = e.target.closest('[data-save]')?.dataset.save
+  if (action === 'dismiss') dismissNotice()
+  else if (action) showWarning()
+})
 // The desktop app looks at the database before it opens this page and sets a broken one aside.
 window.mogupStorage?.check().then(({path}) => {
   if (!path) return

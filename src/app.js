@@ -1824,6 +1824,8 @@ function run(action) {
     return run('projects')
   }
   if (key === 'saveAndRestart') return saveAndRestart()
+  // The way back to the fix once its message has been dismissed, also for a new case and a frame not saved yet.
+  if (key === 'saveInfo' && failure) return showWarning()
   if (key === 'saveInfo' && temporary) return temporaryDialog(false)
   if (key === 'projects' && temporary) {
     if (temporary.owner.frames.some(f=>f.rendering)) return toast(tr('flow.waitForGenerationToFinish'))
@@ -2091,11 +2093,9 @@ function run(action) {
     return modal(
       tr('app.autosave'),
       '<p>' +
-        (failure
-          ? tr('app.yourChangesExistOnlyIn')
-          : navigator.userAgent.includes('Electron/')
-            ? tr('app.framesVersionsAndUploadedImages')
-            : tr('app.framesVersionsAndUploadedImages2')) +
+        (navigator.userAgent.includes('Electron/')
+          ? tr('app.framesVersionsAndUploadedImages')
+          : tr('app.framesVersionsAndUploadedImages2')) +
         '</p>' +
         btn('close', tr('app.gotIt'), 'primary'),
     )
