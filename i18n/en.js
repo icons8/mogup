@@ -1432,7 +1432,7 @@ addLanguage('en', {
     'shoot.mayDiffer': 'The logo or view may have changed',
     'shoot.printMayDiffer': 'The logo or text may have changed',
     'shoot.artworkIsBack': 'Your real print was put back, check it',
-    'shoot.printWasChanged': 'Print changed as you asked, check it',
+    'shoot.printWasChanged': 'Check the print you asked to change',
     'shoot.onlyThePictureIsSaved': 'Only the picture is saved for this generation. The scene stays as it is.',
     'shoot.variants': 'Variants',
     'shoot.frameVariants': 'Frame variants',

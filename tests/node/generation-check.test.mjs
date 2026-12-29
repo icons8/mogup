@@ -75,10 +75,10 @@ async function examine({view, print = true, blank = false, inPlace = false, shar
   const context = load()
   context.matchesFraming = (image, {drawn, outline}) => outline ? view : drawn ? view && clean : blank
   context.printInPlace = (image, guide, only) => only ? share : inPlace
-  context.printLikeness = () => like
   context.strangeLettering = () => strange
   context.artworkInk = () => ({})
-  const image = {name: 'as returned', width: 1280, height: 960, close() {}}, guide = {artwork: print ? {w: 1600, h: 1200} : null}
+  const image = {name: 'as returned', width: 1280, height: 960, close() {}}, guide = {reference: {}, artwork: print ? {w: 1600, h: 1200} : null}
+  context.printLikeness = image => image === guide.reference ? 0 : like
   const take = await context.finishTake(image, guide, () => context.takeProblem(image, guide, asked))
   return [take.check, take.picture.name, take.check && context.takeAdvice(take.check, print)]
 }
@@ -113,7 +113,18 @@ test('a print drawn elsewhere, or other lettering, never gets the real one besid
 test('glints do not send a print at its place to review, a second print does', async () => {
   assert.deepEqual(await examine({view: true, printed: true, inPlace: true}), ['', 'with the print', ''])
   assert.deepEqual(await examine({view: true, printed: true, inPlace: true, clean: false}), ['surface', 'with the print', english.tr('shoot.checkTheSurface')])
-  assert.deepEqual((await examine({view: true, printed: true, inPlace: true, clean: false, like: .75})).slice(0, 2), ['artwork', 'as returned'])
+  for (const clean of [true, false])
+    assert.deepEqual((await examine({view: true, printed: true, inPlace: true, clean, like: .75})).slice(0, 2), ['artwork', 'as returned'])
+})
+test('a print too faint to compare does not hold a frame that is otherwise the same', async () => {
+  assert.deepEqual(await examine({view: true, blank: true, printed: true, share: NaN}), ['', 'with the print', ''])
+  assert.deepEqual((await examine({view: true, printed: true, share: NaN})).slice(0, 2), ['artwork', 'as returned'])
+})
+test('a request nobody could read may be about the print, so a missing one is not put back', async () => {
+  assert.deepEqual((await examine({view: true, printed: true, unread: true, share: .05, like: .6})).slice(0, 2), ['artwork', 'as returned'])
+})
+test('something asked for in front of a product without a print waits for the person too', async () => {
+  assert.equal((await examine({view: true, blank: true, print: false, coversFront: true}))[0], 'front')
 })
 test('a print the person asked to change is never put back', async () => {
   // "Remove the logo" leaves a blank product, "make the logo white" one at the same place.

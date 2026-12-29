@@ -499,10 +499,21 @@ function artworkInk(guide) {
   return guide.ink
 }
 
+// A label on the back or a print behind another object is not in the picture: then there is nothing to keep in it.
+function printVisible(guide) {
+  if (!guide.artwork) return false
+  const ink=artworkInk(guide),w=640,h=Math.max(1,Math.round(w*ink.height/ink.width)),c=surface(w,h)
+  c.drawImage(ink,0,0,w,h)
+  const {data}=c.getImageData(0,0,w,h)
+  for(let i=3;i<data.length;i+=4) if (data[i]>12) return true
+  return false
+}
+
 // The image model drew the print itself. The real one may cover it only where every part
 // of the drawn one lies at the same place, so compare them part by part, whatever the light.
 // Measured on six products: the same print gives .83 and more, a moved, turned or resized one .69 at most.
-// share: do not compare, tell what part of the print's own place has any detail in the image.
+// share: do not compare, tell what part of the print's own place has any detail in the image, NaN when
+// the print is too thin or too close to the colour under it to tell.
 function printInPlace(image,{silhouette,reference,drawn},share=false) {
   const ratio=silhouette.width/silhouette.height
   const w=Math.max(1,Math.round(640*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
@@ -523,7 +534,7 @@ function printInPlace(image,{silhouette,reference,drawn},share=false) {
       if (mask[4*k+3]>12) near[k]=1
     }
   }
-  if (left>right) return false
+  if (left>right) return share ? NaN : false
   // A flat surface of the mean colour under the print leaves the old highlights out.
   const flat=[0,0,0]
   let count=0
@@ -565,7 +576,7 @@ function printInPlace(image,{silhouette,reference,drawn},share=false) {
 // A star filled in or a letter lost hardly changes a large part, so go over the print once more
 // in small windows. Each may lie a pixel aside, and an even slope of light across it is left out.
 // Measured on nine products: the same print gives .83 and more, a lost detail .35 at most.
-// share: the part of the windows with a third of the expected detail, whatever is drawn there; 1 when there is nothing to go by.
+// share: the part of the windows with a third of the expected detail, whatever is drawn there; NaN when there is nothing to go by.
 function detailInPlace(w,h,{mask,rgb,ink,flat},share=false) {
   let windows=0,filled=0
   const size=16,step=8,at=new Int32Array(size*size),across=new Float64Array(size*size),down=new Float64Array(size*size)
@@ -615,7 +626,7 @@ function detailInPlace(w,h,{mask,rgb,ink,flat},share=false) {
     })
     if (!same) return false
   }
-  return share ? windows ? filled/windows : 1 : true
+  return share ? filled/windows : true
 }
 
 // How like the real print is the most similar place of the product, from 0 to 1: the print may be moved,
@@ -741,7 +752,7 @@ function strangeLettering(image,{silhouette,opaque,reference,relit}) {
 
 // The view matches and the model left the print out: nothing at its place, nothing like it elsewhere,
 // no other lettering. When in doubt the answer is no: a second logo is worse than a missing one.
-// Measured on seven products, dark and light prints: likeness .67 at most without the print, .73 and more
+// Measured on seven products, dark and light prints: likeness .67 at most without the print, .69 and more
 // with it moved, resized, turned or pale. Other lettering at its place fills .18 of it on clear glass.
 const printMissing = (image,guide) => printInPlace(image,guide,true)<.15 && !strangeLettering(image,guide) && printLikeness(image,guide)<.68
 
@@ -833,26 +844,33 @@ function matchesFraming(image,{silhouette,opaque,reference,relit,drawn,outline})
   return (inside<60 || aligned/inside>=(second ? .56 : .48)) && edges>=30 && hits/edges>=.75 && sides.every((n,j)=>n<20 || found[j]/n>=.3)
 }
 
+// The print once more elsewhere on the product, unless a part of the product itself looks like it.
+const secondPrint = (image,guide) => printLikeness(image,guide,true)>=.68 && printLikeness(guide.reference,guide,true)<.68
+
 // What a person has to check before the frame is used, or '' when the artwork can go back.
 // The analysis may expect a move that did not happen: then the image shows the product
 // and its print where they were, and it is as good as any other.
 // moved: the request itself asks for another view. reprinted: it asks to change the print, and the real one
 // put back would undo that.
-function takeProblem(image,guide,{printed,coversFront,moved,reprinted}) {
+// unread: what it asks for is not known, the analysis gave no answer.
+function takeProblem(image,guide,{printed,coversFront,moved,reprinted,unread}) {
   const print=!!guide.artwork
   if (print && reprinted) return coversFront || matchesFraming(image,{...guide,outline:true}) ? 'print' : moved ? 'angle' : 'view'
   if (coversFront) return 'front'
   if (!(printed && print) && matchesFraming(image,guide)) return ''
   const compared=print ? {...guide,drawn:artworkInk(guide)} : guide
   const placed=print && printInPlace(image,compared)
-  if (placed && matchesFraming(image,compared)) return ''
+  const second=placed && printed && secondPrint(image,compared)
+  if (placed && !second && matchesFraming(image,compared)) return ''
   // The frame stays under review. This only tells which part of it differs.
   if (!matchesFraming(image,{...compared,outline:true})) return moved ? 'angle' : 'view'
   if (!(printed && print)) return 'surface'
+  // A print too faint to compare: a second one would hardly show either, so go by the blank product.
+  if (Number.isNaN(printInPlace(image,compared,true)) && matchesFraming(image,guide)) return ''
   // The print is exactly where it belongs and only glints of glass or glazing are in the way, not a second print.
-  if (placed && printLikeness(image,compared,true)<.68) return 'surface'
+  if (placed && !second) return 'surface'
   // A print the model was asked to draw stays alone: the real one over it would show twice.
-  return printMissing(image,compared) ? 'missing' : 'artwork'
+  return !unread && printMissing(image,compared) ? 'missing' : 'artwork'
 }
 // print: the product has artwork, so there is a real one to put back.
 function takeAdvice(check,print=true) {
@@ -1093,7 +1111,7 @@ async function shootFrame() {
     await fontsReady([base])
     const guide = frameGuide(base,bg)
     // The picture with the print and the words about keeping it always go together: hasPrint below.
-    const printed = !!guide.artwork
+    const printed = !bg && printVisible(guide)
     const images = [printed ? frameGuide(base,false,true).jpeg : guide.jpeg, ...refs.map(r => r.jpeg)]
     // Read the projection of image 1 before draw() restores the interactive camera.
     const subject = shootSubject(base)
@@ -1128,8 +1146,8 @@ async function shootFrame() {
       const result = copy(source)
       const number = owner.history.filter(v => v.shoot).length + 1
       const {check,picture} = bg ? {check:'',picture:image} : await finishTake(image,guide,
-        () => takeProblem(image,guide,{printed,coversFront:printed && plan.edit?.coversFront===true,
-          moved:!!plan.edit?.change?.includes('camera'),reprinted:!!plan.edit?.change?.includes('print')}))
+        () => takeProblem(image,guide,{printed,coversFront:plan.edit?.coversFront===true,
+          moved:!!plan.edit?.change?.includes('camera'),reprinted:!!plan.edit?.change?.includes('print'),unread:!plan.edit}))
       takeName(result, owner.s)
       // Glints on a glossy product look like marks too. A real print is back in its place, so a hint is enough.
       const review = !!check && check!=='surface'
