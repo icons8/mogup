@@ -9,6 +9,9 @@ What changes for people who use Mogup, version by version. The format follows
 ### Fixed
 
 - **Final works for old projects** with the first phone and laptop.
+- **The print on the product survives generation.** The image model now sees the logo, lettering or label and is told to keep
+  it, also from a new angle or in a new position. If it still leaves the print out in the same view, Mogup puts the real one
+  back and asks you to check the frame. When you ask in the Generate panel to change or remove the print, your request stands.
 
 ## 0.3.1 - 2026-12-29
 

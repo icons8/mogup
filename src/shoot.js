@@ -311,7 +311,7 @@ function takeStrip() {
     .replace('<button', '<button aria-label="' + tr('shoot.generations') + '" title="' + esc(hint) + '" aria-expanded="' + takeStripOpen + '"')
   if (!takeStripOpen) return '<div class="takeStripDock">' + generationSurface(toggle) + '</div>'
   const tiles = takes.map(({v, i}) => btn('galleryTake:' + i,
-    takeImage(v, i) + '<span>' + esc(storedLabel(v.label)) + '</span>' + (v.shoot.review ? '<small>' + tr('shoot.mayDiffer') + '</small>' : ''),
+    takeImage(v, i) + '<span>' + esc(storedLabel(v.label)) + '</span>' + (v.shoot.review ? '<small>' + takeNote(v.shoot.check) + '</small>' : ''),
     i === chosen ? 'on' : '', v.idea).replace('<button', '<button aria-pressed="' + (i === chosen) + '"')).join('')
   return '<div class="takeStripDock">' + generationSurface(toggle,
     '<section id="takeStrip" data-motion="takes" class="' + (takes.length ? '' : 'empty') + '" aria-label="'+tr('shoot.frameVariants')+'">' +
@@ -502,7 +502,8 @@ function artworkInk(guide) {
 // The image model drew the print itself. The real one may cover it only where every part
 // of the drawn one lies at the same place, so compare them part by part, whatever the light.
 // Measured on six products: the same print gives .83 and more, a moved, turned or resized one .69 at most.
-function printInPlace(image,{silhouette,reference,drawn}) {
+// share: do not compare, tell what part of the print's own place has any detail in the image.
+function printInPlace(image,{silhouette,reference,drawn},share=false) {
   const ratio=silhouette.width/silhouette.height
   const w=Math.max(1,Math.round(640*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
   function scaled(src) {
@@ -530,6 +531,7 @@ function printInPlace(image,{silhouette,reference,drawn}) {
     count++
     for(let j=0;j<3;j++) flat[j]+=source[4*k+j]
   }
+  if (share) return detailInPlace(w,h,{mask,rgb,ink,flat:flat.map(n=>n/count)},true)
   left-=r;top-=r
   const width=right+r+1-left,height=bottom+r+1-top
   const columns=Math.max(2,Math.round(width/64)),rows=Math.max(2,Math.round(height/64))
@@ -563,7 +565,9 @@ function printInPlace(image,{silhouette,reference,drawn}) {
 // A star filled in or a letter lost hardly changes a large part, so go over the print once more
 // in small windows. Each may lie a pixel aside, and an even slope of light across it is left out.
 // Measured on nine products: the same print gives .83 and more, a lost detail .35 at most.
-function detailInPlace(w,h,{mask,rgb,ink,flat}) {
+// share: the part of the windows with a third of the expected detail, whatever is drawn there; 1 when there is nothing to go by.
+function detailInPlace(w,h,{mask,rgb,ink,flat},share=false) {
+  let windows=0,filled=0
   const size=16,step=8,at=new Int32Array(size*size),across=new Float64Array(size*size),down=new Float64Array(size*size)
   const detail=[0,1,2].map(()=>new Float64Array(size*size)),drawn=new Float64Array(size*size)
   for(let top=1;top+size<h;top+=step) for(let left=1;left+size<w;left+=step) {
@@ -596,6 +600,12 @@ function detailInPlace(w,h,{mask,rgb,ink,flat}) {
     const j=strengths.indexOf(Math.max(...strengths)),expected=detail[j]
     // An even patch, or a print close to the colour under it, has no detail to look for.
     if (strengths[j]/Math.sqrt(n)<20) continue
+    if (share) {
+      for(let i=0;i<n;i++) drawn[i]=rgb[4*at[i]+j]
+      windows++
+      if (level(drawn)>=.35*strengths[j]) filled++
+      continue
+    }
     const same=[0,1,-1,w,-w,w+1,w-1,1-w,-w-1].some(shift=>{
       for(let i=0;i<n;i++) drawn[i]=rgb[4*(at[i]+shift)+j]
       const strength=level(drawn)
@@ -605,8 +615,135 @@ function detailInPlace(w,h,{mask,rgb,ink,flat}) {
     })
     if (!same) return false
   }
-  return true
+  return share ? windows ? filled/windows : 1 : true
 }
+
+// How like the real print is the most similar place of the product, from 0 to 1: the print may be moved,
+// resized or slightly turned, darker or lighter than the product. Only the pattern counts, not light or colour.
+// apart: leave out the print's own place, to find a second one.
+function printLikeness(image,{silhouette,reference,drawn},apart=false) {
+  const ratio=silhouette.width/silhouette.height
+  const w=Math.max(1,Math.round(200*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio)),c=surface(w,h)
+  c.imageSmoothingQuality='high'
+  function scaled(draw) {
+    c.setTransform(1,0,0,1,0,0)
+    c.clearRect(0,0,w,h)
+    draw()
+    return c.getImageData(0,0,w,h).data
+  }
+  const [mask,rgb,source,ink]=[silhouette,image,reference,drawn].map(src=>scaled(()=>c.drawImage(src,0,0,w,h)))
+  const flat=[0,0,0],spread=[0,0,0]
+  let count=0,left=w,right=0,top=h,bottom=0
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+    const i=4*(y*w+x)
+    if (ink[i+3]<=40) continue
+    count++
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+    for(let j=0;j<3;j++) flat[j]+=source[i+j]
+  }
+  if (!count) return 1
+  for(let j=0;j<3;j++) flat[j]/=count
+  for(let i=0;i<ink.length;i+=4) if (ink[i+3]>40) for(let j=0;j<3;j++) spread[j]+=Math.abs(ink[i+j]-flat[j])
+  const j=spread.indexOf(Math.max(...spread)),sums=new Float64Array((w+1)*(h+1)),counts=new Float64Array((w+1)*(h+1))
+  // The detail of a picture: what differs from the mean around it. A glint may not outweigh the rest.
+  function detail(value,on) {
+    const out=new Float32Array(w*h),r=5
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const i=y*w+x,k=(y+1)*(w+1)+x+1
+      sums[k]=sums[k-1]+sums[k-w-1]-sums[k-w-2]+(on(i) ? value(i) : 0)
+      counts[k]=counts[k-1]+counts[k-w-1]-counts[k-w-2]+(on(i) ? 1 : 0)
+    }
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const i=y*w+x
+      if (!on(i)) continue
+      const x0=Math.max(0,x-r),x1=Math.min(w,x+r+1),y0=Math.max(0,y-r)*(w+1),y1=Math.min(h,y+r+1)*(w+1)
+      const total=a=>a[y1+x1]-a[y0+x1]-a[y1+x0]+a[y0+x0]
+      out[i]=Math.max(-60,Math.min(60,value(i)-total(sums)/total(counts)))
+    }
+    return out
+  }
+  const own=(x,y)=>x>=left-2 && x<=right+2 && y>=top-2 && y<=bottom+2
+  const inside=k=>mask[4*k+3]>12 && !(apart && own(k%w,Math.floor(k/w)))
+  const seen=detail(i=>rgb[4*i+j],inside)
+  function likeness({px,py,value},x,y,step) {
+    let n=0,all=0,a=0,b=0,aa=0,bb=0,ab=0
+    for(let i=0;i<px.length;i+=step) {
+      all++
+      const u=x+px[i],v=y+py[i],k=v*w+u
+      if (u<0 || v<0 || u>=w || v>=h || !inside(k)) continue
+      const p=value[i],q=seen[k]
+      n++;a+=p;b+=q;aa+=p*p;bb+=q*q;ab+=p*q
+    }
+    const va=aa-a*a/n,vb=bb-b*b/n
+    return n<all*.8 || va<=0 || vb<4*n ? 0 : Math.abs(ab-a*b/n)/Math.sqrt(va*vb)
+  }
+  // Every second pixel with a few points of the pattern first, then the best places in full.
+  const found=[]
+  for(const size of [.45,.52,.6,.7,.8,.9,1,1.12,1.27,1.45]) for(const turn of [-20,-13,-6,0,6,13,20]) {
+    const t=scaled(()=>{
+      c.translate(w/2,h/2);c.rotate(turn*Math.PI/180);c.scale(size,size);c.translate(-(left+right)/2,-(top+bottom)/2)
+      c.drawImage(drawn,0,0,w,h)
+    })
+    const pattern=detail(i=>flat[j]+(t[4*i+j]-flat[j])*t[4*i+3]/255,()=>true),near=new Uint8Array(w*h)
+    for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++) if (t[4*(y*w+x)+3]>60)
+      for(let b=-2;b<=2;b++) near.fill(1,(y+b)*w+x-2,(y+b)*w+x+3)
+    const points={px:[],py:[],value:[]}
+    for(let i=0;i<near.length;i++) if (near[i]) {
+      points.px.push(i%w-(w>>1));points.py.push(Math.floor(i/w)-(h>>1));points.value.push(pattern[i])
+    }
+    if (points.px.length<40) continue
+    const step=Math.max(1,Math.floor(points.px.length/120))
+    let best={score:0}
+    for(let y=0;y<h;y+=2) for(let x=0;x<w;x+=2) {
+      if (!inside(y*w+x)) continue
+      const score=likeness(points,x,y,step)
+      if (score>best.score) best={score,x,y,points}
+    }
+    if (best.points) found.push(best)
+  }
+  // Too small to be recognised anywhere.
+  if (!found.length) return apart ? 0 : 1
+  let most=0
+  for(const {x,y,points} of found.sort((a,b)=>b.score-a.score).slice(0,12)) {
+    const step=Math.max(1,Math.floor(points.px.length/600))
+    for(let b=-2;b<=2;b++) for(let a=-2;a<=2;a++) most=Math.max(most,likeness(points,x+a,y+b,step))
+  }
+  return most
+}
+
+// Contours that turn within a small cell, on opaque faces that are even in both lights: lettering or a drawing.
+// Unlike the count in matchesFraming it keeps away from the edges, where metal and glazing glint.
+function strangeLettering(image,{silhouette,opaque,reference,relit}) {
+  const ratio=silhouette.width/silhouette.height
+  const w=Math.max(1,Math.round(320*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio)),r=16
+  const [mask,rgb,source,second]=[opaque || silhouette,image,reference,relit || reference].map(src=>{
+    const c=surface(w,h)
+    c.drawImage(src,0,0,w,h)
+    return c.getImageData(0,0,w,h).data
+  })
+  function contrast(i,d,px) {
+    let peak=0
+    for(let k=-2;k<=1;k++) for(let j=0;j<3;j++) peak=Math.max(peak,Math.abs(px[i+k*d+j]-px[i+(k+2)*d+j]))
+    return peak
+  }
+  const cells=new Map()
+  for(let y=r;y<h-r;y++) for(let x=r;x<w-r;x++) {
+    const i=4*(y*w+x)
+    if ([0,-4*r,4*r,-4*r*w,4*r*w].some(d=>mask[i+d+3]<=12)) continue
+    if ([source,second].some(px=>contrast(i,4,px)>=14 || contrast(i,4*w,px)>=14)) continue
+    const key=(y>>4)*w+(x>>4),cell=cells.get(key) || [0,0]
+    if (contrast(i,4,rgb)>40) cell[0]++
+    if (contrast(i,4*w,rgb)>40) cell[1]++
+    cells.set(key,cell)
+  }
+  return [...cells.values()].reduce((sum,cell)=>sum+Math.min(...cell),0)>=12
+}
+
+// The view matches and the model left the print out: nothing at its place, nothing like it elsewhere,
+// no other lettering. When in doubt the answer is no: a second logo is worse than a missing one.
+// Measured on seven products, dark and light prints: likeness .67 at most without the print, .73 and more
+// with it moved, resized, turned or pale. Other lettering at its place fills .18 of it on clear glass.
+const printMissing = (image,guide) => printInPlace(image,guide,true)<.15 && !strangeLettering(image,guide) && printLikeness(image,guide)<.68
 
 // Compare the outline, not RGB similarity: a change of lighting is intentional.
 // Missing edges or an incompatible crop require review rather than auto-apply.
@@ -699,22 +836,34 @@ function matchesFraming(image,{silhouette,opaque,reference,relit,drawn,outline})
 // What a person has to check before the frame is used, or '' when the artwork can go back.
 // The analysis may expect a move that did not happen: then the image shows the product
 // and its print where they were, and it is as good as any other.
-// moved: the request itself asks for another view.
-function takeProblem(image,guide,{printed,coversFront,moved}) {
-  if (coversFront) return 'front'
+// moved: the request itself asks for another view. reprinted: it asks to change the print, and the real one
+// put back would undo that.
+function takeProblem(image,guide,{printed,coversFront,moved,reprinted}) {
   const print=!!guide.artwork
+  if (print && reprinted) return coversFront || matchesFraming(image,{...guide,outline:true}) ? 'print' : moved ? 'angle' : 'view'
+  if (coversFront) return 'front'
   if (!(printed && print) && matchesFraming(image,guide)) return ''
   const compared=print ? {...guide,drawn:artworkInk(guide)} : guide
-  if (print && printInPlace(image,compared) && matchesFraming(image,compared)) return ''
+  const placed=print && printInPlace(image,compared)
+  if (placed && matchesFraming(image,compared)) return ''
   // The frame stays under review. This only tells which part of it differs.
   if (!matchesFraming(image,{...compared,outline:true})) return moved ? 'angle' : 'view'
+  if (!(printed && print)) return 'surface'
+  // The print is exactly where it belongs and only glints of glass or glazing are in the way, not a second print.
+  if (placed && printLikeness(image,compared,true)<.68) return 'surface'
   // A print the model was asked to draw stays alone: the real one over it would show twice.
-  return printed && print ? 'artwork' : 'surface'
+  return printMissing(image,compared) ? 'missing' : 'artwork'
 }
 // print: the product has artwork, so there is a real one to put back.
 function takeAdvice(check,print=true) {
   return check==='view' ? tr('shoot.checkTheView') : check==='angle' ? tr('shoot.checkTheNewAngle') :
-    check==='artwork' ? tr('shoot.checkTheArtwork') : check==='surface' ? print ? tr('shoot.checkTheSurface') : tr('shoot.checkTheProduct') : tr('shoot.checkTheFront')
+    check==='artwork' ? tr('shoot.checkTheArtwork') : check==='missing' ? tr('shoot.artworkPutBack') : check==='print' ? tr('shoot.checkTheNewPrint') : check==='surface' ? print ? tr('shoot.checkTheSurface') : tr('shoot.checkTheProduct') : tr('shoot.checkTheFront')
+}
+
+// The same under a picture in Generations. Older projects keep no check.
+function takeNote(check) {
+  return check==='missing' ? tr('shoot.artworkIsBack') : check==='print' ? tr('shoot.printWasChanged') :
+    check==='artwork' ? tr('shoot.printMayDiffer') : tr('shoot.mayDiffer')
 }
 
 async function restoreArtwork(image,guide) {
@@ -740,7 +889,7 @@ async function finishTake(image,guide,examine) {
   try {
     check=examine()
     // On a blank product in the same view the real print has its place, even under review.
-    if (!check || check==='surface') return {check,picture:await restoreArtwork(image,guide)}
+    if (!check || check==='surface' || check==='missing') return {check,picture:await restoreArtwork(image,guide)}
   } catch (error) {
     if (!render.unavailable(true)) throw error
     check='artwork'
@@ -980,7 +1129,7 @@ async function shootFrame() {
       const number = owner.history.filter(v => v.shoot).length + 1
       const {check,picture} = bg ? {check:'',picture:image} : await finishTake(image,guide,
         () => takeProblem(image,guide,{printed,coversFront:printed && plan.edit?.coversFront===true,
-          moved:!!plan.edit?.change?.includes('camera')}))
+          moved:!!plan.edit?.change?.includes('camera'),reprinted:!!plan.edit?.change?.includes('print')}))
       takeName(result, owner.s)
       // Glints on a glossy product look like marks too. A real print is back in its place, so a hint is enough.
       const review = !!check && check!=='surface'

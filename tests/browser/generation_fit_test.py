@@ -40,7 +40,7 @@ def serve(route):
         return route.fulfill(json={'codex': 'ready', 'providers': [
             {'id': 'codex', 'name': 'Codex', 'models': ['gpt-6.2-sol'], 'imageGeneration': True}]})
     if name == 'shoot/plan':
-        return route.fulfill(json={'direction': 'Sunset', 'imagePrompt': 'Sunset', 'printInImage': answer['printed'],
+        return route.fulfill(json={'direction': 'Sunset', 'imagePrompt': 'Sunset',
             'edit': {'coversFront': answer['front'], 'change': answer['change']}})
     if name == 'shoot': return route.fulfill(content_type='image/png', body=answer['picture'])
     if route.request.method != 'GET' or not (root / name).is_file(): return route.fulfill(status=404)
@@ -125,9 +125,9 @@ with sync_playwright() as p:
     }""", json.loads(Path(os.environ['MOGUP_FIT_PROJECT']).read_text())['frames'][0]['s'] if os.getenv('MOGUP_FIT_PROJECT') else None)
 
     # check: what the person is told to look at, '' when there is nothing to tell. Marks on a glossy product only get a hint.
-    def generate(name, picture, printed, check='', front=False, change=[], blank=False):
-        fits = check in ('', 'surface')
-        answer.update(picture=picture, printed=printed, front=front, change=change)
+    def generate(name, picture, check='', front=False, change=[], blank=False):
+        fits, put_back = check in ('', 'surface'), check == 'missing'
+        answer.update(picture=picture, front=front, change=change)
         ev("""async blank => { cur.s = JSON.parse(plain); if (blank) for (const o of cur.s.items) for (const k of layerKeys(o)) delete o[k]
             redraw(); window.sent = JSON.stringify(cur.s); await shootFrame() }""", blank)
         review, applied, same, told = ev("""([check, blank]) => {
@@ -138,8 +138,8 @@ with sync_playwright() as p:
         }""", [check, blank])
         ok = (review, applied, same, told) == (not fits, fits, True, True)
         text = ''
-        # A blank product in the same view gets the real print back.
-        if fits and applied and not blank:
+        # A blank product in the same view gets the real print back, even when the frame waits for the person.
+        if (fits and applied or put_back) and not blank:
             count, off = ev(PRINT)
             ok = ok and count > 1000 and off < .005
             text = f' · print {count} px, {off:.1%} off'
@@ -152,28 +152,29 @@ with sync_playwright() as p:
 
     angle, elev, logo = ev('[cur.s.angle, cur.s.elev, cur.s.items[0].layers.logo]')
     if os.getenv('MOGUP_FIT_PICTURE'):
-        generate('saved picture', Path(os.environ['MOGUP_FIT_PICTURE']).read_bytes(), True)
-    generate('same product with its print', picture(), True)
-    generate('same product left blank', picture(blank=True), False)
-    generate('print drawn without a request', picture(), False)
-    generate('something asked for in front', picture(), True, 'front', front=True)
+        generate('saved picture', Path(os.environ['MOGUP_FIT_PICTURE']).read_bytes())
+    generate('same product with its print', picture())
+    generate('something asked for in front', picture(), 'front', front=True)
     # A round product keeps its outline when it turns, so either part may be named.
-    generate('turned', picture({'angle': angle + 25}), True, 'view artwork')
-    generate('seen from above', picture({'elev': elev + 8}), True, 'view')
-    generate('seen from above as asked', picture({'elev': elev + 8}), True, 'angle', change=['camera'])
-    generate('print moved', picture({'logo': {'x': logo['x'] + 60}}), True, 'artwork')
-    generate('print larger', picture({'logo': {'sx': logo['sx'] * 1.2, 'sy': logo['sy'] * 1.2}}), True, 'artwork')
-    generate('print covered', picture(finger=True), True, 'artwork')
-    generate('star in the logo filled', picture(filled=True), True, 'artwork')
-    generate('print missing', picture(blank=True), True, 'artwork')
-    generate('mark on the blank product', picture(blank=True, finger=True), False, 'surface')
-    generate('another product', picture({'kind': 'can'}), True, 'view')
-    generate('another product left blank', picture({'kind': 'can'}, blank=True), False, 'view')
+    generate('turned', picture({'angle': angle + 25}), 'view artwork')
+    generate('seen from above', picture({'elev': elev + 8}), 'view')
+    generate('seen from above as asked', picture({'elev': elev + 8}), 'angle', change=['camera'])
+    generate('print moved', picture({'logo': {'x': logo['x'] + 60}}), 'artwork')
+    generate('print larger', picture({'logo': {'sx': logo['sx'] * 1.2, 'sy': logo['sy'] * 1.2}}), 'artwork')
+    generate('print covered', picture(finger=True), 'artwork')
+    generate('star in the logo filled', picture(filled=True), 'artwork')
+    generate('print missing', picture(blank=True), 'missing')
+    generate('print missing and a mark', picture(blank=True, finger=True), 'missing artwork')
+    # What the person asked to change stays as the model drew it.
+    generate('print removed as asked', picture(blank=True), 'print', change=['print'])
+    generate('new print at the same place as asked', picture(), 'print', change=['print'])
+    generate('another product', picture({'kind': 'can'}), 'view')
+    generate('another product left blank', picture({'kind': 'can'}, blank=True), 'view')
     # The same product without a logo.
-    generate('no logo, as sent', picture(blank=True), False, blank=True)
-    generate('no logo, a mark', picture(blank=True, finger=True), False, 'surface', blank=True)
-    generate('no logo, a mark, a new angle not made', picture(blank=True, finger=True), True, 'surface', change=['camera'], blank=True)
-    generate('no logo, another product', picture({'kind': 'can'}, blank=True), False, 'view', blank=True)
+    generate('no logo, as sent', picture(blank=True), blank=True)
+    generate('no logo, a mark', picture(blank=True, finger=True), 'surface', blank=True)
+    generate('no logo, a mark, a new angle not made', picture(blank=True, finger=True), 'surface', change=['camera'], blank=True)
+    generate('no logo, another product', picture({'kind': 'can'}, blank=True), 'view', blank=True)
     browser.close()
 http.shutdown()
 assert not errors, errors
