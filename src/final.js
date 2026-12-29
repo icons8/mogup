@@ -71,7 +71,7 @@ function finalModel(model, pixels, rig, fresh=false) {
   // The cloth of a neck strap and its hook: cycles.py takes the extra light of its lamp off them.
   if(hasStrap(o)) for(const slot of [1,strapSlot]) if(surfaces[slot]) surfaces[slot].strap=true
   if(g.stickerCanvas) surfaces[5]={label:png(g.stickerCanvas),rough:.47,decal:true}
-  if(model.children.some(c=>c.material.slot===8) && !glossyBadge(o.kind) && !(rig.fresh && products[o.kind].lightBox)) Object.assign(surfaces[0],{coat:o.glare===false?0:.35,coatRough:.06,screen:true,...(rig.fresh&&g.selfLit?{glow:true}:{})})
+  if(model.children.some(c=>c.material.slot===8) && !glossyBadge(o.kind) && !(rig.fresh && products[o.kind]?.lightBox)) Object.assign(surfaces[0],{coat:o.glare===false?0:.35,coatRough:.06,screen:true,...(rig.fresh&&g.selfLit?{glow:true}:{})})
   if(o.foil && g.foil) for(const slot of g.foil.slots) if(surfaces[slot]?.metal>0) surfaces[slot].mirror={...foilRig,...foilLook(surfaces[slot].tint,surfaces[slot].metal,foilFlat(o)),color:surfaces[slot].tint,center:g.foil.center,set:foilSet(o,rig)}
   // White softboxes in a glossy face, glare in pilot/cycles.py. The print and the artwork on it mix them with their own color.
   const boxes=softboxGlare(o,rig), glare=boxes && glareFrame(o,rig)
