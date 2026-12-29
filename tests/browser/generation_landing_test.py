@@ -33,7 +33,7 @@ answer = {'tint': '#ffd9a0', 'marks': False, 'shift': 0}
 
 
 def picture(payload):
-    """The guide in another light. marks: small bright windows on the product. shift: another framing."""
+    """The guide in another light. marks: small bright windows on the product, clear of its print. shift: another framing."""
     guide = Image.open(BytesIO(base64.b64decode(payload['images'][0]))).convert('RGB')
     guide = ImageChops.multiply(guide, Image.new('RGB', guide.size, answer['tint']))
     if answer['shift']: guide = ImageChops.offset(guide, int(guide.width * answer['shift']), 0)
@@ -42,7 +42,7 @@ def picture(payload):
         draw = ImageDraw.Draw(guide)
         for i in range(3):
             for j in range(3):
-                x, y = w * (.4 + .035 * i), h * (.5 + .045 * j)
+                x, y = w * (.4 + .035 * i), h * (.28 + .045 * j)
                 draw.rectangle([x, y, x + w * .018, y + h * .022], fill='#ffffff', outline='#101010', width=max(2, w // 300))
     stream = BytesIO()
     guide.save(stream, format='PNG')

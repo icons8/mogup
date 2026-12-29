@@ -69,10 +69,14 @@ test('another outline is refused, for glass as well', () => {
 })
 
 // blank: the view matches, the surface does not. view: the view matches.
-async function examine({view, print = true, blank = false, inPlace = false, ...asked}) {
+// share: how much of the print's own place is drawn on. like: the most similar place elsewhere.
+// clean: nothing but the print is on the product. strange: other lettering.
+async function examine({view, print = true, blank = false, inPlace = false, share = 1, like = 0, clean = true, strange = false, ...asked}) {
   const context = load()
-  context.matchesFraming = (image, {drawn, outline}) => outline ? view : drawn ? view : blank
-  context.printInPlace = () => inPlace
+  context.matchesFraming = (image, {drawn, outline}) => outline ? view : drawn ? view && clean : blank
+  context.printInPlace = (image, guide, only) => only ? share : inPlace
+  context.printLikeness = () => like
+  context.strangeLettering = () => strange
   context.artworkInk = () => ({})
   const image = {name: 'as returned', width: 1280, height: 960, close() {}}, guide = {artwork: print ? {w: 1600, h: 1200} : null}
   const take = await context.finishTake(image, guide, () => context.takeProblem(image, guide, asked))
@@ -97,4 +101,26 @@ test('the real print is not put over another view, nor over a print the model dr
 test('a requested new view is called a new angle and still waits for the person', async () => {
   assert.deepEqual(await examine({view: false, printed: true, moved: true}), ['angle', 'as returned', 'New angle · check the shape and the print'])
   assert.deepEqual(await examine({view: true, printed: true, moved: true}), ['artwork', 'as returned', english.tr('shoot.checkTheArtwork')])
+})
+test('a print the model left out is put back and still waits for the person', async () => {
+  assert.deepEqual(await examine({view: true, printed: true, share: .05, like: .6}),
+    ['missing', 'with the print', english.tr('shoot.artworkPutBack')])
+})
+test('a print drawn elsewhere, or other lettering, never gets the real one beside it', async () => {
+  for (const drawn of [{share: .05, like: .75}, {share: .05, strange: true}, {share: .5}, {share: .05, like: .6, view: false}])
+    assert.equal((await examine({view: true, printed: true, ...drawn}))[1], 'as returned', JSON.stringify(drawn))
+})
+test('glints do not send a print at its place to review, a second print does', async () => {
+  assert.deepEqual(await examine({view: true, printed: true, inPlace: true}), ['', 'with the print', ''])
+  assert.deepEqual(await examine({view: true, printed: true, inPlace: true, clean: false}), ['surface', 'with the print', english.tr('shoot.checkTheSurface')])
+  assert.deepEqual((await examine({view: true, printed: true, inPlace: true, clean: false, like: .75})).slice(0, 2), ['artwork', 'as returned'])
+})
+test('a print the person asked to change is never put back', async () => {
+  // "Remove the logo" leaves a blank product, "make the logo white" one at the same place.
+  for (const answer of [{blank: true, share: .05}, {inPlace: true}, {inPlace: true, clean: false}, {share: .5}, {coversFront: true}])
+    assert.deepEqual(await examine({view: true, printed: true, reprinted: true, ...answer}),
+      ['print', 'as returned', english.tr('shoot.checkTheNewPrint')], JSON.stringify(answer))
+  assert.equal((await examine({view: false, printed: true, reprinted: true}))[0], 'view')
+  assert.equal((await examine({view: false, printed: true, reprinted: true, moved: true}))[0], 'angle')
+  assert.doesNotMatch(english.tr('shoot.checkTheNewPrint'), /missing|lost|put back/)
 })
