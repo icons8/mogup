@@ -1,7 +1,7 @@
 # Path tracing in Mogup
 
 Mogup draws the editor with Filament and uses Cycles, the renderer of Blender 4.5, for path-traced preview and export.
-This folder holds the Cycles side and the experiments it grew from.
+This folder holds the Cycles side and the experiments it grew from. The `.js` files in the diagram are in `src`.
 
 ```text
 flow.js → the current frame → studio.js → camera, objects, artwork

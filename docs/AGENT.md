@@ -152,7 +152,7 @@ computer: other programs on that computer can reach its port. See also [SECURITY
 ## Checking the connection
 
 [http://127.0.0.1:49172/agent](http://127.0.0.1:49172/agent) lists the connected providers and the available CLI profiles.
-`node --test *.test.mjs` runs the tests with fake keys and a fake CLI, without calling any service.
+`node --test tests/node/*.test.mjs` runs the tests with fake keys and a fake CLI, without calling any service.
 
 ## Dictation
 
