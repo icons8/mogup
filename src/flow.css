@@ -953,8 +953,11 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
+  width: max-content;
   max-width: 90vw;
-  padding: 6px 6px 6px 18px;
+  padding: 6px;
+  padding-inline-start: 18px;
   border-radius: 10px;
   background: var(--text);
   color: var(--panel);

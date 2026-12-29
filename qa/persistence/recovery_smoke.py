@@ -100,7 +100,7 @@ def run(root, channel, shots=None):
             }""", picture)
             assert notice.is_visible() and not dialog.is_visible()
             p.evaluate("fault = ''; sessionStorage.fault = ''")
-            notice.locator('button').click()
+            notice.locator('[data-save="open"]').click()
             with p.expect_navigation():
                 dialog.locator('[data-save="retry"]').dblclick()
             assert p.evaluate('studioStarted')
