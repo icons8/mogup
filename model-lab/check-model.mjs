@@ -1,7 +1,7 @@
 // Checks a model that a person sends to community-models. The file is only read as data.
 //   node model-lab/check-model.mjs my-model.json           check a file
 //   node model-lab/check-model.mjs --print my-model.json   print the model the way Mogup saves it
-//   node model-lab/check-model.mjs --commit SHA            check the merge commit of a pull request
+//   node model-lab/check-model.mjs --commit SHA            check a pull request: the hash of refs/pull/NUMBER/merge
 import {execFileSync} from 'node:child_process'
 import {readFileSync, readdirSync, statSync} from 'node:fs'
 import {basename, join} from 'node:path'
@@ -71,17 +71,20 @@ function sourceProblem(source) {
   const problem = linkProblem(source)
   if (problem) return (problem === 'file' ? '"source" leads to a picture or another file. ' : '') + wanted
 }
-const tooDeep = 'The fields are nested too deep for a model. Save it from Mogup again.'
+// Letters of other alphabets. Accents and signs such as é, ×, Ø and ″ stay.
+const otherLetters = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u
+const tooDeep ='The fields are nested too deep for a model. Save it from Mogup again.'
 function textProblems(value, path = '', depth = 0) {
   if (depth > 8) return [tooDeep]
   if (typeof value === 'string') {
     const problem = path === 'source' ? sourceProblem(value) : textProblem(value)
-    return problem ? [path === 'source' ? problem : `${show(path)} ${problem}`] : []
+    return [...(otherLetters.test(value) ? [`${show(path)} has letters that are not Latin. Write the texts of a model in English.`] : []),
+      ...(problem ? [path === 'source' ? problem : `${show(path)} ${problem}`] : [])]
   }
   if (!isObject(value)) return []
+  const inside = Object.entries(value).flatMap(([key, v]) => textProblems(v, path ? path + '.' + key : key, depth + 1))
   // The reader takes ["#ffffff"] for "#ffffff". Only the names of the parts are a list of texts.
-  if (Array.isArray(value) && path !== 'parts' && value.some(v => typeof v === 'string')) return [`${show(path)} must not be a list of texts.`]
-  return Object.entries(value).flatMap(([key, v]) => textProblems(v, path ? path + '.' + key : key, depth + 1))
+  return Array.isArray(value) && path !== 'parts' && value.some(v => typeof v === 'string') ? [`${show(path)} must not be a list of texts.`, ...inside] : inside
 }
 // JSON.parse keeps only the last of two fields with one name, so the first would stay in the file unseen.
 function countFields(value) {
@@ -157,6 +160,9 @@ export function modelIds(dir = join(root, folder)) {
 export function checkCommit(commit, {cwd = root, others = modelIds()} = {}) {
   if (!/^[0-9a-f]{40}$/.test(commit)) throw Error('--commit needs a full commit hash')
   const git = (...args) => execFileSync('git', args, {cwd, maxBuffer: 64 * 1024 * 1024})
+  // Only a merge compares the whole pull request with main. The last commit of a branch hides what the earlier ones changed.
+  if (git('show', '-s', '--format=%P', commit).toString().trim().split(' ').length !== 2)
+    return ['--commit needs the merge commit of the pull request, with two parents: git rev-parse refs/pull/NUMBER/merge. This commit is not a merge.']
   const parts = git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', commit + '^1', commit).toString().split('\0').slice(0, -1)
   const changes = []
   for (let i = 0; i < parts.length; i += 2) {
