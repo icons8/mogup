@@ -81,22 +81,40 @@ test('an export gives ambient occlusion its usual radius back, even after a fail
     assert.equal(share, 1)
   }
 })
-test('a large export waits for the graphics card after every part', () => {
+test('a large export waits for a slow graphics card after every part and for a fast one now and then', () => {
   const studio = read('src/studio.js')
   const source = studio.slice(studio.indexOf('function exportTiles'), studio.indexOf('// Project short sections of the handle'))
   const context = new Proxy({canvas: {}, getImageData: () => ({data: []})}, {get: (o, k) => o[k] ?? (() => ({addColorStop() {}})), set: () => true})
-  const steps = (edge, supersample = true) => {
-    const seen = []
-    const render = {canvas: {}, draw() {}, occlusionReach: () => 0, scaleOcclusion() {}, finish() { seen.push('wait') }}
-    const exportSubject = Function('render', 'camera', 'drawExportSample', 'surface', 'claimCanvas', 'reflectedLight',
-      'let previousExport\n' + source + '\nreturn exportSubject')(render, {setViewOffset() {}, updateProjectionMatrix() {}}, () => seen.push('part'), () => context, () => {}, () => null)
+  // cost: milliseconds the card needs for part i. The clock moves only while the page waits for the card.
+  const parts = (edge, cost, supersample = true) => {
+    let clock = 0, line = 0, longest = 0, drawn = 0
+    const waits = []
+    const render = {canvas: {}, draw() {}, occlusionReach: () => 0, scaleOcclusion() {}, finish() { waits.push(drawn); clock += line; line = 0 }}
+    const sample = () => { line += cost(drawn++); longest = Math.max(longest, line) }
+    const exportSubject = Function('render', 'camera', 'drawExportSample', 'surface', 'claimCanvas', 'reflectedLight', 'performance',
+      'let previousExport\n' + source + '\nreturn exportSubject')(render, {setViewOffset() {}, updateProjectionMatrix() {}}, sample, () => context, () => {}, () => null, {now: () => clock})
     exportSubject({px: 0, py: 0, items: []}, edge, edge, supersample, false)
-    return seen
+    return {drawn, waits, longest}
   }
-  for (const [edge, parts] of [[4096, 16], [8192, 49]]) assert.deepEqual(steps(edge), Array(parts).fill(['part', 'wait']).flat(), `${edge} px`)
+  for (const [edge, count] of [[4096, 16], [8192, 49]]) {
+    const every = Array.from({length: count}, (_, i) => i + 1)
+    assert.deepEqual(parts(edge, () => 2000).waits, every, `a slow card at ${edge} px`)
+    const fast = parts(edge, () => 20)
+    assert.equal(fast.drawn, count)
+    // The speed is known only after the first part, then eight parts go together.
+    assert.deepEqual(fast.waits, every.filter(n => n % 8 === 1), `a fast card at ${edge} px`)
+    assert.ok(parts(edge, () => 0).waits.length > 1, 'a clock that stands still')
+  }
+  // Light parts first, then parts 10 times heavier: the line stays far below the 15 seconds of Chromium,
+  // and after one slow answer every part is waited for again.
+  for (const light of [20, 60, 100, 240]) {
+    const {waits, longest} = parts(8192, i => i < 20 ? light : light * 10)
+    assert.ok(longest <= 5000, `${longest} ms in line after parts of ${light} ms`)
+    if (light >= 60) assert.deepEqual(waits.filter(n => n > 28), Array.from({length: 21}, (_, i) => i + 29), `parts of ${light * 10} ms`)
+  }
   // A picture drawn whole is read right after that, so it needs no wait of its own.
-  assert.deepEqual(steps(1000), ['part'])
-  assert.deepEqual(steps(4096, false), ['part'])
+  assert.deepEqual(parts(1000, () => 2000).waits, [])
+  assert.deepEqual(parts(4096, () => 2000, false).waits, [])
 })
 test('the wait for the graphics card reads the drawn picture and leaves Filament its framebuffer', () => {
   const renderer = read('src/renderer.js'), start = renderer.indexOf('    finish() {')

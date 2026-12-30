@@ -2445,7 +2445,7 @@ async function initialize() {
       return contextLost
     },
     // Wait until the graphics card has drawn everything asked so far. Only reading a pixel does that:
-    // gl.finish() returns at once in Chrome.
+    // with gl.finish() Chromium still stopped a slow card.
     finish() {
       const bound=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null)
