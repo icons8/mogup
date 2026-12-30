@@ -40,6 +40,7 @@ const exitNeeds = () => temporaryToSave() && temporary.owner === project ? 'fram
   brief?.editing && caseChanged() ? 'kit' : exitReasons().length ? 'busy' : ''
 // The changes of saved cases need no question.
 async function exitFlush(maps = true) {
+  await window.mogupGeneration?.finish()
   if (!dirty && !writing) return true
   await reconnectStudio(maps)
   return flushStudio()
