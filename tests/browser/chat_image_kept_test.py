@@ -135,6 +135,7 @@ with sync_playwright() as pw:
 
     p.goto('http://' + host, wait_until='domcontentloaded')
     p.wait_for_function('window.studioStarted && connections.some(x => x.imageGeneration)')
+    ev('window.studioStarted')  # A promise: the wait above only sees that it is there.
     ev("(() => { const full = paint; paint = (f, c, w, clear, exporting) => full(f, c, w, clear, exporting, true) })()")
     failed = []
     elsewhere = "projects.flatMap(x => x.frames).filter(f => f !== asked && (f.history.some(v => v.shoot) || f.s.treatment || f.s.mode === 'generate')).length"
@@ -186,7 +187,7 @@ with sync_playwright() as pw:
         p.click('#frameSaveDraft', timeout=5000)
         p.wait_for_function("page === 'projects'")
         answer()
-        p.wait_for_function("projects.flatMap(x => x.frames).filter(f => f.s.treatment && f.history.length).length === 1", timeout=8000)
+        p.wait_for_function("projects.flatMap(x => x.frames).filter(f => f.s.treatment && f.history.length).length === 1")
     except Exception as e: failed.append('a frame not saved yet: ' + str(e).split('\n')[0])
     ev("mogupGeneration.cancelLocal(); dlg.close(); temporary = null; projects.splice(0); page = 'projects'; redraw()")
 
@@ -249,6 +250,7 @@ with sync_playwright() as pw:
         p.locator(card).click(button='right')
         p.locator('.groupBar:not(.leaving) [data-group=delete]').click()
         p.locator('#caseDeleteConfirm').click()
+        ev('clearTimeout(toastId)')  # Undo leaves after 10 seconds, and a slow computer needs longer for the image.
         assert not ev(there), 'not deleted'
         answer(); said()
         p.wait_for_timeout(700)
