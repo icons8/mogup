@@ -952,6 +952,9 @@ function exportSubject(f, w, h, supersample, transparent) {
           camera.updateProjectionMatrix()
           drawExportSample(f,2*(tw+2*pad),2*(th+2*pad),transparent)
           if(!split) { c.drawImage(render.canvas,0,0,2*dx,2*dy,x,y,dx,dy); continue }
+          // Without a pause the parts of a large export line up on the graphics card,
+          // and Chromium takes a slow card for a stuck one and stops it.
+          render.finish()
           mask.globalCompositeOperation='copy'
           mask.fillStyle='#000'
           mask.fillRect(0,0,dx,dy)
