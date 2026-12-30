@@ -110,6 +110,13 @@
       g.image=img;img=null;phase(g,'ready')
     }finally{img?.close?.()}
   }
+  // Mogup is closing: an image that has already come waits for nobody. Its chat takes it within a second.
+  let closing=false
+  async function finish(){
+    closing=true
+    for(let i=0;i<30&&grant?.keep&&grant.phase==='ready';i++)await new Promise(done=>setTimeout(done,100))
+    closing=false
+  }
   function step(id,binding){
     const g=grant
     if(g?.keep&&id===g.id&&g.phase!=='new'){
@@ -118,7 +125,7 @@
       if(!g.image)return {ok:false,error:g.error||'GENERATION_NOT_READY'}
       // A deleted frame that Undo can still bring back gets its image too.
       if(!owned(g)&&!libraryGroups.restores(g.owner))return {ok:false,error:tr('dotGeneration.theFrameWasDeleted')}
-      if(g.owner===cur&&page==='editor'&&handsBusy()||g.owner.rendering)return {ok:true,pending:true}
+      if(!closing&&(g.owner===cur&&page==='editor'&&handsBusy()||g.owner.rendering))return {ok:true,pending:true}
       return commit(g)
     }
     if(g?.other&&id===g.id&&g.phase!=='new'){
@@ -221,5 +228,5 @@
     if(g.phase==='decoding')return {ok:true,pending:true}
     return step(g.id,{...b,hosted:true})
   }
-  window.mogupGeneration=Object.freeze({runningFor,authorize,target,backend,step,exchange,dismiss,cancelLocal:()=>dismiss(grant?.id)})
+  window.mogupGeneration=Object.freeze({runningFor,authorize,target,backend,step,exchange,dismiss,finish,cancelLocal:()=>dismiss(grant?.id)})
 })()

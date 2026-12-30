@@ -234,7 +234,7 @@ with sync_playwright() as pw:
             projects.splice(0, projects.length, home); project = home; home.name = 'Two mugs'
             home.frames.splice(0, home.frames.length, asked, frame({...copy(start), name: 'Second'}))
             home.frames[1].history = [{s: copy(start), label: 'Kept'}]
-            Object.assign(asked, {s: copy(start), history: [], undo: [], redo: [], picked: -1}); selectFrame(asked)
+            Object.assign(asked, {s: copy(start), idea: '', history: [], undo: [], redo: [], picked: -1}); selectFrame(asked)
             const p = {...emptyLibraryDemo, id: crypto.randomUUID(), name: 'Other', kind: 'case', frames: [frame({...copy(start), name: 'Third'})]}
             p.last = p.frames[0]; p.last.history = [{s: copy(start), label: 'Kept'}]; projects.push(p) }""")
         p.wait_for_timeout(800)
