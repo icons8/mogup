@@ -1343,7 +1343,8 @@ function saveStudio() {
   try {
     tx = db.transaction('studio', 'readwrite')
     const store = tx.objectStore('studio')
-    const check = store.get('revision')
+    // Only the record tells whether another copy has saved: the number kept apart can be wrong or just the same.
+    const check = store.get('projects')
     const anotherCopy = () => {
       failure = tr('flow.anotherCopyIsOpen')
       saveError = 'copy'
@@ -1364,19 +1365,14 @@ function saveStudio() {
       }
     }
     check.onsuccess = () => {
-      if (check.result === revision) return write()
-      // The number kept apart can be wrong. The record itself tells whether another copy has saved.
-      const last = store.get('projects')
-      last.onsuccess = () => {
-        const saved = last.result
-        if (saved ? saved.revision === revision && saved.savedBy === recordMark : !revision) return write()
-        if (saved?.revision !== revision + 1 || !unsureWrites.has(saved.savedBy)) return anotherCopy()
-        revision++
-        recordMark = saved.savedBy
-        // Another copy that adds its work to this record keeps the mark: it must not count twice.
-        unsureWrites.clear()
-        write()
-      }
+      const saved = check.result
+      if (saved ? saved.revision === revision && saved.savedBy === recordMark : !revision) return write()
+      if (saved?.revision !== revision + 1 || !unsureWrites.has(saved.savedBy)) return anotherCopy()
+      revision++
+      recordMark = saved.savedBy
+      // Another copy that adds its work to this record keeps the mark: it must not count twice.
+      unsureWrites.clear()
+      write()
     }
     const queued = saveTimer
     const ended = () => studioWrite !== result || !writing

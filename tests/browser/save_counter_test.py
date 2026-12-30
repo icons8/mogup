@@ -33,7 +33,9 @@ wrong = {'lower': {'number': -4}, 'higher': {'number': 3}, 'missing': {'number':
 other = {'newer': {'record': {'savedBy': 'other', 'revision': 1}, 'number': 1},
          'newer, wrong number': {'record': {'savedBy': 'other', 'revision': 1}, 'number': -4},
          'newer, no number': {'record': {'savedBy': 'other', 'revision': 1}, 'number': None},
+         'newer, number of this window': {'record': {'savedBy': 'other', 'revision': 1}, 'number': 0},
          'same number': {'record': {'savedBy': 'other'}, 'number': -4},
+         'same number everywhere': {'record': {'savedBy': 'other'}, 'number': 0},
          'older version': {'record': {'savedBy': None, 'revision': 1}, 'number': 1}}
 
 
@@ -81,6 +83,8 @@ def run(browser, case):
                 else:
                     ev("() => new Promise(done => { const tx = db.transaction('studio','readwrite'); tx.objectStore('studio').clear(); tx.oncomplete = () => done() })")
                     assert ev(save, 'First') and ev(stored)[1] and ev(stored)[0][0] == 'First', ev('failure')
+            elif kind == 'number only':
+                ev("() => new Promise(done => { const tx = db.transaction('studio','readwrite'); tx.objectStore('studio').delete('projects'); tx.oncomplete = () => done() })")
             else:
                 ev(rewrite, wrong.get(what, {'number': -4}))
         if kind in ('open', 'other', 'empty'):
@@ -109,6 +113,28 @@ def run(browser, case):
                 assert ev(save, 'Other copy'), ev('failure')
                 refused(second.evaluate, second.evaluate(save, 'Stale'))
                 assert ev(save, 'Next')
+            elif kind == 'site data cleared':
+                # A new window counts from zero in a new database and comes to the number of the old window.
+                for _ in range(3): assert ev(save, 'Old')
+                context.new_cdp_session(page).send('Storage.clearDataForOrigin', {'origin': 'http://127.0.0.1:49172', 'storageTypes': 'indexeddb'})
+                page.wait_for_function("saveError === 'closed'")
+                second = opened(context)
+                assert second.evaluate("() => { beginProject(startScene('cup')); markDirty(); return flushStudio() }")
+                while second.evaluate('revision') < ev('revision'):
+                    assert second.evaluate(save, 'Other copy')
+                assert second.evaluate('revision') == ev('revision')
+                ev("""async () => {
+                  dirty = true; showSave()
+                  while (!saveDialog.open) await new Promise(done => setTimeout(done))
+                  saveDialog.querySelector('[data-save=retry]').click()
+                }""")
+                page.wait_for_function('!saveBusy')
+                assert ev("saveError === 'copy' && saveDialog.open"), 'Fix must not write over the new window'
+                assert second.evaluate(stored)[0][0] == 'Other copy' and second.evaluate(save, 'Next'), second.evaluate(stored)
+            elif kind == 'number only':
+                # The number is there, the record is not: nothing to write over.
+                assert ev("() => { projects.length = 0; beginProject(startScene('cup')); return revision === 0 }")
+                assert ev(save, 'First') and ev(stored)[1] and ev(stored)[0] == ['First'], ev('failure')
             elif kind == 'added':
                 # Saving was off from the start: the work of this window joins the saved projects.
                 before = ev(stored)[0]
@@ -126,7 +152,8 @@ def run(browser, case):
 
 
 cases = [*('restart: '+what for what in wrong), *('open: '+what for what in ('lower', 'higher', 'missing')), *('other: '+what for what in other),
-         'empty', 'empty: other copy first', 'cleared', 'fix', 'two windows', 'added']
+         'empty', 'empty: other copy first', 'number only', 'cleared', 'fix', 'two windows',
+         'site data cleared', 'added']
 
 
 if __name__ == '__main__':

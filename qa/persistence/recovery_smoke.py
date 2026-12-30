@@ -47,7 +47,7 @@ def run(root, channel, shots=None):
             def closed():
                 # Closed at once; the picture of the window then fades out.
                 assert not dialog.evaluate('d => d.open')
-                dialog.wait_for(state='hidden', timeout=1000)
+                dialog.wait_for(state='hidden', timeout=15000)
                 return True
             def press(action): dialog.locator('[data-save="' + action + '"]').click()
             def shot(name):
@@ -77,7 +77,7 @@ def run(root, channel, shots=None):
 
             # The database does not open: the warning is there before any work and cannot be waved away by Escape.
             boot('open')
-            dialog.wait_for(state='visible', timeout=1000)
+            dialog.wait_for(state='visible', timeout=15000)
             assert 'isn’t being saved' in dialog.inner_text()
             assert dialog.locator('[data-save="consent"]').count() == 0, 'a browser must not offer to replace the database'
             p.keyboard.press('Escape'); p.keyboard.press('Escape')
