@@ -1024,8 +1024,9 @@ async function finishTake(image,guide,examine) {
     const problem=examine()
     check=problem.check
     // On a blank product in the same view the real print has its place, even under review.
-    // A print the model drew there itself stays as it is.
-    if (!problem.drawn && (!check || check==='surface' || check==='missing')) return {check,picture:await restoreArtwork(image,guide)}
+    // A print the model drew there itself stays as it is, unless the card stopped: a comparison with empty canvases tells nothing.
+    if (problem.drawn) requireGraphics()
+    else if (!check || check==='surface' || check==='missing') return {check,picture:await restoreArtwork(image,guide)}
   } catch (error) {
     if (!render.unavailable(true)) throw error
     check='artwork'
