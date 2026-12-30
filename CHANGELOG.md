@@ -24,6 +24,8 @@ What changes for people who use Mogup, version by version. The format follows
 - **Undo keeps an image that came from the chat meanwhile.** Taking back a brand kit or a move leaves the image in Variants, and
   a deleted frame comes back with its image. An answer in the chat or a suggested idea no longer removes Undo.
 - **Closing Mogup keeps an image that has come from the chat** while the question before closing was open.
+- **A finished image takes nothing out of your hand.** A size or an angle half typed stays in its field, and a mockup dragged on
+  Board or in Portfolio stays under the pointer.
 
 ## 0.3.1 - 2026-12-29
 
