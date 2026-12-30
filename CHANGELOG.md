@@ -4,7 +4,9 @@ What changes for people who use Mogup, version by version. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Public versions start at 0.3.0;
 [UPDATES.md](UPDATES.md#version-numbers) explains the numbers.
 
-## Unreleased
+## 0.3.2 - 2026-12-31
+
+If you already have Mogup 0.3.0 or 0.3.1, quit it and install the new version over the old one. Your projects stay.
 
 ### Added
 
@@ -13,22 +15,33 @@ What changes for people who use Mogup, version by version. The format follows
 
 ### Fixed
 
-- **Final works for old projects** with the first phone and laptop.
-- **The print on the product survives generation.** The image model now sees the logo, lettering or label and is told to keep
-  it, also from a new angle or in a new position. If it still leaves the print out in the same view, Mogup puts the real one
-  back and asks you to check the frame. A print the model kept at its place is no longer drawn a second time over it. When you
-  ask in the Generate panel to change or remove the print, your request stands.
-- **A pale or small line lost in generation no longer goes unnoticed.** Mogup now compares such lettering at the full size of
-  the image. When the line is gone or clearly different, the image waits for you with **Check frame**.
-- **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
-  Light panel are no longer cut.
 - **No false alarm about saving.** Mogup no longer says that your work isn't being saved when only its own count of saves is
   off.
 - **Undo keeps an image that came from the chat meanwhile.** Taking back a brand kit or a move leaves the image in Variants, and
   a deleted frame comes back with its image. An answer in the chat or a suggested idea no longer removes Undo.
 - **Closing Mogup keeps an image that has come from the chat** while the question before closing was open.
-- **A finished image takes nothing out of your hand.** A size or an angle half typed stays in its field, and a mockup dragged on
-  Board or in Portfolio stays under the pointer.
+- **A finished image takes nothing out of your hand.** A half-typed size stays in its field, and so does an angle when the image
+  comes from the chat. A mockup dragged on Board or in Portfolio stays under the pointer.
+- **Final works for old projects** with the first phone and laptop.
+- **The image model is told to keep the print on the product.** It now sees the logo, lettering or label, also when you ask for
+  a new angle or a new position. If it still leaves the print out in the same view, Mogup puts the real one back and asks you
+  to check the frame. A print the model kept at its place is no longer drawn a second time over it. When you ask in the
+  Generate panel to change or remove the print, your request stands.
+- **A closer check of pale and small lettering after generation.** Mogup now also compares such lettering with the frame
+  it sent and usually holds the image with **Check frame** when the line is gone or clearly different. Read small lettering
+  yourself before you use the image: wrong letters that look like the right ones can go unnoticed.
+- **Glints hold back an image less often.** If the print on a glass or glossy product is in place, Mogup applies the image and
+  shows a hint to look for marks that are not yours. White print on a white glint can still get **Check frame**, even when it
+  is right.
+- **SVG with a button.** Add artwork takes an SVG file, as dropping it on the object already did. So do the buttons that add a
+  sticker, a background, an overlay or a picture for a screen.
+- **Large exports on a slow graphics card.** Mogup draws a picture such as 8192 px in parts and now waits for the card between
+  them, so the system is less likely to take the card for a stuck one and stop the export.
+- **Progress of a generation** stays below 100 % until the image is in the frame. Before, it could go on to 122 %.
+- **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
+  Light panel are no longer cut.
+- **What a generation sends.** The guide now says plainly that **Entire frame** sends your logo and artwork to the models, and
+  how to keep a logo that is not public yet away from them.
 
 ## 0.3.1 - 2026-12-29
 

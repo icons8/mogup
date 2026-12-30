@@ -164,10 +164,11 @@ Open **Generate** and choose what to change:
 - **Entire frame** redraws the photo around your objects. **Your logo and artwork are sent**: if they are visible in the frame,
   they are in the picture that both models get, the one that writes the prompt and the one that makes the image. The first one
   also sees your references. Mogup then compares the result with your frame. If the product and the artwork are still in place,
-  it applies the image and puts your original artwork over it. If the artwork is missing, moved or redrawn, the angle or the
-  shape is different, or something is in front of the object, it marks the image **Check frame**, keeps it in the list and
-  says what to check. Artwork that is only missing is put back first. The check is approximate: compare the result with your
-  frame before you export it.
+  it applies the image. If the model did not keep the artwork as it was, Mogup puts your original over it. If the artwork is
+  missing, moved or redrawn, the angle or the shape is different, or something is in front of the object, it usually marks the
+  image **Check frame**, keeps it in the list and says what to check. Artwork that is only missing is put back first. The check
+  is approximate: compare the result with your frame before you export it. Read small lettering yourself before you use the
+  image: wrong letters that look like the right ones can go unnoticed.
 - **Background only** sends gray silhouettes and references, without your artwork. Objects and lettering come from the editor's
   own render.
 
