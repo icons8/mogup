@@ -78,6 +78,7 @@ with sync_playwright() as pw:
     ev = p.evaluate
     p.goto('http://' + host, wait_until='domcontentloaded')
     p.wait_for_function('window.studioStarted && connections.some(x => x.imageGeneration)')
+    ev('window.studioStarted')  # A promise: the wait above only sees that it is there.
     ev("(() => { const full = paint; paint = (f, c, w, clear, exporting) => full(f, c, w, clear, exporting, true) })()")
     ev("createFromPrompt('Mug',['cup'])")
     p.wait_for_function("page==='editor' && cur?.s?.items?.length")
@@ -191,6 +192,7 @@ with sync_playwright() as pw:
             p.locator('[data-do="project:%d"]' % ev("projects.findIndex(v => v.name === 'Other')")).click(button='right')
             p.locator('.groupBar:not(.leaving) [data-group=delete]').click()
             p.locator('#caseDeleteConfirm').click()
+            ev('clearTimeout(toastId)')  # Undo leaves after 10 seconds, and a slow computer needs longer for the image.
             check('Undo with ' + way + ': the case is deleted', ev("projects.some(v => v.name === 'Other')"), False)
             arrive()
             p.wait_for_timeout(700)
@@ -200,7 +202,7 @@ with sync_playwright() as pw:
             check('Undo with ' + way + ': the case is back with its versions', ev("projects.find(v => v.name === 'Other')?.frames[0].history[0].label"), 'Kept')
             p.wait_for_timeout(700)
             check('Undo with ' + way + ': then the message about the image', bool(ev(toast)))
-            ev("projects.splice(projects.findIndex(v => v.name === 'Other'), 1); project = projects.find(v => v.name === 'Landing'); selectFrame(project.frames[0])")
+            ev("projects.splice(0, projects.length, ...projects.filter(v => v.name !== 'Other')); project = projects.find(v => v.name === 'Landing'); selectFrame(project.frames[0])")
             check('Undo with ' + way + ': the image is in its frame', ev(shown))
 
     if part in (None, 'canvas'):
@@ -249,7 +251,10 @@ with sync_playwright() as pw:
         begin()
         p.wait_for_timeout(600)
         arrive(done=False)
-        for _ in range(12): wheel(1)
+        # Until it is there: after a pause it goes into the frame, and a later turn would be a new edit over it.
+        for _ in range(300):
+            if ev('cur.history.length > 0'): break
+            wheel(1)
         p.wait_for_function('!shooting')
         check('The wheel at the moment it comes: on the canvas', ev(shown))
 

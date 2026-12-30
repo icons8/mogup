@@ -38,7 +38,7 @@ def run(page, out=None):
         page.locator('#panel .mcHeading').evaluate("e=>e.scrollIntoView({block:'start'})")
         page.wait_for_timeout(700)
         page.screenshot(path=str(out / 'materials.png'))
-    for kind, part in (('bottle', 0), ('bottle', 1), ('vial', 1), ('teeClassic', 0), ('phone18Pro', 1)):
+    for kind, part in (('bottle', 0), ('bottle', 1), ('ampoule', 1), ('teeClassic', 0), ('phone18Pro', 1)):
         assert set(check(kind, part)) == set(every), (kind, part)
     # A screen gives light and keeps the finishes of a screen.
     assert 'finish:3' not in check('phone18Pro', 0)
