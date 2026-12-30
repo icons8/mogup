@@ -909,6 +909,12 @@ function exportTiles(w, h, reach) {
   const pad = large ? Math.min(256, Math.max(128, Math.ceil(reach) + 16)) : reach > 308 ? 256 : 128
   return {tile:Math.min(1320, 1580 - 2*pad), pad, occlusion:Math.min(1, usual / reach)}
 }
+// How many parts to send to the graphics card before the next wait, from the average time of the parts just drawn.
+// Chromium stops a card that does not answer for 15 seconds or more. About half a second of work in line
+// leaves room for parts far heavier than the measured ones, and a slow card gets one part at a time.
+function partsBeforeWait(ms) {
+  return Math.max(1, Math.min(8, Math.floor(500 / ms)))
+}
 function exportSubject(f, w, h, supersample, transparent) {
   const stamp = JSON.stringify([
     supersample, transparent, f.floating, f.slit, f.reflector, f.bounce, f.bankWidth, f.lightCard, f.bg, f.ground, f.mode, f.blur, f.optics, f.focusY, w,
@@ -946,6 +952,7 @@ function exportSubject(f, w, h, supersample, transparent) {
       const [piece, mask] = split ? [surface(tw+join,th+join), surface(tw+join,th+join)] : []
       try {
         if (split) render.scaleOcclusion(layout.occlusion)
+        let sent = 0, allowed = 1, since = performance.now()
         for(let y=0;y<h;y+=th) for(let x=0;x<w;x+=tw) {
           const dx=Math.min(tw+join,w-x),dy=Math.min(th+join,h-y)
           camera.setViewOffset(w,h,x-pad-f.px*w,y-pad-f.py*h,tw+2*pad,th+2*pad)
@@ -954,7 +961,13 @@ function exportSubject(f, w, h, supersample, transparent) {
           if(!split) { c.drawImage(render.canvas,0,0,2*dx,2*dy,x,y,dx,dy); continue }
           // Without a pause the parts of a large export line up on the graphics card,
           // and Chromium takes a slow card for a stuck one and stops it.
-          render.finish()
+          if(++sent>=allowed) {
+            render.finish()
+            const now=performance.now()
+            allowed=partsBeforeWait((now-since)/sent)
+            since=now
+            sent=0
+          }
           mask.globalCompositeOperation='copy'
           mask.fillStyle='#000'
           mask.fillRect(0,0,dx,dy)
