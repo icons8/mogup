@@ -49,8 +49,17 @@ def run(page, shots):
             assert box['x'] <= b['x'] and b['x']+b['width'] <= box['x']+box['width'] and box['y'] <= b['y'] and b['y']+b['height'] <= box['y']+box['height'], (box, b)
             assert button.evaluate('b => b.scrollWidth <= b.clientWidth'), 'the text of a button is cut'
 
+    def says(text):
+        # The tooltip and the name for a screen reader, now and after the top bar is drawn again.
+        for _ in range(2):
+            button = page.locator('header [data-do=saveInfo]')
+            assert [button.get_attribute('title'), button.get_attribute('aria-label')] == [text, text], button.evaluate('b => b.outerHTML')
+            ev('() => { redraw() }')
+
     ev("() => { beginProject(startScene('cup')); markDirty(); return flushStudio() }")
+    says('Autosaved on this device')
     fail('UnknownError')
+    says('Your work isn’t being saved')
     go_on()
     assert notice.get_attribute('role') == 'alert' and notice.locator('button').all_inner_texts() == ['Fix', 'Dismiss']
 
@@ -61,6 +70,8 @@ def run(page, shots):
         fail('UnknownError')
         assert not notice.is_visible() and not dialog.is_visible()
     assert ev('!!failure && dirty')
+    says('Your work isn’t being saved')
+    if shots: page.locator('header').screenshot(path=shots/'not-saved-top-bar.png')
     ev('() => { askExit() }')
     page.locator('#exitQuestion [data-exit=force]').wait_for()
     assert 'close' not in ev('answers')
@@ -85,6 +96,7 @@ def run(page, shots):
     # Saved, then broken again: the person hears of it, also for the same cause.
     ev("() => { fault = '' }")
     assert ev(save) and not notice.is_visible() and not dialog.is_visible()
+    says('Autosaved on this device')
     fail('QuotaExceededError')
     go_on()
 

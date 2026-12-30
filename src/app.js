@@ -411,7 +411,7 @@ function head() {
       '</div>' : '') +
     '<div class="group push">' +
     btn('saveInfo', icon(temporary ? 'Save' : 'Check', 15) + '<span class="savedLabel">'+tr('app.saved')+'</span><span id="saveState" role="status" class="' + (failure ? 'failure' : '') +
-      '">' + saveLabel() + '</span>', 'session', temporary ? tr('library.saveFrame') : tr('app.autosavedOnThisDevice')) +
+      '">' + saveLabel() + '</span>', 'session', saveTitle()) +
     (edit
       ? ico('undo', 'Undo2', tr('app.undo'), false, !cur.undo.length && !libraryGroups.undoes(project)) +
         ico('redo', 'Redo2', tr('app.redo'), false, !cur.redo.length) +

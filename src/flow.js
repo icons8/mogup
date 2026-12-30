@@ -1125,13 +1125,15 @@ function saveLabel() {
   if (brief) return failure || (dirty ? tr('flow.saving') : caseChanged() ? tr('flow.draftSaved') : tr('app.newCase'))
   return failure || (dirty ? tr('flow.saving') : '')
 }
+const saveTitle = () => failure ? tr('recovery.notSaved') : temporary ? tr('library.saveFrame') : tr('app.autosavedOnThisDevice')
 function showSave() {
-  const node = $('#saveState')
+  const node = $('#saveState'), button = node?.closest('button')
   const kitStatus = document.querySelector('#kitSaveStatus')
   if (kitStatus) kitStatus.textContent = failure ? failure + tr('flow.doNotCloseTheWindow') : (dirty || writing ? tr('brandImport.savingTheBrandKit') : tr('flow.brandKitSaved'))
   if (node) {
     node.textContent = saveLabel()
     node.classList.toggle('failure', !!failure)
+    button.title = button.ariaLabel = saveTitle()
   }
   saveWarning()
 }
