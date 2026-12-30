@@ -161,13 +161,18 @@ This part needs a connected ChatGPT and uses the limits of your subscription.
 
 Open **Generate** and choose what to change:
 
-- **Entire frame** redraws the photo around your objects. The model that writes the prompt sees a render without artwork and
-  your references; the image model gets only the render and the instructions. Mogup then compares the outlines, looks for new
-  marks on the surfaces and puts your original artwork back. The check is approximate: compare the result with your frame
-  before you export it. If you ask to change the angle, the position or the shape, or to put something in front of the
-  object, the image model gets the render with your artwork and redraws it. Mogup applies such a frame
-  only if the product and the artwork are still in place. Otherwise it marks the frame **Check frame** and says what to check.
-- **Background only** sends gray silhouettes and references. Objects and lettering come from the editor's own render.
+- **Entire frame** redraws the photo around your objects. **Your logo and artwork are sent**: if they are visible in the frame,
+  they are in the picture that both models get, the one that writes the prompt and the one that makes the image. The first one
+  also sees your references. Mogup then compares the result with your frame. If the product and the artwork are still in place,
+  it applies the image and puts your original artwork over it. If the artwork is missing, moved or redrawn, the angle or the
+  shape is different, or something is in front of the object, it marks the image **Check frame**, keeps it in the list and
+  says what to check. Artwork that is only missing is put back first. The check is approximate: compare the result with your
+  frame before you export it.
+- **Background only** sends gray silhouettes and references, without your artwork. Objects and lettering come from the editor's
+  own render.
+
+If a logo is not public yet and you do not want to show it to a model, choose **Background only** or work without generation.
+Do not press **Suggest** either: it sends a picture of the frame with the artwork in both modes.
 
 **Photo style** sets the light and mood. There are ready styles, among them **Clean background**, **Daylight** and
 **Direct light**. **Create style** makes your own from one to four pictures. Choosing a style sends nothing and changes nothing
