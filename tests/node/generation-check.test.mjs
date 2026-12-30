@@ -6,10 +6,19 @@ import english from '../../qa/english.cjs'
 
 // The comparison of a generated picture with the frame, on drawn pixels. No browser, no model.
 const W = 320, H = 240
-function picture(...rects) {
-  const data = new Uint8ClampedArray(W * H * 4)
-  for (const [x, y, w, h, color] of rects) for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) data.set(color, 4 * (b * W + a))
-  return {width: W, height: H, data, close() {}}
+const picture = (...rects) => pictureOf(W, H, rects)
+function pictureOf(width, height, rects) {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (const [x, y, w, h, color] of rects) for (let b = y; b < y + h; b++) for (let a = x; a < x + w; a++) data.set(color, 4 * (b * width + a))
+  return {width, height, data, close() {}}
+}
+// Half the size, every four pixels made one: small letters blur as they do in the browser.
+function halved({width, data}) {
+  return Uint8ClampedArray.from({length: data.length / 4}, (_, i) => {
+    const p = i >> 2, w = width / 2, k = 4 * (2 * Math.floor(p / w) * width + 2 * (p % w)), at = [k, k + 4, k + 4 * width, k + 4 * width + 4]
+    const alpha = at.reduce((sum, n) => sum + data[n + 3], 0)
+    return i % 4 === 3 ? alpha / 4 : alpha ? at.reduce((sum, n) => sum + data[n + i % 4] * data[n + 3], 0) / alpha : 0
+  })
 }
 const gray = (v, alpha = 255) => [v, v, v, alpha]
 const wall = [0, 0, W, H, gray(244)], dusk = [0, 0, W, H, gray(20)], body = [110, 40, 100, 160]
@@ -21,7 +30,7 @@ function load() {
   const context = vm.createContext({
     tr: english.tr, english: english.english, $: () => ({}), document: {addEventListener() {}}, addEventListener() {},
     Event: class {}, IntersectionObserver: class {}, HTMLElement: class {}, customElements: {define() {}}, dispatchEvent() {}, render: {unavailable: () => false}, requireGraphics() {},
-    surface() { let from; return {canvas: {}, drawImage(image) { from = image }, getImageData: () => ({data: from.data})} },
+    surface(w) { let from; return {canvas: {}, drawImage(image) { from = image }, getImageData: () => ({data: from.width === 2 * w ? halved(from) : from.data})} },
     createImageBitmap: async () => ({name: 'with the print'}),
   })
   context.window = context
@@ -66,6 +75,33 @@ test('another outline is refused, for glass as well', () => {
   const wide = picture(dusk, [70, 80, 180, 90, gray(170)])
   assert.equal(load().matchesFraming(wide, {...vial, opaque: picture()}), false)
   assert.equal(load().matchesFraming(wide, metal), false)
+})
+
+// A mark with a line of lettering under it, at the size of a returned image. The letters are 3 by 5 squares.
+const glyphs = {A: 'xxxx.xxxxx.xx.x', C: 'xxxx..x..x..xxx', E: 'xxxx..xx.x..xxx', H: 'x.xx.xxxxx.xx.x', L: 'x..x..x..x..xxx', N: 'xx.x.xx.xx.xx.x', O: 'xxxx.xx.xx.xxxx', R: 'xx.x.xxx.x.xx.x', S: 'xxxx..xxx..xxxx', T: 'xxx.x..x..x..x.', Y: 'x.xx.x.x..x..x.'}
+const lettering = (text, x, y, dot, color) => [...text].flatMap((letter, n) => [...glyphs[letter] ?? ''].flatMap((c, i) =>
+  c === 'x' ? [[x + (n * 4 + i % 3) * dot, y + Math.floor(i / 3) * dot, dot, dot, color]] : []))
+const large = (...rects) => pictureOf(1280, 960, rects)
+const jar = [[0, 0, 1280, 960, gray(200)], [340, 200, 600, 600, gray(236)]]
+const mark = [[560, 300, 160, 40, gray(20)], [560, 300, 40, 160, gray(20)], [640, 380, 80, 80, gray(20)]]
+const pale = text => lettering(text, 520, 540, 7, gray(196)), small = text => lettering(text, 560, 560, 2, gray(180))
+const kept = (line, ...answer) => load().printInPlace(large(...jar, ...answer),
+  {silhouette: large([340, 200, 600, 600, gray(236)]), reference: large(...jar), drawn: large(...mark, ...line)})
+test('a pale line the model left out or misspelled does not pass because the mark is there', () => {
+  const line = pale('NORTHLINE')
+  assert.equal(kept(line, ...mark, ...line), true)
+  assert.equal(kept(line, ...mark), false)
+  assert.equal(kept(line, ...mark, ...pale('SOYTHCANE')), false)
+})
+test('a small line with other letters does not pass, the right one does, a little aside or lighter too', () => {
+  const text = 'NET CONTENTS THREE OTHER', line = small(text)
+  assert.equal(kept(line, ...mark, ...line), true)
+  assert.equal(kept(line, ...mark, ...lettering(text, 561, 560, 2, gray(190))), true)
+  for (const wrong of ['NCT COHTCHTS TNRCC OTNCR', 'HCE OALTSRYE YNCAL SLRTO']) assert.equal(kept(line, ...mark, ...small(wrong)), false)
+  assert.equal(kept(line, ...mark), false)
+})
+test('a dot of ink too small to compare does not hold the image', () => {
+  assert.equal(kept([[800, 600, 2, 2, gray(20)]], ...mark), true)
 })
 
 // blank: the view matches, the surface does not. view: the view matches.
