@@ -2825,10 +2825,11 @@ async function loadArtwork(file, role, hit) {
   if (!file) return
   if (!target && !['overlay', 'background'].includes(role)) return toast(tr('app.addAnObjectFirst'))
   dlg.close()
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12e6)
-    return toast(tr('app.chooseAPngJpgOr'))
   try {
-    const img = await createImageBitmap(file)
+    const svg = await importFormat(file) === 'SVG'
+    if (!svg && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 12e6)
+      return toast(tr('app.chooseAPngJpgOr'))
+    const img = await (svg ? decodeArtwork(file, 'SVG') : createImageBitmap(file))
     if (owner !== cur || page !== 'editor' || target !== (hit ? cur.s.items[hit.index] : current())) {
       img.close()
       return
@@ -2855,7 +2856,7 @@ async function loadArtwork(file, role, hit) {
     }
     pop = ''
     addPrint(id, role.split(':')[1], hit?.slot === 0 ? hit.uv : null, hit?.anchor)
-  } catch {
-    toast(tr('app.couldNotReadTheImage'))
+  } catch (error) {
+    toast(error.name === 'Error' ? error.message : tr('app.couldNotReadTheImage'))
   }
 }
