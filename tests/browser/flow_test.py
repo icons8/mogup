@@ -1143,6 +1143,8 @@ def shoot_test(page):
     inspector.get_by_role('button', name='Generate', exact=True).click()
     click('tab:scene')
     click('undo')
+    # At its usual place the edge of the logo on the can lies on a glint, and even an exact copy gets Check frame there.
+    ev("cur.s.items[1].layers.logo.x+=20;markDirty();redraw()")
     click('shootOpen')
     assert not page.locator('#takeStrip .takeStripList button').count()
     assert page.locator('#takeStrip').inner_text().strip() == 'Generate'
