@@ -111,10 +111,23 @@ test('a print drawn elsewhere, or other lettering, never gets the real one besid
     assert.equal((await examine({view: true, printed: true, ...drawn}))[1], 'as returned', JSON.stringify(drawn))
 })
 test('glints do not send a print at its place to review, a second print does', async () => {
-  assert.deepEqual(await examine({view: true, printed: true, inPlace: true}), ['', 'with the print', ''])
-  assert.deepEqual(await examine({view: true, printed: true, inPlace: true, clean: false}), ['surface', 'with the print', english.tr('shoot.checkTheSurface')])
+  assert.equal((await examine({view: true, printed: true, inPlace: true}))[0], '')
+  assert.equal((await examine({view: true, printed: true, inPlace: true, clean: false}))[0], 'surface')
   for (const clean of [true, false])
     assert.deepEqual((await examine({view: true, printed: true, inPlace: true, clean, like: .75})).slice(0, 2), ['artwork', 'as returned'])
+})
+test('a product carries one print: the one the model drew at its place, otherwise the real one', async () => {
+  const surface = english.tr('shoot.checkTheSurface')
+  for (const [asked, answer] of [
+    [{printed: true, inPlace: true}, ['', 'as returned', '']],
+    [{printed: true, inPlace: true, clean: false}, ['surface', 'as returned', surface]],
+    [{printed: false, blank: true}, ['', 'with the print', '']],
+    [{printed: false, inPlace: true}, ['', 'with the print', '']],
+    [{printed: false}, ['surface', 'with the print', surface]],
+    [{printed: false, inPlace: true, clean: false}, ['surface', 'with the print', surface]],
+    [{printed: true, blank: true, share: NaN}, ['', 'with the print', '']],
+    [{printed: true, share: .05, like: .6}, ['missing', 'with the print', english.tr('shoot.artworkPutBack')]],
+  ]) assert.deepEqual(await examine({view: true, ...asked}), answer, JSON.stringify(asked))
 })
 test('a print too faint to compare does not hold a frame that is otherwise the same', async () => {
   assert.deepEqual(await examine({view: true, blank: true, printed: true, share: NaN}), ['', 'with the print', ''])
