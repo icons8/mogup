@@ -140,7 +140,7 @@ node mac-sign.mjs dist/Mogup-darwin-arm64/Mogup.app --dmg=dist/Mogup-arm64.dmg -
 node installers.mjs
 ```
 
-Until automatic updates are turned on, public versions are released as installers only, without a signed package: 0.3.0 and 0.3.1 are such versions. `v1/latest` appears with the first signed update. After that this no longer applies, and every version needs a signed package.
+Until automatic updates are turned on, public versions are released as installers only, without a signed package: 0.3.0, 0.3.1 and 0.3.2 are such versions. `v1/latest` appears with the first signed update. After that this no longer applies, and every version needs a signed package.
 
 An update is not signed until the [Dot compatibility check](release/compatibility/DOT-PROMOTION-GATE.md) has confirmed results of an ordinary update on macOS and Windows. There are no such results yet, so no version passes at the moment. Do not work around the check.
 
