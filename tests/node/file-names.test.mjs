@@ -16,7 +16,7 @@ const canary = 'canary-7f3', file = canary + '.png'
 
 // Any part of the page: every property and every call gives it again.
 const page = () => new Proxy(function() {}, {get: (_, key) => key === Symbol.toPrimitive ? () => '' : key === 'value' ? '' : key === 'then' ? undefined : page(), set: () => true, apply: () => page()})
-const quiet = `conversation setDraft showAttachments showChatPoint markDirty sendState toast redraw refreshBoard record focusCreate runChatQueue
+const quiet = `conversation setDraft showAttachments showChatPoint markDirty saveLater sendState toast redraw refreshBoard record focusCreate runChatQueue
   draw clearSampleText setMaterialColor placeNewItems selectFrame saveStudio update metalOf shadowSoftness shadowFade environmentId noRT canFold
   openingOf takesLiquid litScreen canStrap hasStrap isOrtho sheetBends printFont printInk supportsBackLabel finalProblem holoRecipe askedFold
   promptText isFolder partColor selectedStyle noImagesReason sceneArtwork isModelRequest closeDialog fitSticker faceSticker pageImage printToCamera

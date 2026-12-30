@@ -158,9 +158,10 @@ function toast(s, undo, action = tr('library.undoAction')) {
   toastId = setTimeout(clear, undo ? 10000 : 3300)
 }
 // A message about a finished image waits while Undo of a group action is on the screen.
-function toastAfterUndo(text) {
-  if ($('#toast button')) setTimeout(toastAfterUndo, 500, text)
-  else toast(text)
+// still: is there anything to tell about by then.
+function toastAfterUndo(text, still) {
+  if ($('#toast button')) setTimeout(toastAfterUndo, 500, text, still)
+  else if (!still || still()) toast(text)
 }
 function modal(name, body, trigger = anchor) {
   const before = dlg.open ? motionBefore(dlg) : null
@@ -2743,7 +2744,8 @@ document.addEventListener('input', (e) => {
   if (el.id === 'idea') {
     ideaRevision++
     cur.idea = el.value
-    markDirty()
+    if (e.detail === 'suggested') saveLater() // not an edit of the person: Undo of a group action stays
+    else markDirty()
     const button = $('#panel [data-do=shootNow]')
     if (button) button.disabled = !modelCanGenerate() || !!cur.rendering
   }

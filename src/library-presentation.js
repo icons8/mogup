@@ -436,7 +436,18 @@ const libraryGroups=(()=>{
   // writes. It never restores an old snapshot over newer manual edits.
   function journal(){
     const undos=[]
-    return {set(o,k,v){const has=Object.hasOwn(o,k),old=o[k];if(old===v)return;undos.push(()=>{if(has)o[k]=old;else delete o[k]});o[k]=v},
+    // An image that has come since the action stays: as a version, and also in the frame when the action gave it only a new name.
+    const putBack={
+      history(f,old,count) {
+        if(f.selected>=count)f.selected-=count-old.length
+        f.history=[...old,...f.history.slice(count)]
+      },
+      s(f,old,count,given) {
+        if(f.s===given || unnamedState(old)!==unnamedState(given))f.s=old
+        else takeName(f.s,old)
+      },
+    }
+    return {set(o,k,v){const has=Object.hasOwn(o,k),old=o[k],count=v?.length;if(old===v)return;undos.push(()=>{if(putBack[k])putBack[k](o,old,count,v);else if(has)o[k]=old;else delete o[k]});o[k]=v},
       replace(a,newValues){const was=a.slice();undos.push(()=>a.splice(0,a.length,...was));a.splice(0,a.length,...newValues)},
       undo(){for(const fn of undos.reverse())fn()}}
   }
@@ -496,6 +507,7 @@ const libraryGroups=(()=>{
       }
       selection.clear();anchorEntry=null;dlg.close();markDirty()
       undoEntry=()=>{j.undo();project=priorProject;cur=priorFrame;page=priorPage}
+      if(action==='delete')undoEntry.deleted=wanted
       redraw();sayDone(tr('export.done'))
     }
   }
@@ -561,5 +573,7 @@ const libraryGroups=(()=>{
   }
   // Looking through the frames of a case keeps the undo of its new kit.
   const undoes=p=>!!undoEntry && undoEntry.of===p
-  return {mount,dirtyUndo,toggle,applyKit,undo,undoes}
+  // A deleted frame that the undo can still bring back.
+  const restores=f=>!!undoEntry?.deleted?.has(f)
+  return {mount,dirtyUndo,toggle,applyKit,undo,undoes,restores}
 })()
