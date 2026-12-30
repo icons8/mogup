@@ -137,9 +137,11 @@ test('a dot of ink too small to compare does not hold the image', () => {
 
 // blank: the view matches, the surface does not. view: the view matches.
 // share: how much of the print's own place is drawn on. like: the most similar place elsewhere.
-// clean: nothing but the print is on the product. strange: other lettering.
-async function examine({view, print = true, blank = false, inPlace = false, share = 1, like = 0, clean = true, strange = false, ...asked}) {
+// clean: nothing but the print is on the product. strange: other lettering. stopped: the graphics card has.
+async function examine({view, print = true, blank = false, inPlace = false, share = 1, like = 0, clean = true, strange = false, stopped = false, ...asked}) {
   const context = load()
+  context.render.unavailable = () => stopped
+  context.requireGraphics = () => { if (stopped) throw Error('The graphics card stopped') }
   context.matchesFraming = (image, {drawn, outline}) => outline ? view : drawn ? view && clean : blank
   context.printInPlace = (image, guide, only) => only ? share : inPlace
   context.strangeLettering = () => strange
@@ -195,6 +197,10 @@ test('a product carries one print: the one the model drew at its place, otherwis
     [{printed: true, blank: true, share: NaN}, ['', 'with the print', '']],
     [{printed: true, share: .05, like: .6}, ['missing', 'with the print', english.tr('shoot.artworkPutBack')]],
   ]) assert.deepEqual(await examine({view: true, ...asked}), answer, JSON.stringify(asked))
+})
+test('a print the model drew goes to review when the graphics card stopped before the comparison', async () => {
+  for (const clean of [true, false])
+    assert.deepEqual((await examine({view: true, printed: true, inPlace: true, clean, stopped: true})).slice(0, 2), ['artwork', 'as returned'])
 })
 test('a print too faint to compare does not hold a frame that is otherwise the same', async () => {
   assert.deepEqual(await examine({view: true, blank: true, printed: true, share: NaN}), ['', 'with the print', ''])
