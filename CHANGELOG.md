@@ -18,6 +18,8 @@ What changes for people who use Mogup, version by version. The format follows
   it, also from a new angle or in a new position. If it still leaves the print out in the same view, Mogup puts the real one
   back and asks you to check the frame. A print the model kept at its place is no longer drawn a second time over it. When you
   ask in the Generate panel to change or remove the print, your request stands.
+- **A pale or small line lost in generation no longer goes unnoticed.** Mogup now compares such lettering at the full size of
+  the image. When the line is gone or clearly different, the image waits for you with **Check frame**.
 - **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
   Light panel are no longer cut.
 - **No false alarm about saving.** Mogup no longer says that your work isn't being saved when only its own count of saves is
