@@ -36,7 +36,7 @@ function bench({dieAt, framing = true, print = true, edit, rename, meanwhile, la
     render: {unavailable(ask) { if (ask && gpu.dead) gpu.known = true; return gpu.known }},
     requireGraphics() { if (context.render.unavailable(true)) throw Error('The graphics card stopped.') },
     paint() {}, draw() {}, redraw() {}, markDirty() {}, saveLater() {}, toastAfterUndo: text => toasts.push(text), surface: () => canvas().getContext(),
-    projects: [], temporary: null, context() {}, overview() {}, overviewAfterTyping() {}, performance, thumbnails: new Map(),
+    projects: [], libraryGroups: {restores: () => false}, temporary: null, context() {}, overview() {}, overviewAfterTyping() {}, performance, thumbnails: new Map(),
     record() { context.cur.undo.push({s: structuredClone(context.cur.s), picked: context.cur.picked}) },
     async createImageBitmap(from) { if (from instanceof Blob) return bitmap('provider'); at('composite'); return bitmap(gpu.dead ? 'blank' : 'restored') },
     async fetch(path) {
@@ -182,6 +182,12 @@ test('the image of a deleted frame goes nowhere', async () => {
   const b = bench({meanwhile: c => { const f = other(); c.project.frames = [f]; c.cur = f; c.frameVisit++ }}), {receipt} = await b.ask()
   assert.deepEqual(receipt, {ok: false, error: english.tr('dotGeneration.theFrameWasDeleted')})
   assert.equal(b.cur.history.length + b.context.cur.history.length + b.uploads.size, 0)
+})
+test('a deleted frame that Undo can bring back gets its image', async () => {
+  const b = bench({meanwhile: c => { const f = other(); c.project.frames = [f]; c.libraryGroups.restores = v => v === b.cur; c.cur = f; c.frameVisit++ }}), {receipt} = await b.ask()
+  assert.deepEqual(receipt, {ok: true, applied: true})
+  assert.equal(b.cur.history.length, 1)
+  assert.equal(b.context.cur.history.length, 0)
 })
 test('an image that takes ten minutes is applied', async () => {
   assert.deepEqual((await bench({late: 600000}).ask()).receipt, {ok: true, applied: true})

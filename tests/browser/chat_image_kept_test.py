@@ -1,8 +1,9 @@
 """An image asked for in the chat is never lost: leaving the frame, turning the camera and Undo, with real clicks. Local fixture pictures only.
 
-MOGUP_CHAT_ROOT=<folder> checks another copy of the editor. MOGUP_CHAT_PART=away, undo or typing runs one part.
+MOGUP_CHAT_ROOT=<folder> checks another copy of the editor. MOGUP_CHAT_PART=away, undo, group or typing runs one part,
+MOGUP_CHAT_ONLY=<words> only the cases of that part with these words in the name.
 """
-import base64, os
+import base64, json, os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -27,13 +28,14 @@ class LocalHTTP(ThreadingHTTPServer):
 http = LocalHTTP(('127.0.0.1', 0), partial(Static, directory=str(root)))
 Thread(target=http.serve_forever, daemon=True).start()
 host = '127.0.0.1:' + str(http.server_port)
-jobs, errors = [], []
+jobs, errors, asides = [], [], []
 
 
 def serve(route):
     req, u = route.request, urlsplit(route.request.url)
     if u.netloc != host: return route.abort()
     name = u.path.lstrip('/') or 'index.html'
+    if name == 'shoot/suggest' or name == 'agent' and req.method == 'POST': return asides.append(route)
     if name == 'agent':
         return route.fulfill(json={'codex': 'ready', 'providers': [
             {'id': 'codex', 'name': 'Codex', 'models': ['gpt-6.2-sol'], 'imageGeneration': True}]})
@@ -51,6 +53,8 @@ with sync_playwright() as pw:
     p.on('dialog', lambda d: d.accept())
     p.on('pageerror', lambda e: errors.append(str(e)))
     ev = p.evaluate
+    # Undo stays for 10 seconds. A slow computer needs more for the steps of the test.
+    p.add_init_script("{ const later = setTimeout; window.undoLife = 60000; window.setTimeout = (f, t, ...rest) => later(f, t === 10000 ? undoLife : t, ...rest) }")
 
     def ask(text='Generate a frame with soft light'):
         p.fill('#question', text)
@@ -236,16 +240,17 @@ with sync_playwright() as pw:
         p.wait_for_timeout(800)
 
     def attempt(name, act):
+        if os.getenv('MOGUP_CHAT_ONLY', '') not in name: return
         try: fresh(); act()
         except Exception as e: failed.append(name + ': ' + str(e).split('\n')[0])
 
     def restored(what, key):
         """Something is deleted while the image is made. After it has come, Undo is still there and brings it back."""
         ask()
-        if what == 'another case':
-            home_page(); card = '[data-do="project:%d"]' % ev("projects.findIndex(v => v.name === 'Other')")
+        if what.endswith('case'):
+            home_page(); card = '[data-do="project:%d"]' % ev("n => projects.findIndex(v => v.name === n)", 'Other' if what == 'another case' else 'Two mugs')
         else: grid(); card = '#overview .card [data-do="frame:%d"]' % (what == 'another frame')
-        ev("window.lost = " + {'another case': "projects.find(v => v.name === 'Other')", 'another frame': 'home.frames[1]', 'the frame itself': 'asked'}[what])
+        ev("window.lost = " + {'another case': "projects.find(v => v.name === 'Other')", 'another frame': 'home.frames[1]', 'the frame itself': 'asked', 'its own case': 'home'}[what])
         there = '(projects.includes(lost) || home.frames.includes(lost))'
         p.locator(card).click(button='right')
         p.locator('.groupBar:not(.leaving) [data-group=delete]').click()
@@ -259,10 +264,96 @@ with sync_playwright() as pw:
         else: p.locator('#toast button').click()
         assert ev(there), 'not restored'
         if what != 'the frame itself':
-            assert ev("(lost.frames ? lost.frames[0] : lost).history[0].label") == 'Kept', 'the versions are lost'
-            assert ev("asked.history.length === 1 && !!activeTreatment(asked.s)"), 'the image is lost'
+            assert ev("(lost.frames?.at(-1) || lost).history[0].label") == 'Kept', 'the versions are lost'
+        assert ev("asked.history.length === 1 && !!activeTreatment(asked.s)"), 'the image is lost'
         ev("project = home; selectFrame(asked)")
         assert ev("page === 'editor' && cur === asked")
+
+    def group(card, action):
+        p.locator(card).click(button='right')
+        p.locator('.groupBar:not(.leaving) [data-group=%s]' % action).click()
+
+    def take_back(key):
+        assert p.locator('#toast button').count() == 1, 'Undo is gone'
+        if key: p.keyboard.press('ControlOrMeta+z')
+        else: p.locator('#toast button').click()
+
+    # A brand with a red logo of its own.
+    brand = """async () => { const c = surface(600, 200); c.fillStyle = '#cc0044'; c.fillRect(20, 20, 560, 160)
+        window.mark = storeBrandImage(await createImageBitmap(c.canvas), 'northline') }"""
+
+    def branded(way, key):
+        """The frame gets a brand while its image is made. Undo takes the brand back, the image stays in the variants."""
+        ev(brand)
+        ev("asked.history.push({s: copy(start), label: 'Before'})")
+        ask()
+        grid()
+        before = ev('[JSON.stringify(asked.s), asked.picked, asked.selected]')
+        if way == 'kit':
+            ev("brandKits.splice(0, brandKits.length, {id: crypto.randomUUID(), title: 'Northline', colors: ['#68e6ba'], fonts: {}, contacts: {}, entries: [{uploadId: mark, img: uploads.get(mark), name: 'northline', thumb: assetThumb(mark)}]})")
+            p.click('[data-do=applyKit]')  # the only kit goes on without a choice
+        else:
+            ev("Object.assign(projects.find(v => v.name === 'Other'), {mark, colors: ['#68e6ba']})")
+            group('#overview .card [data-do="frame:0"]', 'move'); p.click('#caseMoveConfirm')
+            assert ev("!home.frames.includes(asked)"), 'not moved'
+        assert ev('JSON.stringify(asked.s)') != before[0], 'no brand'
+        answer(); said()
+        assert ev("asked.history.at(-1).shoot?.model === 'ChatGPT Image'"), 'the image has not come'
+        take_back(key)
+        assert ev('home.frames[0] === asked'), 'not in its case'
+        assert ev('[JSON.stringify(asked.s), asked.picked, asked.selected]') == before, 'the brand stays'
+        got = ev('asked.history.map(v => v.shoot?.model || v.label)')
+        assert got == ['Before', 'ChatGPT Image'], 'the variants: %s' % got
+
+    def renamed():
+        """The move gives only a new name, so the image goes into the frame. Undo brings back the name and leaves the image."""
+        ev(brand)
+        ev("() => { const o = asked.s.items[0]; o.logo = mark; asked.s.name = productTitle(asked.s); window.mark2 = uploads.get(mark) }")
+        ev("async () => { window.other = storeBrandImage(await createImageBitmap(mark2), 'other'); brandKits.splice(0, brandKits.length, {id: crypto.randomUUID(), title: 'Northline', colors: [], fonts: {}, contacts: {}, entries: [{uploadId: other, img: uploads.get(other), name: 'other', thumb: assetThumb(other)}]}) }")
+        name = ev('asked.s.name')
+        ask()
+        grid()
+        ev("Object.assign(projects.find(v => v.name === 'Other'), {mark: other, colors: []})")
+        group('#overview .card [data-do="frame:0"]', 'move'); p.click('#caseMoveConfirm')
+        assert ev('asked.s.name') != name, 'the name is the same'
+        answer(); said()
+        assert ev('!!activeTreatment(asked.s)'), 'the image is not in the frame'
+        take_back(False)
+        assert ev('[asked.s.name, !!activeTreatment(asked.s), asked.picked, asked.history.length]') == [name, True, 0, 1], ev('[asked.s.name, !!activeTreatment(asked.s), asked.picked, asked.history.length]')
+
+    def forgotten():
+        """The frame stays deleted: nothing is said about its image."""
+        ask(); grid()
+        ev('window.undoLife = 5000')
+        group('#overview .card [data-do="frame:0"]', 'delete'); p.click('#caseDeleteConfirm')
+        ev('window.undoLife = 60000')
+        answer(); said()
+        p.wait_for_function("!document.querySelector('#toast button')", timeout=15000)
+        p.wait_for_timeout(800)
+        assert not p.locator('#toast').inner_text(), 'said: ' + p.locator('#toast').inner_text()
+        assert ev('projects.flatMap(v => v.frames).every(f => !f.history.some(v => v.shoot))'), 'the image is in another frame'
+
+    def background(what):
+        """Something else is saved in the background after a frame was deleted."""
+        asides.clear()
+        if what == 'suggestion':
+            ev("panel = 'shoot'; redraw()"); p.locator('#panel [data-do=suggest]').click()
+        else: p.fill('#question', 'What is a good light for a mug?'); p.press('#question', 'Enter')
+        for _ in range(100):
+            if asides: break
+            p.wait_for_timeout(50)
+        grid()
+        group('#overview .card [data-do="frame:1"]', 'delete'); p.click('#caseDeleteConfirm')
+        assert ev('home.frames.length') == 1, 'not deleted'
+        if what == 'suggestion':
+            asides.pop().fulfill(json={'suggestion': 'Soft morning light'}); p.wait_for_function('!suggestingIdea')
+            assert ev('asked.idea') == 'Soft morning light', 'no suggestion'
+        else:
+            asides.pop().fulfill(**({'status': 500, 'json': {'error': 'Busy'}} if what == 'failed answer' else {'json': {'text': json.dumps({'reply': 'A soft one'})}}))
+            said()
+        p.wait_for_timeout(700)
+        take_back(False)
+        assert ev('home.frames.length') == 2, 'not restored'
 
     def home_page(): home(); p.locator('[data-do=myCases]:visible').last.click()
 
@@ -293,8 +384,14 @@ with sync_playwright() as pw:
         assert ev("projects.flatMap(v => v.frames).some(f => f.s.name === 'morninglights' && !!activeTreatment(f.s))"), 'lost after a restart'
 
     if part in (None, 'undo'):
-        for what in ('another frame', 'another case', 'the frame itself'):
+        for what in ('another frame', 'another case', 'the frame itself', 'its own case'):
             for key in (False, True): attempt('Undo of ' + what + (' with the key' if key else ''), lambda: restored(what, key))
+    if part in (None, 'group'):
+        for way in ('kit', 'move'):
+            for key in (False, True): attempt('Undo of a %s with a brand' % way + (' with the key' if key else ''), lambda: branded(way, key))
+        attempt('Undo of a move with a new name', renamed)
+        attempt('a frame that stays deleted', forgotten)
+        for what in ('answer', 'failed answer', 'suggestion'): attempt('Undo after a background ' + what, lambda: background(what))
     if part in (None, 'typing'):
         def idea():
             """The image comes while the request in the panel is being typed: the keys stay in the field."""

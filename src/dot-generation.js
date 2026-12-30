@@ -116,7 +116,8 @@
       // The server ends every request itself, so there is no deadline here.
       if(g.phase==='pending')return {ok:true,pending:true}
       if(!g.image)return {ok:false,error:g.error||'GENERATION_NOT_READY'}
-      if(!owned(g))return {ok:false,error:tr('dotGeneration.theFrameWasDeleted')}
+      // A deleted frame that Undo can still bring back gets its image too.
+      if(!owned(g)&&!libraryGroups.restores(g.owner))return {ok:false,error:tr('dotGeneration.theFrameWasDeleted')}
       if(g.owner===cur&&page==='editor'&&handsBusy()||g.owner.rendering)return {ok:true,pending:true}
       return commit(g)
     }
@@ -178,20 +179,20 @@
       const message=takeAdvice(g.review)
       grant=null;refresh(owner,true);saveLater()
       // A remote agent gets the same words, but may not repeat them to the person.
-      toastAfterUndo(message)
+      toastAfterUndo(message,()=>owned(g))
       return {ok:false,error:message}
     }
     if(changed){
       const message=tr('shoot.aPreviewIsReadyIn',{name:owner.s.name})
       shootNotices.set(owner,{count:1})
-      grant=null;refresh(owner,true);saveLater();toastAfterUndo(message)
+      grant=null;refresh(owner,true);saveLater();toastAfterUndo(message,()=>owned(g))
       return {ok:true,saved:message}
     }
     owner.s=s
     owner.picked=owner.history.length-1
     grant=null;refresh(owner);saveLater()
     const hint=g.hint,away=owner!==cur||page!=='editor'
-    if(away||hint)toastAfterUndo([away&&tr('shoot.frameUpdated',{name:s.name}),hint].filter(Boolean).join(' · '))
+    if(away||hint)toastAfterUndo([away&&tr('shoot.frameUpdated',{name:s.name}),hint].filter(Boolean).join(' · '),()=>owned(g))
     return {ok:true,applied:true,...hint&&{hint}}
   }
   function refresh(owner,same=false){

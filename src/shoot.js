@@ -1028,15 +1028,15 @@ async function suggestIdea() {
     const now = activeRefs()
     if (revision !== ideaRevision || owner.idea !== initial || snapshot !== state() || style !== selectedStyle() ||
         images.length !== now.length || images.some((jpeg,i)=>jpeg !== now[i].jpeg))
-      return toast(tr('shoot.theFrameOrTheIdea'))
+      return toastAfterUndo(tr('shoot.theFrameOrTheIdea'))
     owner.idea = suggestion
-    markDirty()
+    saveLater()
     if (panel === 'shoot' && $('#idea')) {
       $('#idea').value = suggestion
-      $('#idea').dispatchEvent(new Event('input', {bubbles:true}))
+      $('#idea').dispatchEvent(new CustomEvent('input', {bubbles:true, detail:'suggested'}))
     }
   } catch (error) {
-    toast(error.message || tr('shoot.couldNotGetASuggestion'))
+    toastAfterUndo(error.message || tr('shoot.couldNotGetASuggestion'))
   } finally {
     suggestingIdea = false
     const button = $('#panel [data-do=suggest]')

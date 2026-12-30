@@ -1561,7 +1561,7 @@ async function askAgent(e, queued, revision) {
       owner.draft = query
       owner.media = media
       owner.point = point
-      markDirty()
+      saveLater()
       if (owner === chatOwner) {
         setDraft(query)
         showAttachments()

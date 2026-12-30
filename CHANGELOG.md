@@ -21,6 +21,8 @@ What changes for people who use Mogup, version by version. The format follows
   Light panel are no longer cut.
 - **No false alarm about saving.** Mogup no longer says that your work isn't being saved when only its own count of saves is
   off.
+- **Undo keeps an image that came from the chat meanwhile.** Taking back a brand kit or a move leaves the image in Variants, and
+  a deleted frame comes back with its image. An answer in the chat or a suggested idea no longer removes Undo.
 
 ## 0.3.1 - 2026-12-29
 
