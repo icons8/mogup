@@ -572,7 +572,9 @@ function printInPlace(image,{silhouette,reference,drawn,withPrint},share=false) 
   }
   if (share) return detailInPlace(w,h,{mask,rgb,ink,flat:flat.map(n=>n/count)},true)
   // A glint, a shadow or glaze on the print is in our own frame too, a flat surface has none. So a place unlike
-  // the flat one is compared once more with what the print alone changes in our frame.
+  // the flat one is compared once more with what the print alone changes in our frame. The picture has to show a part
+  // of it: an even place is like any print. A faint one is too close to grain to compare its shape, so it is enough
+  // that its pattern is there and nothing stronger. NaN when it cannot be seen in our frame and nothing else is there.
   let sent
   function asSent(at,shifts,likeness) {
     sent??=scaled(withPrint())
@@ -582,10 +584,14 @@ function printInPlace(image,{silhouette,reference,drawn,withPrint},share=false) 
       const axes=add(light,read(k=>source[4*k+j])),print=without(read(k=>sent[4*k+j]-source[4*k+j]),axes)
       return {j,axes,print,strength:Math.sqrt(dot(print,print))}
     }).reduce((a,b)=>b.strength>a.strength ? b : a)
-    if (strength<2*Math.sqrt(at.length)) return false
+    const level=Math.sqrt(at.length),place=shift=>without(read(k=>rgb[4*(k+shift)+j]),axes),size=v=>Math.sqrt(dot(v,v))
+    if (strength<.5*level) return size(place(0))<2*level && NaN
+    const total=data=>at.reduce((sum,k)=>sum+data[4*k+j],0),faint=strength<2*level
+    const part=.35*Math.min(1,total(rgb)/Math.max(1,total(sent)))
     return shifts.some(shift=>{
-      const drawn=without(read(k=>rgb[4*(k+shift)+j]),axes)
-      return dot(drawn,print)>=likeness*strength*Math.sqrt(dot(drawn,drawn))
+      const drawn=place(shift),found=size(drawn),match=dot(drawn,print)
+      return faint ? found<2*level && match>=part*strength*strength :
+        found>=Math.max(level,part*strength) && match>=likeness*strength*found
     })
   }
   left-=r;top-=r
@@ -614,8 +620,9 @@ function printInPlace(image,{silhouette,reference,drawn,withPrint},share=false) 
     if (expected[j].size/Math.sqrt(parts[j].length)<12) continue
     const actual=spread(seen[j])
     const same=expected[j].d.reduce((a,n,i)=>a+n*actual.d[i],0)>=.76*expected[j].size*actual.size
-    if (!actual.size || !same && !asSent(at,[0],.76)) return false
-    compared++
+    const fits=actual.size>0 && (same || asSent(at,[0],.76))
+    if (fits===false) return false
+    if (fits===true) compared++
   }
   const seen=new Uint8Array(w*h),detail=detailInPlace(w,h,{mask,rgb,ink,flat:flat.map(n=>n/count),asSent},false,seen)
   if (detail===false) return false
@@ -664,8 +671,8 @@ function detailInPlace(w,h,{mask,rgb,ink,flat,asSent},share=false,seen=null) {
     const j=strengths.indexOf(Math.max(...strengths)),expected=detail[j]
     // An even patch, or a print close to the colour under it, has no detail to look for.
     if (strengths[j]/Math.sqrt(n)<20) continue
-    windows++
     if (share) {
+      windows++
       for(let i=0;i<n;i++) drawn[i]=rgb[4*at[i]+j]
       if (level(drawn)>=.35*strengths[j]) filled++
       continue
@@ -678,10 +685,13 @@ function detailInPlace(w,h,{mask,rgb,ink,flat,asSent},share=false,seen=null) {
       return strength>0 && match>=.65*strengths[j]*strength
     })
     if (!same) {
-      if (!asSent(at.slice(0,n),shifts,.65)) return false
+      const fits=asSent(at.slice(0,n),shifts,.65)
+      if (fits===false) return false
+      if (fits===true) windows++
       // Only our own frame has it like this, so the small windows look here again.
       continue
     }
+    windows++
     // A quarter of the window counts only by its own detail: a large mark must not answer for the small line beside it.
     if (seen) for(let part=0;part<4;part++) {
       const own=[]

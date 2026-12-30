@@ -160,6 +160,22 @@ test('a mark with a glint across it passes as our own frame has it, a missing on
   assert.equal(passes(printed), true)
   assert.equal(passes(large(...body)), false)
 })
+test('a mark hardly seen in a burnt out glint passes as our own frame has it, without it or a part of it the image does not', () => {
+  const body = [[0, 0, 1280, 960, gray(200)], [340, 200, 600, 600, gray(150)]], stripes = [0, 1, 2, 3, 4].map(n => [560 + 32 * n, 300, 16, 160])
+  // Over the whole mark, close to its edge, and over a part of the stripes only.
+  for (const [shape, [x, y, w, h]] of [[mark, [556, 296, 168, 168]], [stripes, [600, 336, 72, 88]]]) for (const left of [3, 4, 5, 11]) {
+    const glint = [x, y, w, h, gray(255)], print = shape.map(([x, y, w, h]) => [x, y, w, h, gray(110)])
+    const under = shape.flatMap(([a, b, c, d]) => {
+      const from = Math.max(a, x), top = Math.max(b, y), width = Math.min(a + c, x + w) - from, height = Math.min(b + d, y + h) - top
+      return width > 0 && height > 0 ? [[from, top, width, height, gray(255 - left)]] : []
+    })
+    const blank = large(...body, glint), printed = large(...body, ...print, glint, ...under), lost = large(...body, ...print, glint), grain = large(...body, ...print, glint)
+    for (let i = 0; i < grain.data.length; i++) if (i % 4 < 3 && (i >> 2) * 7919 % 13 % 3 === 0) grain.data[i]--
+    const passes = image => load().printInPlace(image, {silhouette: large([340, 200, 600, 600, gray(236)]), reference: blank, drawn: large(...print), withPrint: () => printed})
+    for (const [name, image, right] of [['the same', printed, true], ['missing', blank, false], ['lost in the glint', lost, false], ['grain in the glint', grain, false]])
+      assert.equal(passes(image), right, `${name}, ${left} levels`)
+  }
+})
 test('a dot of ink too small to compare does not hold the image', () => {
   assert.equal(kept([[800, 600, 2, 2, gray(20)]], ...mark), true)
 })
