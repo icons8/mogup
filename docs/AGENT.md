@@ -35,8 +35,9 @@ Some things to try:
 - "Save this frame to drafts". A frame that is not saved yet is never saved or discarded unless you ask.
 
 **Generated images.** Open Generate next to the canvas and choose what to make. "Background only" sends grey silhouettes and
-returns a background, while Mogup renders the objects and artwork itself. "Entire frame" sends a render without the artwork,
-and Mogup puts your artwork back if the outlines still match. Compare signs and text with the original before you use the
+returns a background, while Mogup renders the objects and artwork itself. "Entire frame" sends the render with your logo and
+artwork, if they are visible in the frame. Mogup puts your original artwork over the result if the product and the artwork are
+still in place, otherwise it marks the image "Check frame". Compare signs and text with the original before you use the
 result. One model writes the prompt and another calls GPT Image; both can be changed in Settings, under Models.
 
 **What runs.** Mogup starts `codex exec` in a temporary folder with a read-only sandbox, without your Codex configuration, a
@@ -143,6 +144,14 @@ Both can be used together. Opening the page does not spend any quota: access is 
   computer, and the pictures are not sent again with the next message.
 - **Generation**, only when you start it: a JPEG up to 1280 pixels, the chosen reference photos, your text and the format. Every
   variant is a separate request.
+  - "Entire frame": your logo and artwork are in that JPEG if they are visible in the frame. The model that writes the prompt
+    and the image model both get it.
+  - "Background only": the JPEG shows gray silhouettes without your artwork.
+  - "Suggest" sends a JPEG of the frame with the artwork in both modes.
+  - A generation started from the chat follows the same rules. If Mogup first asks you to confirm one request, that request
+    goes without your artwork.
+
+  To keep a logo that is not public yet away from the models, use "Background only" without "Suggest", or do not generate.
 - **Dictation.** Without an OpenAI key the browser recognises speech, and it can send the sound to its own service. With a key,
   the recording goes to OpenAI when you ask for the text.
 
