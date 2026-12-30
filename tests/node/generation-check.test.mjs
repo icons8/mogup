@@ -20,6 +20,24 @@ function halved({width, data}) {
     return i % 4 === 3 ? alpha / 4 : alpha ? at.reduce((sum, n) => sum + data[n + i % 4] * data[n + 3], 0) / alpha : 0
   })
 }
+// To any other width: every pixel is a blend of the nearest four, as when a picture is stretched.
+function stretched({width, height, data}, w) {
+  const h = Math.round(height * w / width), at = (x, y) => 4 * (Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x)))
+  const out = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const fx = (x + .5) * width / w - .5, fy = (y + .5) * height / h - .5, a = Math.floor(fx), b = Math.floor(fy), u = fx - a, v = fy - b
+    for (let j = 0; j < 4; j++) out[4 * (y * w + x) + j] = (1 - v) * ((1 - u) * data[at(a, b) + j] + u * data[at(a + 1, b) + j]) + v * ((1 - u) * data[at(a, b + 1) + j] + u * data[at(a + 1, b + 1) + j])
+  }
+  return out
+}
+const resized = (image, width = image.width) => ({width, data: !image.data || image.width === width ? image.data : image.width === 2 * width ? halved(image) : stretched(image, width)})
+// The part of a picture drawn on a surface of w by h.
+function cut({x, y, image: {width, data}}, w, h) {
+  if (!data || !x && !y && w === width) return data
+  const out = new Uint8ClampedArray(w * h * 4)
+  for (let row = 0; row < h; row++) out.set(data.subarray(4 * ((row - y) * width - x), 4 * ((row - y) * width - x + w)), 4 * row * w)
+  return out
+}
 const gray = (v, alpha = 255) => [v, v, v, alpha]
 const wall = [0, 0, W, H, gray(244)], dusk = [0, 0, W, H, gray(20)], body = [110, 40, 100, 160]
 const silhouette = picture([...body, gray(150)])
@@ -30,7 +48,10 @@ function load() {
   const context = vm.createContext({
     tr: english.tr, english: english.english, $: () => ({}), document: {addEventListener() {}}, addEventListener() {},
     Event: class {}, IntersectionObserver: class {}, HTMLElement: class {}, customElements: {define() {}}, dispatchEvent() {}, render: {unavailable: () => false}, requireGraphics() {},
-    surface(w) { let from; return {canvas: {}, drawImage(image) { from = image }, getImageData: () => ({data: from.width === 2 * w ? halved(from) : from.data})} },
+    surface(w, h) {
+      let from
+      return {canvas: {}, drawImage(image, x, y, width) { from = {x, y, image: resized(image, width)} }, getImageData: () => ({data: cut(from, w, h)})}
+    },
     createImageBitmap: async () => ({name: 'with the print'}),
   })
   context.window = context
@@ -85,8 +106,9 @@ const large = (...rects) => pictureOf(1280, 960, rects)
 const jar = [[0, 0, 1280, 960, gray(200)], [340, 200, 600, 600, gray(236)]]
 const mark = [[560, 300, 160, 40, gray(20)], [560, 300, 40, 160, gray(20)], [640, 380, 80, 80, gray(20)]]
 const pale = text => lettering(text, 520, 540, 7, gray(196)), small = text => lettering(text, 560, 560, 2, gray(180))
-const kept = (line, ...answer) => load().printInPlace(large(...jar, ...answer),
-  {silhouette: large([340, 200, 600, 600, gray(236)]), reference: large(...jar), drawn: large(...mark, ...line)})
+const kept = (line, ...answer) => keptIn(large(...jar, ...answer), line)
+const keptIn = (image, line) => load().printInPlace(image, {silhouette: large([340, 200, 600, 600, gray(236)]), reference: large(...jar),
+  drawn: large(...mark, ...line), withPrint: () => large(...jar, ...mark, ...line)})
 test('a pale line the model left out or misspelled does not pass because the mark is there', () => {
   const line = pale('NORTHLINE')
   assert.equal(kept(line, ...mark, ...line), true)
@@ -99,6 +121,15 @@ test('a small line with other letters does not pass, the right one does, a littl
   assert.equal(kept(line, ...mark, ...lettering(text, 561, 560, 2, gray(190))), true)
   for (const wrong of ['NCT COHTCHTS TNRCC OTNCR', 'HCE OALTSRYE YNCAL SLRTO']) assert.equal(kept(line, ...mark, ...small(wrong)), false)
   assert.equal(kept(line, ...mark), false)
+})
+test('our own frame stretched to a larger size passes, the same frame with other letters does not', () => {
+  const line = small('NET CONTENTS THREE OTHER'), larger = (...rects) => {
+    const image = large(...jar, ...mark, ...rects)
+    return {width: 2048, height: 1536, data: stretched(image, 2048)}
+  }
+  assert.equal(keptIn(larger(...line), line), true)
+  assert.equal(keptIn(larger(...small('HCE OALTSRYE YNCAL SLRTO')), line), false)
+  assert.equal(keptIn(larger(), line), false)
 })
 test('a dot of ink too small to compare does not hold the image', () => {
   assert.equal(kept([[800, 600, 2, 2, gray(20)]], ...mark), true)

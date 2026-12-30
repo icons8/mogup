@@ -454,8 +454,18 @@ function frameGuide(scene,bg,printed=false) {
     shot({...blank,items:blank.items.map(o=>o.glass ? {...o,hidden:true} : o)},true)
   const silhouette=!bg && !printed && shot(blank,true)
   requireGraphics()
-  if (bg || printed) return {jpeg}
-  return {jpeg,silhouette,opaque,reference:canvas,artwork:artwork ? copy(scene) : null,
+  if (bg || printed) return {jpeg,canvas}
+  const whole=artwork ? copy(scene) : null
+  return {jpeg,silhouette,opaque,reference:canvas,artwork:whole,
+    withPrint() {
+      try {
+        const frame=shot(whole,false)
+        requireGraphics()
+        return frame
+      } finally {
+        if (page==='editor') draw()
+      }
+    },
     relight() {
       const relit=shot({...blank,look:blank.look==='beam' ? 'window' : 'beam',hdri:undefined},false)
       requireGraphics()
@@ -514,7 +524,7 @@ function printVisible(guide) {
 // Measured on six products: the same print gives .83 and more, a moved, turned or resized one .69 at most.
 // share: do not compare, tell what part of the print's own place has any detail in the image, NaN when
 // the print is too thin or too close to the colour under it to tell.
-function printInPlace(image,{silhouette,reference,drawn},share=false) {
+function printInPlace(image,{silhouette,reference,drawn,withPrint},share=false) {
   const ratio=silhouette.width/silhouette.height
   const w=Math.max(1,Math.round(640*Math.min(1,ratio))),h=Math.max(1,Math.round(w/ratio))
   function scaled(src) {
@@ -571,9 +581,9 @@ function printInPlace(image,{silhouette,reference,drawn},share=false) {
     compared++
   }
   if (!compared) return false
-  const ground=flat.map(n=>n/count),seen=new Uint8Array(w*h)
-  return detailInPlace(w,h,{mask,rgb,ink,flat:ground},false,seen) &&
-    smallPrintInPlace(image,{silhouette,reference,drawn},ground,{w,h,seen})
+  const seen=new Uint8Array(w*h)
+  return detailInPlace(w,h,{mask,rgb,ink,flat:flat.map(n=>n/count)},false,seen) &&
+    smallPrintInPlace(image,{silhouette,reference,drawn,withPrint},{w,h,seen,ink})
 }
 
 // A star filled in or a letter lost hardly changes a large part, so go over the print once more
@@ -641,41 +651,52 @@ function detailInPlace(w,h,{mask,rgb,ink,flat},share=false,seen=null) {
 }
 
 // Small lettering and a pale print say nothing at the size above, so whatever was not compared there is compared
-// once more at the size of the image. Both are softened alike first: the edges of small letters differ in every drawing.
-// Such a print may lie on a highlight, so it is looked for on a flat surface and also over our frame without the print.
-// Measured on 11 scenes and a cream jar with a small line: our own frame gives .81 and more, a small line the model
-// kept .87, one with wrong letters .77, a missing one nothing. Single wrong letters in small print can still pass.
-function smallPrintInPlace(image,{silhouette,reference,drawn},flat,{w:sw,h:sh,seen}) {
-  const w=Math.min(2048,image.width),h=Math.max(1,Math.round(w*silhouette.height/silhouette.width))
-  function scaled(src) {
-    const c=surface(w,h)
-    c.imageSmoothingQuality='high'
-    c.drawImage(src,0,0,w,h)
-    return c.getImageData(0,0,w,h).data
-  }
-  const ink=scaled(drawn),left=new Uint8Array(w*h)
-  let x0=w,x1=0,y0=h,y1=0
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
-    const k=y*w+x
-    if (ink[4*k+3]<=76 || seen[Math.min(sh-1,Math.floor(y*sh/h))*sw+Math.min(sw-1,Math.floor(x*sw/w))]) continue
-    left[k]=1
+// once more with our own frame with the print, at the size the model was sent. Both are softened alike first: the edges
+// of small letters differ in every drawing. The light may change too, so the print is also compared without our blank frame.
+// Measured on 40 scenes: our own frame, stretched or tinted too, gives .88 and more, a small line the model kept .90,
+// one with wrong letters .81, a missing one nothing. Letters that look alike at this size can still pass.
+function smallPrintInPlace(image,{silhouette,reference,drawn,withPrint},{w:sw,h:sh,seen,ink:small}) {
+  const w=Math.min(silhouette.width,image.width),h=Math.max(1,Math.round(w*silhouette.height/silhouette.width))
+  const size=8,reach=3,[b0,b1,b2,b3,b4]=[0,1,2,3,4].map((n,i,all)=>Math.exp(-n*n/2)/all.reduce((sum,m)=>sum+Math.exp(-m*m/2)*(m ? 2 : 1),0))
+  // Reading a whole picture is slow, so take only the place of the print that is still to be compared.
+  let x0=sw,x1=-1,y0=sh,y1=-1
+  for(let k=0;k<sw*sh;k++) if (small[4*k+3] && !seen[k]) {
+    const x=k%sw,y=Math.floor(k/sw)
     x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
   }
-  if (x0>x1) return true
-  const size=8,reach=3,blur=[4,3,2,1,0,1,2,3,4].map(n=>Math.exp(-n*n/2)).map((n,i,all)=>n/all.reduce((a,b)=>a+b))
+  if (x1<0) return true
   const edge=size+reach+4
-  x0=Math.max(0,x0-edge);x1=Math.min(w,x1+edge+1);y0=Math.max(0,y0-edge);y1=Math.min(h,y1+edge+1)
-  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference),bw=x1-x0,bh=y1-y0
+  x0=Math.max(0,Math.floor(x0*w/sw)-edge);x1=Math.min(w,Math.ceil((x1+1)*w/sw)+edge)
+  y0=Math.max(0,Math.floor(y0*h/sh)-edge);y1=Math.min(h,Math.ceil((y1+1)*h/sh)+edge)
+  const bw=x1-x0,bh=y1-y0
   if (bw<=2*edge || bh<=2*edge) return true
-  function soft(value) {
+  function scaled(src) {
+    const c=surface(bw,bh)
+    c.imageSmoothingQuality='high'
+    c.drawImage(src,-x0,-y0,w,h)
+    return c.getImageData(0,0,bw,bh).data
+  }
+  const ink=scaled(drawn),left=new Uint8Array(bw*bh)
+  for(let k=0;k<left.length;k++) {
+    const x=Math.floor((k%bw+x0)*sw/w),y=Math.floor((Math.floor(k/bw)+y0)*sh/h)
+    if (ink[4*k+3]>76 && !seen[Math.min(sh-1,y)*sw+Math.min(sw-1,x)]) left[k]=1
+  }
+  if (!left.includes(1)) return true
+  const mask=scaled(silhouette),rgb=scaled(image),source=scaled(reference),sent=scaled(withPrint())
+  function soft(data,j) {
     const from=new Float32Array(bw*bh),half=new Float32Array(bw*bh),to=new Float32Array(bw*bh)
-    for(let y=0;y<bh;y++) for(let x=0;x<bw;x++) from[y*bw+x]=value(4*((y+y0)*w+x+x0))
-    for(let y=0;y<bh;y++) for(let x=4;x<bw-4;x++) for(let i=-4;i<=4;i++) half[y*bw+x]+=from[y*bw+x+i]*blur[i+4]
-    for(let y=4;y<bh-4;y++) for(let x=0;x<bw;x++) for(let i=-4;i<=4;i++) to[y*bw+x]+=half[(y+i)*bw+x]*blur[i+4]
+    for(let k=0;k<from.length;k++) from[k]=data[4*k+j]
+    const pass=(a,b,step,first,last)=>{
+      for(let k=first;k<last;k++) b[k]=b0*a[k]+b1*(a[k-step]+a[k+step])+b2*(a[k-2*step]+a[k+2*step])+b3*(a[k-3*step]+a[k+3*step])+b4*(a[k-4*step]+a[k+4*step])
+    }
+    for(let y=0;y<bh;y++) pass(from,half,1,y*bw+4,(y+1)*bw-4)
+    pass(half,to,bw,4*bw,(bh-4)*bw)
     return to
   }
-  const channels=[0,1,2].map(j=>({seen:soft(k=>rgb[k+j]),frame:soft(k=>source[k+j]),
-    flat:soft(k=>(ink[k+j]-flat[j])*ink[k+3]/255),over:soft(k=>(ink[k+j]-source[k+j])*ink[k+3]/255)}))
+  const channels=[0,1,2].map(j=>{
+    const [seen,frame,whole]=[rgb,source,sent].map(data=>soft(data,j))
+    return {seen,frame,sent:whole,print:whole.map((n,k)=>n-frame[k])}
+  })
   const dot=(a,b)=>{ let sum=0; for(let i=0;i<a.length;i++) sum+=a[i]*b[i]; return sum }
   const without=(v,axes)=>{
     for(const axis of axes) {
@@ -696,27 +717,27 @@ function smallPrintInPlace(image,{silhouette,reference,drawn},flat,{w:sw,h:sh,se
     const at=[]
     let inked=0,fresh=0
     for(let y=top;y<top+size;y++) for(let x=side;x<side+size;x++) {
-      const k=(y+y0)*w+x+x0
+      const k=y*bw+x
       if (ink[4*k+3]>76) inked++
       if (left[k]) fresh++
-      if (mask[4*k+3]>12) at.push(y*bw+x)
+      if (mask[4*k+3]>12) at.push(k)
     }
     // The edge of a letter compared above, or a few dots of ink, are no reason to hold the image.
     if (fresh<8 || 2*fresh<inked || at.length<size*size/2) continue
-    const read=f=>Float64Array.from(at,f),floor=6*Math.sqrt(at.length)
+    const read=f=>{ const v=new Float64Array(at.length); for(let i=0;i<v.length;i++) v[i]=f(at[i]); return v },floor=6*Math.sqrt(at.length)
     const light=[()=>1,k=>k%bw-side,k=>Math.floor(k/bw)-top].reduce((axes,f)=>add(axes,read(f)),[])
     const strongest=(name,axesOf)=>channels.map(channel=>{
       const axes=axesOf(channel),print=without(read(k=>channel[name][k]),axes)
       return {channel,axes,print,strength:Math.sqrt(dot(print,print))}
     }).reduce((a,b)=>b.strength>a.strength ? b : a)
-    const plain=strongest('flat',()=>light)
+    const plain=strongest('sent',()=>light)
     if (plain.strength<floor) continue
     // Hardly seen in our own frame either: nothing to lose.
-    const over=strongest('over',channel=>add(light,read(k=>channel.frame[k])))
+    const over=strongest('print',channel=>add(light,read(k=>channel.frame[k])))
     if (over.strength<floor) continue
     if (!shifts.some(([,shift])=>[plain,over].some(({channel,axes,print,strength})=>{
       const drawn=without(read(k=>channel.seen[k+shift]),axes),found=Math.sqrt(dot(drawn,drawn))
-      return found>=.35*strength && dot(drawn,print)>=.8*strength*found
+      return found>=.35*strength && dot(drawn,print)>=.85*strength*found
     }))) return false
   }
   return true
@@ -1224,7 +1245,10 @@ async function shootFrame() {
     const guide = frameGuide(base,bg)
     // The picture with the print and the words about keeping it always go together: hasPrint below.
     const printed = !bg && printVisible(guide)
-    const images = [printed ? frameGuide(base,false,true).jpeg : guide.jpeg, ...refs.map(r => r.jpeg)]
+    const sent = printed ? frameGuide(base,false,true) : guide
+    // The check compares small lettering with the very frame the model was sent.
+    if (printed) guide.withPrint = () => sent.canvas
+    const images = [sent.jpeg, ...refs.map(r => r.jpeg)]
     // Read the projection of image 1 before draw() restores the interactive camera.
     const subject = shootSubject(base)
     if (subject.length > 32768) return toast(tr('shoot.theDescriptionOfTheObjects'))
