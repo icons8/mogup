@@ -16,7 +16,8 @@ What changes for people who use Mogup, version by version. The format follows
 - **Final works for old projects** with the first phone and laptop.
 - **The print on the product survives generation.** The image model now sees the logo, lettering or label and is told to keep
   it, also from a new angle or in a new position. If it still leaves the print out in the same view, Mogup puts the real one
-  back and asks you to check the frame. When you ask in the Generate panel to change or remove the print, your request stands.
+  back and asks you to check the frame. A print the model kept at its place is no longer drawn a second time over it. When you
+  ask in the Generate panel to change or remove the print, your request stands.
 - **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
   Light panel are no longer cut.
 - **No false alarm about saving.** Mogup no longer says that your work isn't being saved when only its own count of saves is

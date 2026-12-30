@@ -847,7 +847,8 @@ function matchesFraming(image,{silhouette,opaque,reference,relit,drawn,outline})
 // The print once more elsewhere on the product, unless a part of the product itself looks like it.
 const secondPrint = (image,guide) => printLikeness(image,guide,true)>=.68 && printLikeness(guide.reference,guide,true)<.68
 
-// What a person has to check before the frame is used, or '' when the artwork can go back.
+// check: what a person has to check before the frame is used, or '' when there is nothing.
+// drawn: the model was sent the print and drew it once, at its place, so the real one would show twice.
 // The analysis may expect a move that did not happen: then the image shows the product
 // and its print where they were, and it is as good as any other.
 // moved: the request itself asks for another view. reprinted: it asks to change the print, and the real one
@@ -855,22 +856,23 @@ const secondPrint = (image,guide) => printLikeness(image,guide,true)>=.68 && pri
 // unread: what it asks for is not known, the analysis gave no answer.
 function takeProblem(image,guide,{printed,coversFront,moved,reprinted,unread}) {
   const print=!!guide.artwork
-  if (print && reprinted) return coversFront || matchesFraming(image,{...guide,outline:true}) ? 'print' : moved ? 'angle' : 'view'
-  if (coversFront) return 'front'
-  if (!(printed && print) && matchesFraming(image,guide)) return ''
+  if (print && reprinted) return {check:coversFront || matchesFraming(image,{...guide,outline:true}) ? 'print' : moved ? 'angle' : 'view'}
+  if (coversFront) return {check:'front'}
+  if (!(printed && print) && matchesFraming(image,guide)) return {check:''}
   const compared=print ? {...guide,drawn:artworkInk(guide)} : guide
   const placed=print && printInPlace(image,compared)
   const second=placed && printed && secondPrint(image,compared)
-  if (placed && !second && matchesFraming(image,compared)) return ''
+  const drawn=!!(printed && placed && !second)
+  if (placed && !second && matchesFraming(image,compared)) return {check:'',drawn}
   // The frame stays under review. This only tells which part of it differs.
-  if (!matchesFraming(image,{...compared,outline:true})) return moved ? 'angle' : 'view'
-  if (!(printed && print)) return 'surface'
+  if (!matchesFraming(image,{...compared,outline:true})) return {check:moved ? 'angle' : 'view'}
+  if (!(printed && print)) return {check:'surface'}
   // A print too faint to compare: a second one would hardly show either, so go by the blank product.
-  if (Number.isNaN(printInPlace(image,compared,true)) && matchesFraming(image,guide)) return ''
+  if (Number.isNaN(printInPlace(image,compared,true)) && matchesFraming(image,guide)) return {check:'',drawn}
   // The print is exactly where it belongs and only glints of glass or glazing are in the way, not a second print.
-  if (placed && !second) return 'surface'
+  if (drawn) return {check:'surface',drawn}
   // A print the model was asked to draw stays alone: the real one over it would show twice.
-  return !unread && printMissing(image,compared) ? 'missing' : 'artwork'
+  return {check:!unread && printMissing(image,compared) ? 'missing' : 'artwork'}
 }
 // print: the product has artwork, so there is a real one to put back.
 function takeAdvice(check,print=true) {
@@ -905,9 +907,11 @@ async function restoreArtwork(image,guide) {
 async function finishTake(image,guide,examine) {
   let check=''
   try {
-    check=examine()
+    const problem=examine()
+    check=problem.check
     // On a blank product in the same view the real print has its place, even under review.
-    if (!check || check==='surface' || check==='missing') return {check,picture:await restoreArtwork(image,guide)}
+    // A print the model drew there itself stays as it is.
+    if (!problem.drawn && (!check || check==='surface' || check==='missing')) return {check,picture:await restoreArtwork(image,guide)}
   } catch (error) {
     if (!render.unavailable(true)) throw error
     check='artwork'
@@ -1164,7 +1168,7 @@ async function shootFrame() {
         () => takeProblem(image,guide,{printed,coversFront:plan.edit?.coversFront===true,
           moved:!!plan.edit?.change?.includes('camera'),reprinted:!!plan.edit?.change?.includes('print'),unread:!plan.edit}))
       takeName(result, owner.s)
-      // Glints on a glossy product look like marks too. A real print is back in its place, so a hint is enough.
+      // Glints on a glossy product look like marks too. The print is at its place, drawn by the model or put back, so a hint is enough.
       const review = !!check && check!=='surface'
       const label = (review ? english('shoot.checkFrame')+' · ' : bg ? english('shoot.background')+' ' : english('shoot.frame')+' ') + number
       if (bg) {
