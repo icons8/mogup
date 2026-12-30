@@ -81,7 +81,21 @@ PICTURE = """([change, blank, finger, filled]) => {
   return c.canvas.toDataURL('image/png').split(',')[1]
 }"""
 
-# The print of the last generated picture against the print of the scene, pixel by pixel.
+# The model drew the print itself: the frame holds its picture as it came, without a second print over it.
+AS_CAME = """async picture => {
+  const take = uploads.get(cur.history.at(-1).s.treatment.id)
+  const came = await createImageBitmap(await (await fetch('data:image/png;base64,' + picture)).blob())
+  const [a, b] = [take, came].map(image => {
+    const c = surface(image.width, image.height)
+    c.drawImage(image, 0, 0)
+    return c.getImageData(0, 0, image.width, image.height).data
+  })
+  let off = a.length === b.length ? 0 : Infinity
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) off++
+  return off
+}"""
+
+# The print put back over the last generated picture against the print of the scene, pixel by pixel.
 PRINT = """() => {
   const take = uploads.get(cur.history.at(-1).s.treatment.id), scene = copy(cur.s)
   delete scene.treatment
@@ -138,8 +152,12 @@ with sync_playwright() as p:
         }""", [check, blank])
         ok = (review, applied, same, told) == (not fits, fits, True, True)
         text = ''
+        if fits and applied and not blank:
+            off = ev(AS_CAME, base64.b64encode(picture).decode())
+            ok = ok and off == 0
+            text = f' · {off} values differ from the picture of the model'
         # A blank product in the same view gets the real print back, even when the frame waits for the person.
-        if (fits and applied or put_back) and not blank:
+        if put_back and not blank:
             count, off = ev(PRINT)
             ok = ok and count > 1000 and off < .005
             text = f' · print {count} px, {off:.1%} off'
@@ -176,8 +194,31 @@ with sync_playwright() as p:
     generate('no logo, a mark, a new angle not made', picture(blank=True, finger=True), 'surface', change=['camera'], blank=True)
     generate('no logo, something asked for in front', picture(blank=True, finger=True), 'front', front=True, blank=True)
     generate('no logo, another product', picture({'kind': 'can'}, blank=True), 'view', blank=True)
+    # A line with the default settings, dark green on the blue bottle of the library. The picture is the very frame that was sent.
+    ev("""() => {
+      cur.s = startScene('bottle')
+      obj = 0
+      redraw()
+      addPrint(tr('editing.text'))
+      window.plain = JSON.stringify(cur.s)
+    }""")
+    as_sent = """([text, size]) => {
+      const s = JSON.parse(plain), o = s.items[0], key = Object.keys(o.layers).find(k => k.startsWith('print') && o[k] === tr('editing.text'))
+      if (text === '') delete o[key]
+      else if (text) o[key] = text
+      const {canvas} = frameGuide(s, false, true), c = surface(size || canvas.width, Math.round((size || canvas.width) * canvas.height / canvas.width))
+      c.imageSmoothingQuality = 'high'
+      c.drawImage(canvas, 0, 0, c.canvas.width, c.canvas.height)
+      draw()
+      return c.canvas.toDataURL('image/png').split(',')[1]
+    }"""
+    sent = lambda text=None, size=0: base64.b64decode(ev(as_sent, [text, size]))
+    generate('pale line, as sent', sent())
+    generate('pale line, as sent, larger', sent(size=2048))
+    generate('pale line missing', sent(''), 'artwork missing')
+    generate('pale line with other letters', sent('Mild'), 'artwork')
     browser.close()
 http.shutdown()
 assert not errors, errors
 assert not wrong, wrong
-print('PASS · generated pictures: matching ones are applied with the real print, the others are not')
+print('PASS · generated pictures: matching ones are applied as they came, the others are not')
