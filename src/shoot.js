@@ -1047,10 +1047,25 @@ async function suggestIdea() {
   }
 }
 
-// Redraws around a person who is typing the idea.
+// Taken out of the page, a field ends its typing and a number half typed is lost.
+// So the panel around it is not drawn now but once the person has left the field.
+let typedPanel = null
+const panelsAfterTyping = () => setTimeout(() => {
+  if (page !== 'editor') return
+  if (openField() || handsBusy()) return panelsAfterTyping()
+  context()
+  keepTyping(inspector)
+}, 500)
+// Redraws around a person who is typing the idea or a number.
 function keepTyping(redrawing) {
   const input = $('#idea'), typing = !!input && document.activeElement === input
-  redrawing()
+  const number = document.activeElement?.closest('.frameDims input,.positionChart input')
+  if (number) {
+    typedPanel = number.closest('#panel,#context')
+    number.addEventListener('blur', panelsAfterTyping, {once:true})
+    if (number.editedScene) number.editedScene = cur.s // the finished image has replaced the scene
+  }
+  try { redrawing() } finally { typedPanel = null }
   if (typing && $('#idea')) {
     $('#idea').focus()
     $('#idea').setSelectionRange(input.selectionStart, input.selectionEnd)
@@ -1183,7 +1198,8 @@ async function shootFrame() {
         saveLater() // the image is kept while a gesture is being finished
         do await new Promise(done => setTimeout(done,150)) // events that came during the check are heard first
         while (owner === cur && page === 'editor' && handsBusy())
-        if (owner === cur && page === 'editor') openField()?.blur() // a field left with the cursor in it writes its text down
+        // A field left with the cursor in it writes its text down. Width and Height do it a moment later, so they keep it.
+        if (owner === cur && page === 'editor' && !openField()?.dataset.side) openField()?.blur()
         apply = owner.history.includes(take)
         edited = !sameComposition(owner.s, source)
       }
@@ -1260,7 +1276,7 @@ async function shootFrame() {
     clearInterval(timer)
     delete owner.rendering
     workingThumbs.delete(owner)
-    if (page==='editor') {context();if(owner!==cur && panel==='shoot')keepTyping(inspector)}
+    if (page==='editor') {keepTyping(context);if(owner!==cur && panel==='shoot')keepTyping(inspector)}
     if (owner === cur && page === 'editor' && panel === 'shoot') {
       if (!keepTyping(inspector)) $('#panel').scrollTop = 0
       draw()

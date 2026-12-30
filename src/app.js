@@ -731,7 +731,7 @@ function context() {
       icon(ic, 15) + '<span>' + label + '</span>' + icon('ChevronDown', 12),
       pop === name ? 'on' : '',
     )
-  swapHTML($('#context'),
+  if (typedPanel !== $('#context')) swapHTML($('#context'),
     // The panel on the left is hidden: the way back stands first in the bar over the frame.
     '<div class="dock">' + ($('main').matches('.noSeries:not(.full)') ? btn('collapseSeries', icon('Sidebar', 15), 'ico', tr('flow.expandMenu')) + sep : '') + viewSwitch() +
     (cameraMode ? btn('cameraMode',icon('X',14)+tr('app.exitOrbit'),'on') : '') +
@@ -1441,6 +1441,7 @@ function inspector() {
   const root = $('#panel'),
     s = cur.s,
     o = current()
+  if (root === typedPanel) return
   const old = root.dataset.panel === panel ? root.scrollTop : 0
   for (const group of root.querySelectorAll('.sceneGroup')) {
     if (group.open) openSceneGroups.add(group.dataset.group)
@@ -1574,10 +1575,11 @@ function visitCase() {
   project.folio = false
   project.boardView = !frames().length || boardFrames(project).length > 0
 }
-// A name being typed on the page of a case is finished before a finished image redraws it.
+// A name being typed or a tile being dragged on the page of a case is finished before a finished image redraws it.
 function overviewAfterTyping() {
   const field = document.activeElement
   if (field?.matches?.('#overview :is(input,textarea)')) field.addEventListener('blur', () => setTimeout(overviewAfterTyping, 500), {once: true})
+  else if (handDown) setTimeout(overviewAfterTyping, 150)
   else if (page === 'board') overview()
 }
 function overview() {
