@@ -264,16 +264,17 @@ $('#pages').onchange = async (e) => {
   const o = current(),
     owner = cur
   if (!files.length) return
-  if (
-    files.length > 12 ||
-    files.some((f) => !['image/png', 'image/jpeg', 'image/webp'].includes(f.type) || f.size > 12e6)
-  )
-    return toast(tr('surfaces.chooseUpTo12Png'))
   const images = []
   try {
+    const vector = await Promise.all(files.map(async (f) => await importFormat(f) === 'SVG'))
+    if (
+      files.length > 12 ||
+      files.some((f, i) => !vector[i] && !['image/png', 'image/jpeg', 'image/webp'].includes(f.type) || f.size > 12e6)
+    )
+      return toast(tr('surfaces.chooseUpTo12Png'))
     let area = 0
-    for (const file of files) {
-      const image = await createImageBitmap(file)
+    for (const [i, file] of files.entries()) {
+      const image = await (vector[i] ? decodeArtwork(file, 'SVG') : createImageBitmap(file))
       images.push(image)
       image.filename = file.name
       area += image.width * image.height
