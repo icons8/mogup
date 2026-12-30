@@ -131,6 +131,35 @@ test('our own frame stretched to a larger size passes, the same frame with other
   assert.equal(keptIn(larger(...small('HCE OALTSRYE YNCAL SLRTO')), line), false)
   assert.equal(keptIn(larger(), line), false)
 })
+test('a dark print on a dark product passes in a darker picture too, where it is fainter, other letters and a missing line do not', () => {
+  const text = 'NET CONTENTS THREE OTHER'
+  // The whole picture at a part of the light: product, mark and line alike.
+  const scene = (light, line) => [[0, 0, 1280, 960, gray(200 * light)], [340, 200, 600, 600, gray(105 * light)],
+    ...mark.map(([x, y, w, h]) => [x, y, w, h, gray(15 * light)]), ...line ? lettering(line, 560, 560, 2, gray(45 * light)) : []]
+  const ink = [...mark.map(([x, y, w, h]) => [x, y, w, h, gray(15)]), ...lettering(text, 560, 560, 2, gray(45))]
+  const passes = (light, line) => load().printInPlace(large(...scene(light, line)), {silhouette: large([340, 200, 600, 600, gray(105)]),
+    reference: large([0, 0, 1280, 960, gray(200)], [340, 200, 600, 600, gray(105)]), drawn: large(...ink), withPrint: () => large(...scene(1, text))})
+  for (const light of [1, .5, .3]) {
+    assert.equal(passes(light, text), true, `the same at ${light}`)
+    for (const wrong of ['NCT COHTCHTS TNRCC OTNCR', 'HCE OALTSRYE YNCAL SLRTO', '']) assert.equal(passes(light, wrong), false, `${wrong || 'no line'} at ${light}`)
+  }
+})
+test('a print hardly darker than the product passes as our own frame has it, other letters and a missing line do not', () => {
+  const line = text => lettering(text, 520, 540, 3, gray(210)), ink = line('NORTHLINE')
+  const passes = text => load().printInPlace(large(...jar, ...line(text)), {silhouette: large([340, 200, 600, 600, gray(236)]),
+    reference: large(...jar), drawn: large(...ink), withPrint: () => large(...jar, ...ink)})
+  assert.equal(passes('NORTHLINE'), true)
+  for (const wrong of ['SOYTHCANE', '']) assert.equal(passes(wrong), false, wrong || 'no line')
+})
+test('a mark with a glint across it passes as our own frame has it, a missing one does not', () => {
+  // The glint is as strong as the print and lies in the blank frame too.
+  const body = [[0, 0, 1280, 960, gray(200)], [340, 200, 600, 600, gray(150)], [570, 280, 20, 200, gray(255)], [670, 280, 30, 200, gray(255)]]
+  const printed = large(...body, ...mark.map(([x, y, w, h]) => [x, y, w, h, gray(120)]), [570, 300, 20, 160, gray(225)], [670, 300, 30, 40, gray(225)], [670, 380, 30, 80, gray(225)])
+  const passes = image => load().printInPlace(image, {silhouette: large([340, 200, 600, 600, gray(236)]), reference: large(...body),
+    drawn: large(...mark.map(([x, y, w, h]) => [x, y, w, h, gray(110)])), withPrint: () => printed})
+  assert.equal(passes(printed), true)
+  assert.equal(passes(large(...body)), false)
+})
 test('a dot of ink too small to compare does not hold the image', () => {
   assert.equal(kept([[800, 600, 2, 2, gray(20)]], ...mark), true)
 })
