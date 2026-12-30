@@ -49,6 +49,7 @@ test('everything the editor can save as a sketch passes', () => {
 test('models of the library pass', () => {
   assert.deepEqual(check(mug), [])
   assert.deepEqual(check(box), [])
+  assert.deepEqual(check({...mug, name: 'Café Größe mug', ref: 'Ø 90 × 95 mm ± 0.5, 3½″, 20 °C, 8 µm · “tall”'}), [])
   assert.deepEqual(check({...mug, measured: 'Height 95 mm (https://example.com/mug.html), second source: https://example.com/a/b/'}), [])
 })
 test('the example of the README passes after --print', t => {
@@ -90,6 +91,9 @@ for (const [title, model, reason, name] of [
   ['the name of a picture', {...mug, ref: 'Texture wood.png'}, /"ref" names a file/],
   ['code in a text', {...mug, ref: '<img onerror=alert(1)>'}, /"ref" has characters of code/],
   ['invisible characters', {...mug, ref: 'Mug\u202egum'}, /"ref" has invisible characters/],
+  ['a name in Russian', {...mug, name: 'Кружка'}, /"name" has letters that are not Latin.*in English/],
+  ['another name in Russian', {...mug, aliases: ['mug', 'кружка']}, /"aliases\.1" has letters that are not Latin/],
+  ['a link in Russian', {...mug, source: 'https://example.com/кружка'}, /"source" has letters that are not Latin/],
   ['a source that is not https', {...mug, source: 'http://example.com/mug'}, /"source" must be the https address/],
   ['a source that is a picture', {...mug, source: 'https://example.com/mug.jpg?w=2'}, /"source" leads to a picture/],
   ['fields nested too deep', JSON.stringify(mug).replace('{', '{"extra":' + '['.repeat(5000) + ']'.repeat(5000) + ','), /nested too deep/],
@@ -113,13 +117,25 @@ test('a pull request has one model and nothing else', t => {
   write('community-models/old.json', text)
   git('add', '.'); git('commit', '-qm', 'base')
   const base = git('rev-parse', 'HEAD')
-  const pull = change => {
+  const checkHead = () => checkCommit(git('rev-parse', 'HEAD'), {cwd, others: new Map()})
+  const commit = (...changes) => {
     git('checkout', '-q', '--detach', base)
-    change()
-    git('add', '-A'); git('commit', '-qm', 'change')
-    return checkCommit(git('rev-parse', 'HEAD'), {cwd, others: new Map()})
+    for (const change of changes) { change(); git('add', '-A'); git('commit', '-qm', 'change') }
   }
-  assert.deepEqual(pull(() => write('community-models/mug.json', text)), [])
+  // The way GitHub makes refs/pull/NUMBER/merge: main first, the branch second.
+  const pull = (...changes) => {
+    commit(...changes)
+    const branch = git('rev-parse', 'HEAD')
+    git('checkout', '-q', '--detach', base)
+    git('merge', '-q', '--no-ff', '-m', 'merge', branch)
+    return checkHead()
+  }
+  const addMug = () => write('community-models/mug.json', text)
+  commit(addMug)
+  assert.match(checkHead().join('\n'), /needs the merge commit.*not a merge/)
+  assert.match(pull(() => write('server.mjs', ''), addMug).join('\n'), /must change one file, this one changes 2.*server\.mjs/)
+  assert.deepEqual(pull(() => write('community-models/mug.json', '{}'), addMug), [])
+  assert.deepEqual(pull(addMug), [])
   assert.deepEqual(pull(() => write('community-models/old.json', text + '\n')), [])
   for (const [change, reason] of [
     [() => { write('community-models/mug.json', text); write('community-models/mug-2.json', text) }, /must change one file, this one changes 2/],

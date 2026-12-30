@@ -60,11 +60,26 @@ GitHub does not run this check, so run it before you send the model. It makes su
 - the file is one model of up to 32 KB;
 - Mogup opens the model with the same code as your own sketches, and every field and number stays as you wrote it;
 - the shape can be built from the numbers;
+- the texts are in English: letters of other alphabets are refused, é, × and Ø are fine;
 - the texts have no code and no file paths, and links lead to https pages, not to pictures or 3D files;
 - `measured` gives real dimensions, and no other model here has the same `id`.
 
-When something is wrong, the check says what to correct. It does not look at the pull request itself: the person who reviews it
-makes sure that it adds or changes one file, in this folder.
+When something is wrong, the check says what to correct.
+
+### Review a pull request
+
+Run the script from `main`, never from the branch of the pull request: that branch can bring its own script, and it would run on
+your computer. In a clone of `icons8/mogup`, for pull request 123:
+
+```sh
+git fetch origin main +refs/pull/123/merge:refs/pull/123/merge
+git switch --detach origin/main
+node model-lab/check-model.mjs --commit "$(git rev-parse refs/pull/123/merge)"
+```
+
+The script reads the model from git as data and also makes sure that the whole pull request adds or changes one file, in this
+folder. If the branch has a conflict with `main`, GitHub does not update `refs/pull/123/merge`: resolve the conflict first.
+Fetch and check again after every new commit.
 
 ## Send it
 
