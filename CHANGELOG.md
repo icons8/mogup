@@ -35,8 +35,8 @@ If you already have Mogup 0.3.0 or 0.3.1, quit it and install the new version ov
   is right.
 - **SVG with a button.** Add artwork takes an SVG file, as dropping it on the object already did. So do the buttons that add a
   sticker, a background, an overlay or a picture for a screen.
-- **Large exports on a slow graphics card.** Mogup draws a picture such as 8192 px in parts and now waits for the card between
-  them, so the system is less likely to take the card for a stuck one and stop the export.
+- **Large exports go easier on the graphics card.** Mogup draws a picture such as 8192 px in parts and now lets the card catch
+  up between them. On an old or slow card such an export can still stop: choose a smaller size there.
 - **Progress of a generation** stays below 100 % until the image is in the frame. Before, it could go on to 122 %.
 - **Names in full and in your language.** Headings in the library and the kinds of glass are translated, and long names in the
   Light panel are no longer cut.
