@@ -26,6 +26,28 @@ license in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The rules for contr
 
 Interface text, comments, documentation and commit messages are in English.
 
+## Build and check
+
+You need Node.js 24 and desktop Chrome, for the browser tests also Python 3. Run everything from the root of a clean clone.
+
+```sh
+node server.mjs --codex                              # the editor at http://127.0.0.1:49172, with ChatGPT through the Codex CLI
+(cd native/desktop && npm ci)                        # once, for the desktop tests and the build
+node --test tests/node/server.test.mjs               # one Node test
+python3 -m venv .venv && .venv/bin/python -m pip install playwright pillow   # once, for the browser tests
+.venv/bin/python tests/browser/case_menu_test.py     # one browser test, no window opens
+(cd native/desktop && node build.mjs --no-channel)   # the app for your system, in native/desktop/dist
+```
+
+Before a pull request, run the tests of what you changed, then all the Node tests and the browser tests of the screens you
+touched. After a change in `native/desktop`, also run `node --test *.test.mjs` there, build the app and open it. The commands
+for all the tests, the ones that fail outside macOS and the rules for pull requests are in
+[CONTRIBUTING.md](CONTRIBUTING.md#tests); builds for other systems and installers are in
+[UPDATES.md](UPDATES.md#build-the-app-without-an-update-channel).
+
+Your own build is not signed for other people and never updates itself. Only the publisher can sign the apps and the updates
+and release a version. Do not run `mac-sign.mjs`, `publish.mjs` or the **Release** workflow, and do not create tags or releases.
+
 ## Installing Mogup
 
 When asked to "install Mogup", run the editor from source as described in [README.md](README.md#run-from-source), then check that
