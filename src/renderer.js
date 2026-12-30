@@ -2444,6 +2444,14 @@ async function initialize() {
       if(ask && !contextLost) contextLost=[0,gl.FRAMEBUFFER_UNSUPPORTED].includes(gl.checkFramebufferStatus(gl.FRAMEBUFFER)) || gl.isContextLost()
       return contextLost
     },
+    // Wait until the graphics card has drawn everything asked so far. Only reading a pixel does that:
+    // gl.finish() returns at once in Chrome.
+    finish() {
+      const bound=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null)
+      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,bound)
+    },
     get displayTone(){return toneEnum?.[appliedTone]?appliedTone:'FILAMENT_DEFAULT'}, standardView:!!toneEnum?.LINEAR,
     toneFor:s=>toneEnum?.[sceneTone(s)] || sceneTone(s)==='PBR_NEUTRAL' ? sceneTone(s) : 'FILAMENT_DEFAULT',
     // Colored is an opaque picture of what the shadow takes from each channel, otherwise a dark color with alpha.

@@ -70,7 +70,7 @@ test('an export gives ambient occlusion its usual radius back, even after a fail
   for (const fails of [false, true]) {
     let share = 1
     const drawn = []
-    const render = {canvas: {}, draw() {}, occlusionReach: () => 2000, scaleOcclusion(value) { share = value }}
+    const render = {canvas: {}, draw() {}, occlusionReach: () => 2000, finish() {}, scaleOcclusion(value) { share = value }}
     const sample = () => { drawn.push(share); if (fails) throw new Error('graphics lost') }
     const exportSubject = Function('render', 'camera', 'drawExportSample', 'surface', 'claimCanvas', 'reflectedLight',
       'let previousExport\n' + source + '\nreturn exportSubject')(render, {setViewOffset() {}, updateProjectionMatrix() {}}, sample, () => context, () => {}, () => null)
@@ -80,4 +80,32 @@ test('an export gives ambient occlusion its usual radius back, even after a fail
     assert.ok(drawn.length && drawn.every(value => value === drawn[0] && value < 1), 'tiles of one frame differ in radius')
     assert.equal(share, 1)
   }
+})
+test('a large export waits for the graphics card after every part', () => {
+  const studio = read('src/studio.js')
+  const source = studio.slice(studio.indexOf('function exportTiles'), studio.indexOf('// Project short sections of the handle'))
+  const context = new Proxy({canvas: {}, getImageData: () => ({data: []})}, {get: (o, k) => o[k] ?? (() => ({addColorStop() {}})), set: () => true})
+  const steps = (edge, supersample = true) => {
+    const seen = []
+    const render = {canvas: {}, draw() {}, occlusionReach: () => 0, scaleOcclusion() {}, finish() { seen.push('wait') }}
+    const exportSubject = Function('render', 'camera', 'drawExportSample', 'surface', 'claimCanvas', 'reflectedLight',
+      'let previousExport\n' + source + '\nreturn exportSubject')(render, {setViewOffset() {}, updateProjectionMatrix() {}}, () => seen.push('part'), () => context, () => {}, () => null)
+    exportSubject({px: 0, py: 0, items: []}, edge, edge, supersample, false)
+    return seen
+  }
+  for (const [edge, parts] of [[4096, 16], [8192, 49]]) assert.deepEqual(steps(edge), Array(parts).fill(['part', 'wait']).flat(), `${edge} px`)
+  // A picture drawn whole is read right after that, so it needs no wait of its own.
+  assert.deepEqual(steps(1000), ['part'])
+  assert.deepEqual(steps(4096, false), ['part'])
+})
+test('the wait for the graphics card reads the drawn picture and leaves Filament its framebuffer', () => {
+  const renderer = read('src/renderer.js'), start = renderer.indexOf('    finish() {')
+  assert.notEqual(start, -1, 'nothing waits for the graphics card')
+  let bound = 'of Filament'
+  const reads = []
+  const gl = {READ_FRAMEBUFFER: 1, READ_FRAMEBUFFER_BINDING: 2, getParameter: () => bound, bindFramebuffer(_, buffer) { bound = buffer },
+    readPixels(x, y, w, h) { reads.push([bound, w, h]) }}
+  Function('gl', 'return {' + renderer.slice(start, renderer.indexOf('\n    },', start)) + '}}')(gl).finish()
+  assert.deepEqual(reads, [[null, 1, 1]])
+  assert.equal(bound, 'of Filament')
 })
