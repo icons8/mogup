@@ -1006,7 +1006,6 @@ async function shootFrame() {
       // A non-original selection in an older project was always made by hand.
       owner.coverPinned ??= owner.selected > 0
       if (!review && !owner.coverPinned) owner.selected = owner.history.length - 1
-      completed++
 
       if (review) {
         flagged++
@@ -1045,6 +1044,7 @@ async function shootFrame() {
           } else head()
         }
       } else if (!review) unchanged = null
+      completed++ // only now: while the image waits for the person, its estimate stays below 100 %
       const news = [edited && tr('shoot.imageAddedOverChanges',{name:owner.s.name}), check==='surface' && takeAdvice(check,!!guide.artwork)].filter(Boolean)
       told = news.length > 0
       if (told) toastAfterUndo(news.join(' · '))
