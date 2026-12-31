@@ -22,15 +22,17 @@ test('the first public update starts from the listed installer release',async()=
   assert.deepEqual(await first({version:'0.5.0',history:[release('0.4.0'),release('0.3.0')],list:[record,next]}),next)
 })
 
-test('only 0.3.0 and 0.3.1 are listed, and the rule lets nothing else through',async()=>{
+test('only 0.3.0, 0.3.1 and 0.3.2 are listed, and the rule lets nothing else through',async()=>{
   assert.deepEqual(installerReleases,[
     {version:'0.3.0',sha256:'cef38b03f74df8c5bff9720d3dedfe5c09e727db1c49b0348ad42b679cfca340',size:16598323},
-    {version:'0.3.1',sha256:'249713ff5fdc854fd31f2f7975539db1253ac7540e0fd2f7f641dc4974aa6a72',size:18055195}])
+    {version:'0.3.1',sha256:'249713ff5fdc854fd31f2f7975539db1253ac7540e0fd2f7f641dc4974aa6a72',size:18055195},
+    {version:'0.3.2',sha256:'f8b302a05522d0f2343479ee12534b13ad57262a6782aab9b75aa1f7c61ab483',size:18069733}])
   assert(Object.isFrozen(installerReleases) && installerReleases.every(Object.isFrozen))
   assert.deepEqual(await first({list:undefined}),installerReleases[0])
   assert.deepEqual(await first({history:[release('0.3.1'),release('0.3.0')],list:undefined}),installerReleases[1])
+  assert.deepEqual(await first({history:[release('0.3.2'),release('0.3.1'),release('0.3.0')],list:undefined}),installerReleases[2])
   // Another release of installers only has to be listed after it, before an update can start from it.
-  await assert.rejects(first({version:'0.3.3',history:[release('0.3.2'),release('0.3.1'),release('0.3.0')],list:undefined}),/DOT_PROMOTION_HOLD/)
+  await assert.rejects(first({version:'0.3.4',history:[release('0.3.3'),release('0.3.2'),release('0.3.1'),release('0.3.0')],list:undefined}),/DOT_PROMOTION_HOLD/)
 })
 
 const refused={
