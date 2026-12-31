@@ -85,6 +85,7 @@ function predecessor(repo,release,pub){
 export const installerReleases=Object.freeze([
  Object.freeze({version:'0.3.0',sha256:'cef38b03f74df8c5bff9720d3dedfe5c09e727db1c49b0348ad42b679cfca340',size:16598323}),
  Object.freeze({version:'0.3.1',sha256:'249713ff5fdc854fd31f2f7975539db1253ac7540e0fd2f7f641dc4974aa6a72',size:18055195}),
+ Object.freeze({version:'0.3.2',sha256:'f8b302a05522d0f2343479ee12534b13ad57262a6782aab9b75aa1f7c61ab483',size:18069733}),
 ])
 // Has any published version but the one being checked a signed description?
 const signedBefore=(history,version)=>history.some(x=>x?.draft===false&&(x.prerelease||x.tag_name!=='v'+version)&&(!Array.isArray(x.assets)||x.assets.some(a=>/\.asar\.json$/i.test(a?.name))))
