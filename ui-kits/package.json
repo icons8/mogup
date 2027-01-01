@@ -7,9 +7,9 @@
     "build:composer": "esbuild StudioComposer.jsx --bundle --minify --legal-comments=eof --outfile=../assets/composer.js"
   },
   "dependencies": {
-    "@assistant-ui/react": "^0.15.43",
+    "@assistant-ui/react": "^0.16.0",
     "esbuild": "^0.28.2",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }
